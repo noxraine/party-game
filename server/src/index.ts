@@ -30,7 +30,7 @@ type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, Sock
 const PORT = Number(process.env.PORT) || 3000;
 
 const app = express();
-app.use(cors());
+app.use(cors({ origin: true, credentials: true }));
 app.get('/', (_req, res) => {
   res.json({ name: 'party-game server', status: 'ok', serverTime: Date.now() });
 });
@@ -38,7 +38,7 @@ app.get('/', (_req, res) => {
 const httpServer = http.createServer(app);
 const io = new Server<ClientToServerEvents, ServerToClientEvents, never, SocketData>(
   httpServer,
-  { cors: { origin: true } },
+  { cors: { origin: true, credentials: true } },
 );
 
 function broadcast(room: Room): void {
@@ -216,6 +216,6 @@ io.on('connection', (socket) => {
   });
 });
 
-httpServer.listen(PORT, () => {
-  console.log(`🎉 Party game server: http://localhost:${PORT}`);
+httpServer.listen(PORT, '0.0.0.0', () => {
+  console.log(`🎉 Party game server: http://0.0.0.0:${PORT}`);
 });

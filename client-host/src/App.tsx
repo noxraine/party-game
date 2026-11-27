@@ -36,7 +36,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onConnect = () => setConnected(true);
+    const onConnect = () => {
+      setConnected(true);
+      setError(null);
+    };
     const onDisconnect = () => setConnected(false);
     const onConnectError = (err: Error) => {
       setConnected(false);
