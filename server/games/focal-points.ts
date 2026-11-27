@@ -79,6 +79,7 @@ export function startAct1(code: string): Room | undefined {
         groups: null,
       },
       auction: null,
+      tragedy: null,
     },
   }));
 }
@@ -247,6 +248,7 @@ export function resetToLobby(code: string): Room | undefined {
       serverTime: Date.now(),
       focal: null,
       auction: null,
+      tragedy: null,
     },
   }));
 }

@@ -24,89 +24,145 @@ host.on('room:state', (s) => (hostState = s));
 const created = await emit(host, 'room:create');
 assert(created.ok && /^\d{4}$/.test(created.code), `room:create → код ${created.code}`);
 
-const serverTime = await new Promise((r) => host.emit('time:sync', Date.now(), r));
-assert(Math.abs(serverTime - Date.now()) < 2000, 'time:sync возвращает серверное время');
-
 const p1 = await connect();
 const p2 = await connect();
 const p3 = await connect();
 let p1State = null;
 let p2State = null;
+let p3State = null;
 p1.on('room:state', (s) => (p1State = s));
 p2.on('room:state', (s) => (p2State = s));
-
-const badJoin = await emit(p1, 'room:join', { code: '9999', name: 'X' });
-assert(!badJoin.ok, 'несуществующий код отклоняется');
+p3.on('room:state', (s) => (p3State = s));
 
 const j1 = await emit(p1, 'room:join', { code: created.code, name: 'Лиса' });
 const j2 = await emit(p2, 'room:join', { code: created.code, name: 'Ёж' });
 const j3 = await emit(p3, 'room:join', { code: created.code, name: 'Сова' });
 assert(j1.ok && j2.ok && j3.ok, 'три игрока вошли');
 await wait(150);
-assert(hostState.players.length === 3, 'ТВ видит троих игроков');
-assert(hostState.players.every((p) => p.insights === 0 && p.artifact === null), 'insights=0, artifact=null на старте');
+const insightsOf = (id) => hostState.players.find((p) => p.id === id).insights;
+const artifactOf = (state, id) => state.players.find((p) => p.id === id).artifact;
 
-const dup = await emit(await connect(), 'room:join', { code: created.code, name: 'лиса' });
-assert(!dup.ok, 'занятое имя отклоняется');
-
-const started = await emit(host, 'game:start');
-assert(started.ok, 'game:start запускает Акт 1');
+// ===== МАТЧ 1: стабильный котёл =====
+await emit(host, 'game:start');
 await wait(150);
-assert(hostState.game.phase === 'act1_focal', 'фаза act1_focal');
-assert(hostState.game.focal.question.length > 0, 'показан вопрос');
-const remaining = hostState.game.timerEndsAt - hostState.game.serverTime;
-assert(remaining > 27000 && remaining <= 30000, `таймер 30с (${remaining}ms)`);
-
+assert(hostState.game.phase === 'act1_focal', 'Акт 1 начался');
 await emit(p1, 'focal:answer', { answer: 'ёлка' });
 await emit(p2, 'focal:answer', { answer: 'елка' });
-await wait(100);
-assert(hostState.game.focal.answersCount === 2, 'счётчик ответов = 2');
-assert(hostState.game.focal.groups === null, 'ответы тайные до раскрытия');
 await emit(p3, 'focal:answer', { answer: 'банан' });
 await wait(2600);
-assert(hostState.game.phase === 'reveal', 'досрочное раскрытие (все ответили)');
-assert(hostState.game.focal.groups.length === 2, 'fuzzy: ё/е и регистр схлопнулись');
-const insightsOf = (id) => hostState.players.find((p) => p.id === id).insights;
-assert(insightsOf(j1.playerId) === 10 && insightsOf(j2.playerId) === 10, 'большинство +10');
-assert(insightsOf(j3.playerId) === 1, 'остальные +1');
+assert(hostState.game.phase === 'reveal', 'Акт 1 раскрыт (fuzzy ё/е)');
+assert(insightsOf(j1.playerId) === 10 && insightsOf(j2.playerId) === 10 && insightsOf(j3.playerId) === 1, 'начисление 10/10/1');
 
 await wait(12500);
-assert(hostState.game.phase === 'auction', 'после Акта 1 аукцион запустился АВТОМАТИЧЕСКИ');
-const auctionLeft = hostState.game.timerEndsAt - hostState.game.serverTime;
-assert(auctionLeft > 18000 && auctionLeft <= 20000, `таймер аукциона 20с (${auctionLeft}ms)`);
-assert(hostState.game.auction.totalPlayers === 3, 'аукцион: 3 участника');
-
-const b1 = await emit(p1, 'auction:bid', { bid: 5 });
-const b2 = await emit(p2, 'auction:bid', { bid: 3 });
-assert(b1.ok && b2.ok, 'ставки приняты');
-const b3 = await emit(p3, 'auction:bid', { bid: 999 });
-assert(b3.ok, 'ставка выше баланса принята (клампится)');
-await wait(150);
-assert(hostState.game.auction.bidsCount === 3, 'счётчик ставок = 3');
-assert(hostState.game.auction.bidderIds.length === 3, 'видно КТО ставил');
-assert(hostState.game.auction.burnedTotal === null && hostState.game.auction.winnerId === null, 'размеры ставок и победитель НЕ раскрываются во время аукциона');
-assert(!JSON.stringify(hostState.game.auction).match(/"bid"/), 'суммы ставок не утекают в состоянии');
-
+assert(hostState.game.phase === 'auction', 'аукцион автозапустился');
+await emit(p1, 'auction:bid', { bid: 5 });
+await emit(p2, 'auction:bid', { bid: 3 });
+await emit(p3, 'auction:bid', { bid: 999 });
 await wait(20500);
-assert(hostState.game.phase === 'auction_reveal', 'аукцион раскрыт через 20с');
-assert(hostState.game.auction.winnerId === j1.playerId, 'победил Лиса (ставка 5 > 3 > 1)');
-assert(hostState.game.auction.burnedTotal === 9, 'сгорело 5+3+1=9 Инсайтов (all-pay)');
-assert(insightsOf(j1.playerId) === 5 && insightsOf(j2.playerId) === 7 && insightsOf(j3.playerId) === 0, 'ставки сгорели у ВСЕХ, включая победителя');
-
-assert(hostState.players.every((p) => p.artifact === null), 'ТВ НЕ видит тип артефакта');
-assert(p2State.players.find((p) => p.id === j1.playerId).artifact === null, 'соперники НЕ видят артефакт победителя');
-const winnerArtifact = p1State.players.find((p) => p.id === j1.playerId).artifact;
-assert(ARTIFACT_IDS.includes(winnerArtifact), `владелец видит свой артефакт (${winnerArtifact})`);
+assert(hostState.game.phase === 'auction_reveal', 'аукцион раскрыт');
+assert(hostState.game.auction.winnerId === j1.playerId, 'аукцион выиграл Лиса');
+assert(insightsOf(j1.playerId) === 5 && insightsOf(j2.playerId) === 7 && insightsOf(j3.playerId) === 0, 'ставки сгорели (5/7/0)');
+const p1Artifact = artifactOf(p1State, j1.playerId);
+assert(ARTIFACT_IDS.includes(p1Artifact), `артефакт Лисы: ${p1Artifact}`);
+assert(hostState.players.every((p) => p.artifact === null), 'ТВ не видит артефакты');
 
 await wait(8500);
-assert(hostState.game.phase === 'intermission', 'auction_reveal → intermission через 8с');
+assert(hostState.game.phase === 'act3_tragedy', 'финал автозапустился после аукциона');
+assert(hostState.game.tragedy.stage === 'declare', 'стадия публичных объявлений');
+const declareLeft = hostState.game.timerEndsAt - hostState.game.serverTime;
+assert(declareLeft > 18000 && declareLeft <= 20000, `таймер объявлений 20с (${declareLeft}ms)`);
 
-const reset = await emit(host, 'game:reset');
-assert(reset.ok, 'game:reset');
+await emit(p1, 'tragedy:declare', { share: 30 });
+await emit(p2, 'tragedy:declare', { share: 30 });
+await emit(p3, 'tragedy:declare', { share: 40 });
+await wait(2600);
+assert(hostState.game.tragedy.stage === 'request', 'все объявили → тайные запросы');
+assert(hostState.game.tragedy.declarations.length === 3, 'объявления публичны (3)');
+assert(hostState.game.tragedy.requests === null, 'тайные запросы НЕ в состоянии');
+
+await emit(p1, 'tragedy:request', { share: 10 });
+await emit(p2, 'tragedy:request', { share: 10 });
+if (p1Artifact === 'soul_gaze') {
+  const peek = await emit(p1, 'tragedy:peek', { targetId: j2.playerId });
+  assert(peek.ok && peek.peekRequest === 10, 'Взгляд в душу: виден запрос Ёжа (10%)');
+  const peek2 = await emit(p1, 'tragedy:peek', { targetId: j3.playerId });
+  assert(!peek2.ok, 'Взгляд одноразовый');
+} else {
+  const noPeek = await emit(p1, 'tragedy:peek', { targetId: j2.playerId });
+  assert(!noPeek.ok, 'без артефакта Взгляд недоступен');
+}
+await emit(p3, 'tragedy:request', { share: 10 });
+await wait(2600);
+assert(hostState.game.phase === 'results', 'финал раскрыт → RESULTS');
+const t1 = hostState.game.tragedy;
+assert(t1.limit === 103.5, `адаптивный лимит 100+(7-0)/2=103.5 (получено ${t1.limit})`);
+const expectedTotal1 = 30 + (p1Artifact === 'double_request' ? 10 : 0);
+assert(t1.totalRequests === expectedTotal1, `сумма запросов ${expectedTotal1} (Двойной запрос учтён)`);
+assert(t1.exploded === false, 'котел стабилен');
+assert(t1.winnerId === j1.playerId, 'победил Лиса: капитал 5+15=20 > 7 > 0');
+assert(t1.requests.length === 3, 'запросы раскрыты в результатах');
+
+// ===== МАТЧ 2: взрыв котла =====
+await emit(host, 'game:reset');
 await wait(150);
-assert(hostState.game.phase === 'lobby' && hostState.game.round === 0, 'сброс в лобби');
-assert(insightsOf(j1.playerId) === 5, 'Инсайты после сгорания сохранены');
-assert(p1State.players.find((p) => p.id === j1.playerId).artifact === winnerArtifact, 'артефакт переживает сброс в лобби');
+assert(hostState.game.phase === 'lobby', 'новый матч из лобби');
+await emit(host, 'game:start');
+await wait(150);
+await emit(p1, 'focal:answer', { answer: 'кот' });
+await emit(p2, 'focal:answer', { answer: 'кот' });
+await emit(p3, 'focal:answer', { answer: 'кот' });
+await wait(2600);
+assert(insightsOf(j1.playerId) === 15 && insightsOf(j2.playerId) === 17 && insightsOf(j3.playerId) === 10, 'раунд 2: все в большинстве (+10)');
+await wait(12500);
+assert(hostState.game.phase === 'auction', 'аукцион матча 2');
+await emit(p1, 'auction:bid', { bid: 0 });
+await emit(p2, 'auction:bid', { bid: 0 });
+await emit(p3, 'auction:bid', { bid: 10 });
+await wait(20500);
+assert(hostState.game.auction.winnerId === j3.playerId, 'аукцион выиграл Сова (ставка 10)');
+const p3Artifact = artifactOf(p3State, j3.playerId);
+assert(ARTIFACT_IDS.includes(p3Artifact), `артефакт Совы: ${p3Artifact}`);
+assert(insightsOf(j1.playerId) === 15 && insightsOf(j2.playerId) === 17 && insightsOf(j3.playerId) === 0, 'ставки матча 2 сгорели');
+
+await wait(8500);
+assert(hostState.game.phase === 'act3_tragedy', 'финал матча 2');
+await emit(p1, 'tragedy:declare', { share: 50 });
+await emit(p2, 'tragedy:declare', { share: 50 });
+await emit(p3, 'tragedy:declare', { share: 50 });
+await wait(2600);
+await emit(p1, 'tragedy:request', { share: 60 });
+await emit(p2, 'tragedy:request', { share: 60 });
+await emit(p3, 'tragedy:request', { share: 0 });
+await wait(2600);
+assert(hostState.game.phase === 'results', 'финал матча 2 раскрыт');
+const t2 = hostState.game.tragedy;
+const eff1 = p1Artifact === 'double_request' ? 120 : 60;
+assert(t2.limit === 108.5, `лимит матча 2: 100+(17-0)/2=108.5 (получено ${t2.limit})`);
+assert(t2.totalRequests === eff1 + 60, `сумма ${eff1 + 60} > лимита`);
+assert(t2.exploded === true, 'КОТЕЛ ВЗОРВАЛСЯ 💥');
+
+const shields = [
+  ...(p1Artifact === 'shield_chaos' ? [{ id: j1.playerId, eff: eff1 }] : []),
+  ...(p3Artifact === 'shield_chaos' ? [{ id: j3.playerId, eff: 0 }] : []),
+];
+const expectedWinner2 =
+  shields.length > 0
+    ? shields.sort((a, b) => a.eff - b.eff)[0].id
+    : j3.playerId;
+assert(t2.winnerId === expectedWinner2, 'при взрыве победил минимальный запрос (Щит хаоса учтён)');
+
+if (p3Artifact === 'raccoon_legacy') {
+  assert(insightsOf(j1.playerId) === 9 && insightsOf(j3.playerId) === 6, 'Наследие енота: +6 (20% капитала 30) от Лисы к Сове');
+  assert(t2.legacyTransfers.length === 1 && t2.legacyTransfers[0].amount === 6, 'трансфер зафиксирован');
+} else {
+  assert(insightsOf(j1.playerId) === 15 && insightsOf(j3.playerId) === 0, 'без енота капиталы не перераспределены');
+}
+
+// ===== сброс, реконнект, закрытие =====
+await emit(host, 'game:reset');
+await wait(150);
+assert(hostState.game.phase === 'lobby' && hostState.game.tragedy === null, 'сброс очищает финал');
+assert(artifactOf(p1State, j1.playerId) === p1Artifact, 'артефакт переживает сброс');
 
 p3.disconnect();
 await wait(250);

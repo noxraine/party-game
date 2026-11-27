@@ -1,0 +1,335 @@
+import { randomInt } from 'node:crypto';
+import type {
+  LegacyTransfer,
+  Player,
+  Room,
+  TragedyDeclaration,
+  TragedyRequest,
+} from '@party-game/shared';
+import {
+  ARTIFACT_CAPITAL_VALUE,
+  RACCOON_SHARE_PERCENT,
+  TRAGEDY_DECLARE_DURATION_MS,
+  TRAGEDY_EARLY_DELAY_MS,
+  TRAGEDY_REQUEST_DURATION_MS,
+} from '@party-game/shared';
+import { getRoom, updateRoom } from '../src/rooms';
+
+export interface FinalePlayer {
+  readonly id: string;
+  readonly artifact: Player['artifact'];
+  readonly insights: number;
+  readonly capital: number;
+  readonly request: number;
+  readonly effectiveRequest: number;
+}
+
+const declarations = new Map<string, Map<string, number>>();
+const requests = new Map<string, Map<string, number>>();
+const peekUsed = new Set<string>();
+const stageTimers = new Map<string, NodeJS.Timeout>();
+
+function clearTimer(code: string): void {
+  const timer = stageTimers.get(code);
+  if (timer) clearTimeout(timer);
+  stageTimers.delete(code);
+}
+
+export function cleanupRoom(code: string): void {
+  clearTimer(code);
+  declarations.delete(code);
+  requests.delete(code);
+  peekUsed.delete(code);
+}
+
+export function calculateAdaptiveLimit(players: readonly Player[]): number {
+  if (players.length === 0) return 100;
+  const insights = players.map((p) => p.insights);
+  const gap = Math.max(...insights) - Math.min(...insights);
+  return 100 + gap / 2;
+}
+
+function pickRandom<T>(items: readonly T[]): T {
+  return items[randomInt(items.length)];
+}
+
+export function determineWinner(
+  players: readonly FinalePlayer[],
+  totalRequests: number,
+  limit: number,
+): string | null {
+  if (players.length === 0) return null;
+  if (totalRequests <= limit) {
+    const maxCapital = Math.max(...players.map((p) => p.capital));
+    return pickRandom(players.filter((p) => p.capital === maxCapital)).id;
+  }
+  const shielded = players.filter((p) => p.artifact === 'shield_chaos');
+  const candidates = shielded.length > 0 ? shielded : players;
+  const minRequest = Math.min(...candidates.map((p) => p.effectiveRequest));
+  return pickRandom(candidates.filter((p) => p.effectiveRequest === minRequest)).id;
+}
+
+export function startTragedy(code: string): Room | undefined {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'auction_reveal') return;
+  const connected = room.players.filter((p) => p.connected);
+  if (connected.length === 0) {
+    return updateRoom(code, (r) => ({
+      ...r,
+      game: {
+        ...r.game,
+        phase: 'intermission',
+        timerEndsAt: null,
+        serverTime: Date.now(),
+      },
+    }));
+  }
+
+  clearTimer(code);
+  declarations.set(code, new Map());
+  requests.set(code, new Map());
+  peekUsed.delete(code);
+  const now = Date.now();
+  stageTimers.set(code, setTimeout(() => beginRequestStage(code), TRAGEDY_DECLARE_DURATION_MS));
+
+  return updateRoom(code, (r) => ({
+    ...r,
+    game: {
+      ...r.game,
+      phase: 'act3_tragedy',
+      timerEndsAt: now + TRAGEDY_DECLARE_DURATION_MS,
+      serverTime: now,
+      tragedy: {
+        stage: 'declare',
+        totalPlayers: connected.length,
+        declarations: [],
+        requestsCount: 0,
+        limit: null,
+        totalRequests: null,
+        exploded: null,
+        winnerId: null,
+        requests: null,
+        legacyTransfers: null,
+      },
+    },
+  }));
+}
+
+export type ShareResult = { ok: true } | { ok: false; error: string };
+
+function clampShare(raw: number): number | null {
+  if (!Number.isFinite(raw)) return null;
+  return Math.max(0, Math.min(100, Math.floor(raw)));
+}
+
+export function submitDeclaration(code: string, playerId: string, raw: number): ShareResult {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'act3_tragedy' || room.game.tragedy?.stage !== 'declare') {
+    return { ok: false, error: 'Сейчас не время объявлений' };
+  }
+  if (!room.players.some((p) => p.id === playerId)) {
+    return { ok: false, error: 'Игрок не в комнате' };
+  }
+  const share = clampShare(raw);
+  if (share === null) return { ok: false, error: 'Некорректная доля' };
+
+  const roomDeclarations = declarations.get(code);
+  if (!roomDeclarations) return { ok: false, error: 'Акт не активен' };
+  roomDeclarations.set(playerId, share);
+
+  const listed: TragedyDeclaration[] = [...roomDeclarations.entries()].map(
+    ([pid, value]) => ({ playerId: pid, share: value }),
+  );
+  updateRoom(code, (r) =>
+    r.game.tragedy
+      ? {
+          ...r,
+          game: {
+            ...r.game,
+            serverTime: Date.now(),
+            tragedy: { ...r.game.tragedy, declarations: listed },
+          },
+        }
+      : r,
+  );
+  maybeEarlyAdvance(code);
+  return { ok: true };
+}
+
+function beginRequestStage(code: string): void {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'act3_tragedy' || room.game.tragedy?.stage !== 'declare') {
+    return;
+  }
+  clearTimer(code);
+  const now = Date.now();
+  stageTimers.set(code, setTimeout(() => resolve(code), TRAGEDY_REQUEST_DURATION_MS));
+  updateRoom(code, (r) => ({
+    ...r,
+    game: {
+      ...r.game,
+      timerEndsAt: now + TRAGEDY_REQUEST_DURATION_MS,
+      serverTime: now,
+      tragedy: r.game.tragedy ? { ...r.game.tragedy, stage: 'request' } : null,
+    },
+  }));
+}
+
+export function submitRequest(code: string, playerId: string, raw: number): ShareResult {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'act3_tragedy' || room.game.tragedy?.stage !== 'request') {
+    return { ok: false, error: 'Сейчас не время тайных запросов' };
+  }
+  if (!room.players.some((p) => p.id === playerId)) {
+    return { ok: false, error: 'Игрок не в комнате' };
+  }
+  const request = clampShare(raw);
+  if (request === null) return { ok: false, error: 'Некорректный запрос' };
+
+  const roomRequests = requests.get(code);
+  if (!roomRequests) return { ok: false, error: 'Акт не активен' };
+  roomRequests.set(playerId, request);
+
+  updateRoom(code, (r) =>
+    r.game.tragedy
+      ? {
+          ...r,
+          game: {
+            ...r.game,
+            serverTime: Date.now(),
+            tragedy: { ...r.game.tragedy, requestsCount: roomRequests.size },
+          },
+        }
+      : r,
+  );
+  maybeEarlyAdvance(code);
+  return { ok: true };
+}
+
+function maybeEarlyAdvance(code: string): void {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'act3_tragedy' || !room.game.tragedy) return;
+  const stage = room.game.tragedy.stage;
+  const submitted = stage === 'declare' ? declarations.get(code) : requests.get(code);
+  if (!submitted) return;
+  const connected = room.players.filter((p) => p.connected);
+  if (connected.length === 0 || !connected.every((p) => submitted.has(p.id))) return;
+  if (
+    room.game.timerEndsAt !== null &&
+    room.game.timerEndsAt - Date.now() <= TRAGEDY_EARLY_DELAY_MS
+  ) {
+    return;
+  }
+  clearTimer(code);
+  const advance = stage === 'declare' ? beginRequestStage : resolve;
+  stageTimers.set(code, setTimeout(() => advance(code), TRAGEDY_EARLY_DELAY_MS));
+  const endsAt = Date.now() + TRAGEDY_EARLY_DELAY_MS;
+  updateRoom(code, (r) => ({
+    ...r,
+    game: { ...r.game, timerEndsAt: endsAt, serverTime: Date.now() },
+  }));
+}
+
+export type PeekResult =
+  | { ok: true; request: number | null }
+  | { ok: false; error: string };
+
+export function peekRequest(code: string, playerId: string, targetId: string): PeekResult {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'act3_tragedy' || room.game.tragedy?.stage !== 'request') {
+    return { ok: false, error: 'Взгляд доступен только во время тайных запросов' };
+  }
+  const viewer = room.players.find((p) => p.id === playerId);
+  if (!viewer || viewer.artifact !== 'soul_gaze') {
+    return { ok: false, error: 'Нужен артефакт «Взгляд в душу»' };
+  }
+  if (peekUsed.has(code)) return { ok: false, error: 'Взгляд уже использован' };
+  if (targetId === playerId || !room.players.some((p) => p.id === targetId)) {
+    return { ok: false, error: 'Выбери соперника' };
+  }
+  peekUsed.add(code);
+  return { ok: true, request: requests.get(code)?.get(targetId) ?? null };
+}
+
+function resolve(code: string): void {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'act3_tragedy' || room.game.tragedy?.stage !== 'request') {
+    return;
+  }
+  clearTimer(code);
+
+  const roomRequests = requests.get(code) ?? new Map<string, number>();
+  const finalePlayers: FinalePlayer[] = room.players.map((p) => {
+    const request = roomRequests.get(p.id) ?? 0;
+    return {
+      id: p.id,
+      artifact: p.artifact,
+      insights: p.insights,
+      capital: p.insights + (p.artifact ? ARTIFACT_CAPITAL_VALUE : 0),
+      request,
+      effectiveRequest: p.artifact === 'double_request' ? request * 2 : request,
+    };
+  });
+
+  const limit = calculateAdaptiveLimit(room.players);
+  const totalRequests = finalePlayers.reduce((sum, p) => sum + p.effectiveRequest, 0);
+  const exploded = totalRequests > limit;
+  const winnerId = determineWinner(finalePlayers, totalRequests, limit);
+
+  const transfers: LegacyTransfer[] = [];
+  const insightDelta = new Map<string, number>();
+  const raccoonHolders = finalePlayers.filter((p) => p.artifact === 'raccoon_legacy');
+  if (raccoonHolders.length > 0 && finalePlayers.length > 1) {
+    const loser = exploded
+      ? [...finalePlayers].sort((a, b) => b.effectiveRequest - a.effectiveRequest)[0]
+      : [...finalePlayers]
+          .filter((p) => p.id !== winnerId)
+          .sort((a, b) => a.capital - b.capital)[0];
+    if (loser) {
+      let available = loser.insights;
+      for (const holder of raccoonHolders) {
+        if (holder.id === loser.id) continue;
+        const amount = Math.min(
+          Math.floor((loser.capital * RACCOON_SHARE_PERCENT) / 100),
+          available,
+        );
+        if (amount <= 0) continue;
+        available -= amount;
+        insightDelta.set(holder.id, (insightDelta.get(holder.id) ?? 0) + amount);
+        insightDelta.set(loser.id, (insightDelta.get(loser.id) ?? 0) - amount);
+        transfers.push({ fromId: loser.id, toId: holder.id, amount });
+      }
+    }
+  }
+
+  const revealedRequests: TragedyRequest[] = finalePlayers.map((p) => ({
+    playerId: p.id,
+    request: p.request,
+    effective: p.effectiveRequest,
+  }));
+
+  updateRoom(code, (r) => ({
+    ...r,
+    players: r.players.map((p) => ({
+      ...p,
+      insights: p.insights + (insightDelta.get(p.id) ?? 0),
+    })),
+    game: {
+      ...r.game,
+      phase: 'results',
+      timerEndsAt: null,
+      serverTime: Date.now(),
+      tragedy: r.game.tragedy
+        ? {
+            ...r.game.tragedy,
+            limit,
+            totalRequests,
+            exploded,
+            winnerId,
+            requests: revealedRequests,
+            legacyTransfers: transfers,
+          }
+        : null,
+    },
+  }));
+}

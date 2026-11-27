@@ -23,14 +23,16 @@ export interface Player {
 }
 
 // Автомат матча: lobby → act1_focal → reveal → auction → auction_reveal
-// → intermission; следующий запланированный акт — act3_tragedy (финал).
+// → act3_tragedy (declare → request) → results.
 export type GamePhase =
   | 'lobby'
   | 'act1_focal'
   | 'reveal'
   | 'auction'
   | 'auction_reveal'
-  | 'intermission';
+  | 'intermission'
+  | 'act3_tragedy'
+  | 'results';
 
 export interface FocalGroup {
   readonly canonical: string;
@@ -55,6 +57,38 @@ export interface AuctionState {
   readonly burnedTotal: number | null;
 }
 
+export type TragedyStage = 'declare' | 'request';
+
+export interface TragedyDeclaration {
+  readonly playerId: string;
+  readonly share: number;
+}
+
+export interface TragedyRequest {
+  readonly playerId: string;
+  readonly request: number;
+  readonly effective: number;
+}
+
+export interface LegacyTransfer {
+  readonly fromId: string;
+  readonly toId: string;
+  readonly amount: number;
+}
+
+export interface TragedyState {
+  readonly stage: TragedyStage;
+  readonly totalPlayers: number;
+  readonly declarations: readonly TragedyDeclaration[];
+  readonly requestsCount: number;
+  readonly limit: number | null;
+  readonly totalRequests: number | null;
+  readonly exploded: boolean | null;
+  readonly winnerId: string | null;
+  readonly requests: readonly TragedyRequest[] | null;
+  readonly legacyTransfers: readonly LegacyTransfer[] | null;
+}
+
 export interface GameState {
   readonly phase: GamePhase;
   readonly round: number;
@@ -62,6 +96,7 @@ export interface GameState {
   readonly serverTime: number;
   readonly focal: FocalState | null;
   readonly auction: AuctionState | null;
+  readonly tragedy: TragedyState | null;
 }
 
 export interface Room {
@@ -90,3 +125,9 @@ export const INSIGHTS_PARTICIPATION = 1;
 
 export const AUCTION_DURATION_MS = 20_000;
 export const AUCTION_REVEAL_DURATION_MS = 8_000;
+
+export const TRAGEDY_DECLARE_DURATION_MS = 20_000;
+export const TRAGEDY_REQUEST_DURATION_MS = 20_000;
+export const TRAGEDY_EARLY_DELAY_MS = 2_000;
+export const ARTIFACT_CAPITAL_VALUE = 15;
+export const RACCOON_SHARE_PERCENT = 20;

@@ -6,6 +6,7 @@ import {
   AUCTION_REVEAL_DURATION_MS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
+import { startTragedy } from './tragedy-of-commons';
 
 const bids = new Map<string, Map<string, number>>();
 const bidTimers = new Map<string, NodeJS.Timeout>();
@@ -121,7 +122,7 @@ function resolveAuction(code: string): void {
   const now = Date.now();
   revealTimers.set(
     code,
-    setTimeout(() => toIntermission(code), AUCTION_REVEAL_DURATION_MS),
+    setTimeout(() => startTragedy(code), AUCTION_REVEAL_DURATION_MS),
   );
   updateRoom(code, (r) => ({
     ...r,
@@ -141,21 +142,6 @@ function resolveAuction(code: string): void {
       auction: r.game.auction
         ? { ...r.game.auction, winnerId, burnedTotal }
         : null,
-    },
-  }));
-}
-
-function toIntermission(code: string): void {
-  const room = getRoom(code);
-  if (!room || room.game.phase !== 'auction_reveal') return;
-  clearTimers(code);
-  updateRoom(code, (r) => ({
-    ...r,
-    game: {
-      ...r.game,
-      phase: 'intermission',
-      timerEndsAt: null,
-      serverTime: Date.now(),
     },
   }));
 }

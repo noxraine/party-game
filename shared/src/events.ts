@@ -5,6 +5,7 @@ export interface Ack {
   error?: string;
   code?: string;
   playerId?: string;
+  peekRequest?: number | null;
 }
 
 export interface JoinPayload {
@@ -20,6 +21,14 @@ export interface BidPayload {
   bid: number;
 }
 
+export interface SharePayload {
+  share: number;
+}
+
+export interface PeekPayload {
+  targetId: string;
+}
+
 export interface ClientToServerEvents {
   'room:create': (ack: (res: Ack) => void) => void;
   'room:join': (payload: JoinPayload, ack: (res: Ack) => void) => void;
@@ -29,6 +38,9 @@ export interface ClientToServerEvents {
   'game:reset': (ack: (res: Ack) => void) => void;
   'focal:answer': (payload: AnswerPayload, ack: (res: Ack) => void) => void;
   'auction:bid': (payload: BidPayload, ack: (res: Ack) => void) => void;
+  'tragedy:declare': (payload: SharePayload, ack: (res: Ack) => void) => void;
+  'tragedy:request': (payload: SharePayload, ack: (res: Ack) => void) => void;
+  'tragedy:peek': (payload: PeekPayload, ack: (res: Ack) => void) => void;
   'time:sync': (clientTime: number, ack: (serverTime: number) => void) => void;
 }
 

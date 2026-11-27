@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { ArtifactId, Room } from '@party-game/shared';
+import type { ArtifactId, Player, Room } from '@party-game/shared';
 import {
   ANSWER_MAX_LENGTH,
   ARTIFACTS,
+  ARTIFACT_CAPITAL_VALUE,
   PLAYER_NAME_MAX_LENGTH,
   ROOM_CODE_LENGTH,
 } from '@party-game/shared';
@@ -19,7 +20,27 @@ export default function App() {
   const [myAnswer, setMyAnswer] = useState('');
   const [bidRound, setBidRound] = useState<number | null>(null);
   const [myBid, setMyBid] = useState(0);
+  const [declaredRound, setDeclaredRound] = useState<number | null>(null);
+  const [myDeclaration, setMyDeclaration] = useState(0);
+  const [requestedRound, setRequestedRound] = useState<number | null>(null);
+  const [myRequest, setMyRequest] = useState(0);
+  const [peekResult, setPeekResult] = useState<{ name: string; request: number | null } | null>(null);
   const offset = useServerOffset();
+
+  const phase = room?.game.phase;
+  useEffect(() => {
+    if (phase === 'lobby') {
+      setAnsweredRound(null);
+      setBidRound(null);
+      setDeclaredRound(null);
+      setRequestedRound(null);
+      setMyAnswer('');
+      setMyBid(0);
+      setMyDeclaration(0);
+      setMyRequest(0);
+      setPeekResult(null);
+    }
+  }, [phase]);
 
   useEffect(() => {
     const onState = (next: Room) => setRoom(next);
@@ -77,6 +98,46 @@ export default function App() {
     });
   };
 
+  const submitDeclaration = (share: number) => {
+    socket.emit('tragedy:declare', { share }, (res) => {
+      if (res.ok && room) {
+        setMyDeclaration(share);
+        setDeclaredRound(room.game.round);
+        setError(null);
+        haptic([30, 40, 30]);
+      } else {
+        setError(res.error ?? 'Не удалось объявить долю');
+        haptic([80, 50, 80]);
+      }
+    });
+  };
+
+  const submitRequest = (share: number) => {
+    socket.emit('tragedy:request', { share }, (res) => {
+      if (res.ok && room) {
+        setMyRequest(share);
+        setRequestedRound(room.game.round);
+        setError(null);
+        haptic([30, 40, 30]);
+      } else {
+        setError(res.error ?? 'Не удалось отправить запрос');
+        haptic([80, 50, 80]);
+      }
+    });
+  };
+
+  const peek = (target: Player) => {
+    socket.emit('tragedy:peek', { targetId: target.id }, (res) => {
+      if (res.ok) {
+        setPeekResult({ name: target.name, request: res.peekRequest ?? null });
+        haptic([20, 30, 20]);
+      } else {
+        setError(res.error ?? 'Взгляд не удался');
+        haptic([80, 50, 80]);
+      }
+    });
+  };
+
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-6 px-5 py-8">
       {!room || !me ? (
@@ -114,6 +175,46 @@ export default function App() {
         )
       ) : room.game.phase === 'auction_reveal' ? (
         <AuctionResultScreen room={room} me={me} myBid={myBid} />
+      ) : room.game.phase === 'act3_tragedy' ? (
+        room.game.tragedy?.stage === 'declare' ? (
+          declaredRound === room.game.round ? (
+            <ShareWaitingScreen
+              title="Объявление принято! 📣"
+              emoji="📣"
+              detail={`Твоя публичная доля: ${myDeclaration}%`}
+              progress={`${room.game.tragedy.declarations.length} из ${room.game.tragedy.totalPlayers} объявили`}
+              hint="Дальше — тайный запрос на смартфоне 🤫"
+            />
+          ) : (
+            <DeclareScreen
+              room={room}
+              error={error}
+              offset={offset}
+              onSubmit={submitDeclaration}
+            />
+          )
+        ) : requestedRound === room.game.round ? (
+          <ShareWaitingScreen
+            title="Запрос отправлен! 🤫"
+            emoji="🍲"
+            detail={`Твой тайный запрос: ${myRequest}%`}
+            progress={`Котел наполняется… ${room.game.tragedy?.requestsCount ?? 0} из ${room.game.tragedy?.totalPlayers ?? 0}`}
+            hint="Переполните котел — победит самый скромный 💥"
+          />
+        ) : (
+          <RequestScreen
+            room={room}
+            me={me}
+            myDeclaration={myDeclaration}
+            error={error}
+            offset={offset}
+            peekResult={peekResult}
+            onPeek={peek}
+            onSubmit={submitRequest}
+          />
+        )
+      ) : room.game.phase === 'results' ? (
+        <TragedyResultScreen room={room} me={me} myRequest={myRequest} />
       ) : room.game.phase === 'reveal' ? (
         <RevealScreen room={room} meId={me.id} />
       ) : room.game.phase === 'intermission' ? (
@@ -572,6 +673,257 @@ function AuctionResultScreen({
       )}
       <p className="font-display text-xl font-bold text-cream/85">
         Осталось: {me.insights} ✨
+      </p>
+    </>
+  );
+}
+
+function DeclareScreen({
+  room,
+  error,
+  offset,
+  onSubmit,
+}: {
+  room: Room;
+  error: string | null;
+  offset: number;
+  onSubmit: (share: number) => void;
+}) {
+  const [share, setShare] = useState(30);
+  const remaining = useRemainingMs(room.game.timerEndsAt, offset);
+  const seconds = Math.ceil(remaining / 1000);
+  return (
+    <>
+      <p className="font-display text-sm font-bold uppercase tracking-widest text-grass-light">
+        Акт 3 · Трагедия общин 🍲
+      </p>
+      <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-5 text-center">
+        <h1 className="font-display text-xl font-bold leading-snug">
+          Какую долю ты хочешь? Объяви публично 📣
+        </h1>
+        <p
+          className={`mt-3 font-display text-4xl font-black ${
+            seconds <= 5 ? 'text-sunset-dark' : 'text-sunset'
+          }`}
+        >
+          {seconds} ⏳
+        </p>
+      </div>
+      <div className="card w-full p-5">
+        <p className="text-center font-display text-6xl font-black text-grass-light">
+          {share}%
+        </p>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={share}
+          onChange={(e) => {
+            setShare(Number(e.target.value));
+            haptic(8);
+          }}
+          className="bid-slider mt-4 w-full"
+          aria-label="Публичная доля в процентах"
+        />
+        <div className="mt-1 flex justify-between text-sm font-bold text-cream/50">
+          <span>0%</span>
+          <span>100%</span>
+        </div>
+        <p className="mt-3 text-center text-sm font-semibold text-cream/60">
+          Это увидят все на телевизоре 📺
+        </p>
+      </div>
+      {error && (
+        <p className="w-full rounded-2xl border-3 border-black bg-sunset-dark/40 px-4 py-3 text-center font-semibold">
+          {error}
+        </p>
+      )}
+      <TactileButton variant="grass" onClick={() => onSubmit(share)}>
+        Объявить 📣
+      </TactileButton>
+    </>
+  );
+}
+
+function RequestScreen({
+  room,
+  me,
+  myDeclaration,
+  error,
+  offset,
+  peekResult,
+  onPeek,
+  onSubmit,
+}: {
+  room: Room;
+  me: Player;
+  myDeclaration: number;
+  error: string | null;
+  offset: number;
+  peekResult: { name: string; request: number | null } | null;
+  onPeek: (target: Player) => void;
+  onSubmit: (share: number) => void;
+}) {
+  const [share, setShare] = useState(myDeclaration);
+  const remaining = useRemainingMs(room.game.timerEndsAt, offset);
+  const seconds = Math.ceil(remaining / 1000);
+  const opponents = room.players.filter((p) => p.id !== me.id && p.connected);
+  return (
+    <>
+      <p className="font-display text-sm font-bold uppercase tracking-widest text-grass-light">
+        Акт 3 · Тайный запрос 🤫
+      </p>
+      <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-5 text-center">
+        <h1 className="font-display text-lg font-bold leading-snug">
+          Ты объявил {myDeclaration}%. Сколько запросишь на самом деле?
+        </h1>
+        <p
+          className={`mt-3 font-display text-4xl font-black ${
+            seconds <= 5 ? 'text-sunset-dark' : 'text-sunset'
+          }`}
+        >
+          {seconds} ⏳
+        </p>
+      </div>
+      <div className="card w-full p-5">
+        <p className="text-center font-display text-6xl font-black text-sunset">{share}%</p>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={share}
+          onChange={(e) => {
+            setShare(Number(e.target.value));
+            haptic(8);
+          }}
+          className="bid-slider mt-4 w-full"
+          aria-label="Тайный запрос в процентах"
+        />
+        <div className="mt-1 flex justify-between text-sm font-bold text-cream/50">
+          <span>0%</span>
+          <span>100%</span>
+        </div>
+        <p className="mt-3 text-center text-sm font-semibold text-cream/60">
+          Никто не увидит твой запрос до раскрытия 🔒
+        </p>
+      </div>
+      {me.artifact === 'soul_gaze' && (
+        <div className="card w-full bg-wood-dark p-4">
+          <p className="font-display text-sm font-bold text-sunset-light">
+            👁️ Взгляд в душу — один раз за матч
+          </p>
+          {peekResult ? (
+            <p className="mt-2 font-semibold text-cream/85">
+              {peekResult.name}:{' '}
+              {peekResult.request === null ? 'ещё не запросил 🌫️' : `${peekResult.request}% 🤫`}
+            </p>
+          ) : (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {opponents.map((p) => (
+                <button
+                  key={p.id}
+                  className="rounded-xl border-3 border-black bg-wood-light px-3 py-1 font-bold active:translate-y-0.5"
+                  onClick={() => onPeek(p)}
+                >
+                  {p.emoji} {p.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {error && (
+        <p className="w-full rounded-2xl border-3 border-black bg-sunset-dark/40 px-4 py-3 text-center font-semibold">
+          {error}
+        </p>
+      )}
+      <TactileButton variant="sunset" onClick={() => onSubmit(share)}>
+        Запросить тайно 🤫
+      </TactileButton>
+    </>
+  );
+}
+
+function ShareWaitingScreen({
+  title,
+  emoji,
+  detail,
+  progress,
+  hint,
+}: {
+  title: string;
+  emoji: string;
+  detail: string;
+  progress: string;
+  hint: string;
+}) {
+  return (
+    <>
+      <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-6 text-center">
+        <span className="floaty inline-block text-6xl" aria-hidden>
+          {emoji}
+        </span>
+        <h1 className="mt-3 font-display text-2xl font-black text-sunset">{title}</h1>
+        <p className="mt-2 font-semibold text-cream/80">{detail}</p>
+      </div>
+      <p className="text-center text-lg font-semibold text-cream/80">
+        Ждём остальных
+        <span className="dot">.</span>
+        <span className="dot">.</span>
+        <span className="dot">.</span>
+      </p>
+      <p className="font-display text-lg font-bold text-grass-light">{progress}</p>
+      <p className="text-center text-sm font-semibold text-cream/50">{hint}</p>
+    </>
+  );
+}
+
+function TragedyResultScreen({
+  room,
+  me,
+  myRequest,
+}: {
+  room: Room;
+  me: Player;
+  myRequest: number;
+}) {
+  const tragedy = room.game.tragedy;
+  if (!tragedy || tragedy.exploded === null) return null;
+  const iWon = tragedy.winnerId === me.id;
+  const capital = me.insights + (me.artifact ? ARTIFACT_CAPITAL_VALUE : 0);
+  const myTransfer = tragedy.legacyTransfers?.find((t) => t.toId === me.id);
+  const limitLabel = Math.round((tragedy.limit ?? 100) * 10) / 10;
+  return (
+    <>
+      <h1 className="text-center font-display text-3xl font-black text-sunset drop-shadow-[3px_3px_0_#000]">
+        {iWon ? 'Победа в матче! 🏆' : tragedy.exploded ? 'Котел взорвался 💥' : 'Котел стабилен ✨'}
+      </h1>
+      <div className={`card w-full p-6 text-center ${iWon ? 'bg-grass-dark/50' : ''}`}>
+        <p className="font-semibold text-cream/70">
+          Сумма запросов {tragedy.totalRequests}% · лимит {limitLabel}%
+        </p>
+        <p className="mt-2 font-display text-2xl font-bold">
+          Твой запрос: {myRequest}%
+          {me.artifact === 'double_request' && ` (×2 = ${myRequest * 2}%)`}
+        </p>
+        <p className="mt-2 font-display text-xl font-bold text-sunset">
+          ✨ {me.insights} Инсайтов · капитал {capital}
+        </p>
+        {myTransfer && (
+          <p className="mt-2 font-semibold text-grass-light">
+            🦝 Наследие енота: +{myTransfer.amount} ✨
+          </p>
+        )}
+        {me.artifact && <ArtifactChip artifact={me.artifact} />}
+      </div>
+      <p className="text-center font-semibold text-cream/70">
+        {iWon
+          ? tragedy.exploded
+            ? 'Скромность спасла тебя при взрыве 🛡️'
+            : 'Твой капитал оказался больше всех ✨'
+          : 'Ведущий объявит победителя на телевизоре 📺'}
       </p>
     </>
   );

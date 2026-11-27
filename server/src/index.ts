@@ -17,6 +17,7 @@ import {
 } from './rooms';
 import * as focal from '../games/focal-points';
 import * as auction from '../games/auction';
+import * as tragedy from '../games/tragedy-of-commons';
 
 interface SocketData {
   roomCode?: string;
@@ -69,6 +70,7 @@ initRooms({
 function destroyRoom(code: string): void {
   focal.cleanupRoom(code);
   auction.cleanupRoom(code);
+  tragedy.cleanupRoom(code);
   closeRoom(code);
 }
 
@@ -150,6 +152,7 @@ io.on('connection', (socket) => {
     }
     focal.resetToLobby(roomCode);
     auction.cleanupRoom(roomCode);
+    tragedy.cleanupRoom(roomCode);
     ack({ ok: true });
   });
 
@@ -169,6 +172,34 @@ io.on('connection', (socket) => {
       return;
     }
     ack(auction.placeBid(roomCode, playerId, bid));
+  });
+
+  socket.on('tragedy:declare', ({ share }, ack) => {
+    const { roomCode, playerId } = socket.data;
+    if (!roomCode || !playerId) {
+      ack({ ok: false, error: 'Сначала войдите в комнату' });
+      return;
+    }
+    ack(tragedy.submitDeclaration(roomCode, playerId, share));
+  });
+
+  socket.on('tragedy:request', ({ share }, ack) => {
+    const { roomCode, playerId } = socket.data;
+    if (!roomCode || !playerId) {
+      ack({ ok: false, error: 'Сначала войдите в комнату' });
+      return;
+    }
+    ack(tragedy.submitRequest(roomCode, playerId, share));
+  });
+
+  socket.on('tragedy:peek', ({ targetId }, ack) => {
+    const { roomCode, playerId } = socket.data;
+    if (!roomCode || !playerId) {
+      ack({ ok: false, error: 'Сначала войдите в комнату' });
+      return;
+    }
+    const result = tragedy.peekRequest(roomCode, playerId, targetId);
+    ack(result.ok ? { ok: true, peekRequest: result.request } : { ok: false, error: result.error });
   });
 
   socket.on('time:sync', (_clientTime, ack) => ack(Date.now()));

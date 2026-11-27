@@ -5,6 +5,8 @@ import {
   AUCTION_REVEAL_DURATION_MS,
   FOCAL_ANSWER_DURATION_MS,
   FOCAL_REVEAL_DURATION_MS,
+  TRAGEDY_DECLARE_DURATION_MS,
+  TRAGEDY_REQUEST_DURATION_MS,
 } from '@party-game/shared';
 import { socket, getPlayerUrl } from './lib/socket';
 import { useServerOffset } from './lib/time';
@@ -13,6 +15,9 @@ import { PlayerCard } from './components/PlayerCard';
 import { Garland } from './components/Garland';
 import { TimerRing } from './components/TimerRing';
 import { InsightsCorner } from './components/InsightsCorner';
+import { Cauldron } from './components/Cauldron';
+import { Explosion } from './components/Explosion';
+import { Fireworks } from './components/Fireworks';
 
 export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
@@ -86,6 +91,14 @@ export default function App() {
         <Auction room={room} offset={offset} />
       ) : room.game.phase === 'auction_reveal' ? (
         <AuctionReveal room={room} offset={offset} />
+      ) : room.game.phase === 'act3_tragedy' ? (
+        room.game.tragedy?.stage === 'declare' ? (
+          <TragedyDeclare room={room} offset={offset} />
+        ) : (
+          <TragedyRequest room={room} offset={offset} />
+        )
+      ) : room.game.phase === 'results' ? (
+        <Results room={room} />
       ) : (
         <Intermission room={room} />
       )}
@@ -368,6 +381,179 @@ function AuctionReveal({ room, offset }: { room: Room; offset: number }) {
           🔥 Сгорело {auction.burnedTotal} Инсайтов
         </p>
       )}
+    </>
+  );
+}
+
+function TragedyDeclare({ room, offset }: { room: Room; offset: number }) {
+  const tragedy = room.game.tragedy;
+  if (!tragedy) return null;
+  const declared = new Map(tragedy.declarations.map((d) => [d.playerId, d.share]));
+  return (
+    <>
+      <p className="font-display text-xl font-bold uppercase tracking-widest text-grass-light">
+        Акт 3 · Трагедия общин 🍲
+      </p>
+      <h1 className="max-w-4xl text-center font-display text-4xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
+        Объявите свою долю публично…
+      </h1>
+      <p className="text-xl font-semibold text-cream/70">
+        …а запросите тайно. Совпадать не обязательно 😉
+      </p>
+      <TimerRing
+        endsAt={room.game.timerEndsAt}
+        offset={offset}
+        durationMs={TRAGEDY_DECLARE_DURATION_MS}
+        size={190}
+      />
+      <div className="grid w-full grid-cols-2 gap-5 md:grid-cols-4">
+        {room.players.map((p) => {
+          const share = declared.get(p.id);
+          return (
+            <div key={p.id} className="card flex flex-col items-center gap-2 px-4 py-5 text-center">
+              <span className={`text-6xl ${share === undefined ? 'pulse-soft' : ''}`} aria-hidden>
+                {p.emoji}
+              </span>
+              <span className="max-w-full truncate font-display text-lg font-bold">{p.name}</span>
+              {share === undefined ? (
+                <span className="text-sm font-semibold text-sunset-light">
+                  думает<span className="dot">.</span>
+                  <span className="dot">.</span>
+                  <span className="dot">.</span>
+                </span>
+              ) : (
+                <span className="font-display text-3xl font-black text-grass-light">
+                  {share}%
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function TragedyRequest({ room, offset }: { room: Room; offset: number }) {
+  const tragedy = room.game.tragedy;
+  const endsAt = room.game.timerEndsAt;
+
+  useEffect(() => {
+    if (endsAt === null) return;
+    return startTension(Math.max(0, endsAt - (Date.now() + offset)));
+  }, []);
+
+  if (!tragedy) return null;
+  const fill = tragedy.totalPlayers > 0 ? tragedy.requestsCount / tragedy.totalPlayers : 0;
+  return (
+    <>
+      <p className="font-display text-xl font-bold uppercase tracking-widest text-grass-light">
+        Акт 3 · Трагедия общин 🍲
+      </p>
+      <h1 className="font-display text-5xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
+        Котел наполняется…
+      </h1>
+      <div className="flex items-center gap-12">
+        <Cauldron fill={fill} />
+        <TimerRing
+          endsAt={endsAt}
+          offset={offset}
+          durationMs={TRAGEDY_REQUEST_DURATION_MS}
+          size={190}
+        />
+      </div>
+      <p className="text-xl font-semibold text-cream/80">
+        🤫 Тайные запросы: {tragedy.requestsCount} из {tragedy.totalPlayers}
+      </p>
+      <p className="text-lg font-semibold text-cream/50">
+        Переполните котел — и победит самый скромный 💥
+      </p>
+    </>
+  );
+}
+
+function Results({ room }: { room: Room }) {
+  const tragedy = room.game.tragedy;
+  if (!tragedy || tragedy.exploded === null || !tragedy.requests) return null;
+  const winner = room.players.find((p) => p.id === tragedy.winnerId) ?? null;
+  const byId = new Map(room.players.map((p) => [p.id, p]));
+  const declared = new Map(tragedy.declarations.map((d) => [d.playerId, d.share]));
+  const limitLabel = Math.round((tragedy.limit ?? 100) * 10) / 10;
+  return (
+    <>
+      {tragedy.exploded ? <Explosion /> : <Fireworks />}
+      <h1
+        className={`relative font-display text-6xl font-black drop-shadow-[5px_5px_0_#000] ${
+          tragedy.exploded ? 'text-sunset-dark' : 'text-sunset'
+        }`}
+      >
+        {tragedy.exploded ? 'Котел взорвался! 💥' : 'Котел стабилен ✨'}
+      </h1>
+      <div className="card relative px-10 py-4 text-center font-display text-2xl font-bold">
+        Сумма запросов: <span className="text-sunset">{tragedy.totalRequests}%</span> · Лимит
+        котла: <span className="text-grass-light">{limitLabel}%</span>
+      </div>
+      {winner && (
+        <div
+          className={`card rise relative flex flex-col items-center gap-3 px-16 py-10 text-center ${
+            tragedy.exploded ? 'spotlight' : 'golden-glow'
+          }`}
+        >
+          <span className="text-8xl" aria-hidden>
+            {winner.emoji}
+          </span>
+          <p className="font-display text-xl font-bold uppercase tracking-widest text-grass-light">
+            🏆 Победитель матча
+          </p>
+          <p className="font-display text-6xl font-black text-sunset drop-shadow-[5px_5px_0_#000]">
+            {winner.name}
+          </p>
+          <p className="text-xl font-semibold text-cream/80">
+            {tragedy.exploded
+              ? 'Победил самый скромный запрос 🛡️'
+              : 'Победил наибольший капитал ✨'}
+          </p>
+        </div>
+      )}
+      <div className="relative flex w-full max-w-3xl flex-col gap-3">
+        {[...tragedy.requests]
+          .sort((a, b) => b.effective - a.effective)
+          .map((r) => {
+            const p = byId.get(r.playerId);
+            if (!p) return null;
+            return (
+              <div key={r.playerId} className="card flex items-center gap-4 px-6 py-3">
+                <span className="text-3xl" aria-hidden>
+                  {p.emoji}
+                </span>
+                <span className="flex-1 truncate font-display text-lg font-bold">{p.name}</span>
+                <span className="text-sm font-semibold text-cream/50">
+                  объявил {declared.get(r.playerId) ?? 0}%
+                </span>
+                <span className="font-display text-xl font-black text-sunset">
+                  🤫 {r.request}%{r.effective !== r.request && ` (×2 = ${r.effective}%)`}
+                </span>
+              </div>
+            );
+          })}
+      </div>
+      {tragedy.legacyTransfers && tragedy.legacyTransfers.length > 0 && (
+        <p className="relative font-display text-xl font-bold text-grass-light">
+          🦝 Наследие енота:{' '}
+          {tragedy.legacyTransfers
+            .map(
+              (t) =>
+                `${byId.get(t.toId)?.name ?? '?'} +${t.amount} ✨ от ${byId.get(t.fromId)?.name ?? '?'}`,
+            )
+            .join(' · ')}
+        </p>
+      )}
+      <button
+        className="btn-sunset relative px-12 py-5 text-2xl"
+        onClick={() => socket.emit('game:reset', () => {})}
+      >
+        Новый матч 🔄
+      </button>
     </>
   );
 }
