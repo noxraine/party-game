@@ -17,6 +17,7 @@ const IMPLEMENTED: readonly MiniGameId[] = [
   'who-in-room',
   'fake-artist',
   'prisoners-dilemma',
+  'profit-sharing',
 ];
 
 export function roundsForDuration(duration: MatchDuration): number {

@@ -26,6 +26,17 @@ import {
   FakeArtistVoteWaiting,
   FakeArtistResult,
 } from './components/FakeArtistVote';
+import {
+  DictatorDistribution,
+  DictatorWaiting,
+  ProfitDictatorWait,
+} from './components/DictatorDistribution';
+import {
+  ProfitProposalWait,
+  ProfitSharingVote,
+  ProfitVoteWaiting,
+  ProfitResult,
+} from './components/ProfitSharingVote';
 import { playBetray, playCooperate } from './lib/sounds';
 
 export default function App() {
@@ -48,6 +59,9 @@ export default function App() {
   const [drawnRound, setDrawnRound] = useState<number | null>(null);
   const [faVotedRound, setFaVotedRound] = useState<number | null>(null);
   const [myFaNumber, setMyFaNumber] = useState(0);
+  const [proposedRound, setProposedRound] = useState<number | null>(null);
+  const [profitVotedRound, setProfitVotedRound] = useState<number | null>(null);
+  const [myProfitVote, setMyProfitVote] = useState(false);
   const offset = useServerOffset();
 
   const phase = room?.game.phase;
@@ -62,6 +76,9 @@ export default function App() {
       setDrawnRound(null);
       setFaVotedRound(null);
       setMyFaNumber(0);
+      setProposedRound(null);
+      setProfitVotedRound(null);
+      setMyProfitVote(false);
       setMyAnswer('');
       setMyBid(0);
       setMyDeclaration(0);
@@ -188,6 +205,33 @@ export default function App() {
     });
   };
 
+  const submitProposal = (shares: { playerId: string; amount: number }[]) => {
+    socket.emit('profit:propose', { shares }, (res) => {
+      if (res.ok && room) {
+        setProposedRound(room.game.round);
+        setError(null);
+        haptic([30, 40, 30]);
+      } else {
+        setError(res.error ?? 'Не удалось отправить предложение');
+        haptic([80, 50, 80]);
+      }
+    });
+  };
+
+  const submitProfitVote = (accept: boolean) => {
+    socket.emit('profit:vote', { accept }, (res) => {
+      if (res.ok && room) {
+        setMyProfitVote(accept);
+        setProfitVotedRound(room.game.round);
+        setError(null);
+        haptic(accept ? [20, 30, 20] : [60, 40, 60]);
+      } else {
+        setError(res.error ?? 'Не удалось проголосовать');
+        haptic([80, 50, 80]);
+      }
+    });
+  };
+
   const submitDeclaration = (share: number) => {
     socket.emit('tragedy:declare', { share }, (res) => {
       if (res.ok && room) {
@@ -285,6 +329,26 @@ export default function App() {
         )
       ) : room.game.phase === 'fake_artist_results' ? (
         <FakeArtistResult room={room} meId={me.id} />
+      ) : room.game.phase === 'profit_dictator' ? (
+        room.game.profit?.dictatorId === me.id ? (
+          proposedRound === room.game.round ? (
+            <DictatorWaiting room={room} />
+          ) : (
+            <DictatorDistribution room={room} offset={offset} onSubmit={submitProposal} />
+          )
+        ) : (
+          <ProfitDictatorWait room={room} offset={offset} />
+        )
+      ) : room.game.phase === 'profit_proposal' ? (
+        <ProfitProposalWait room={room} />
+      ) : room.game.phase === 'profit_voting' ? (
+        profitVotedRound === room.game.round ? (
+          <ProfitVoteWaiting room={room} myVote={myProfitVote} />
+        ) : (
+          <ProfitSharingVote room={room} offset={offset} onVote={submitProfitVote} />
+        )
+      ) : room.game.phase === 'profit_results' ? (
+        <ProfitResult room={room} meId={me.id} />
       ) : room.game.phase === 'auction' ? (
         bidRound === room.game.round ? (
           <AuctionWaitingScreen room={room} myBid={myBid} />

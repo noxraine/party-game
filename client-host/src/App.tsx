@@ -24,6 +24,7 @@ import { ChaosBackground } from './components/ChaosBackground';
 import { WhoInRoomScreen } from './components/WhoInRoomScreen';
 import { PrisonersDilemmaScreen } from './components/PrisonersDilemmaScreen';
 import { FakeArtistScreen } from './components/FakeArtistGallery';
+import { ProfitSharingScreen } from './components/ProfitSharingScreen';
 import { ensureAudio } from './lib/sounds';
 
 export default function App() {
@@ -166,6 +167,11 @@ export default function App() {
         room.game.phase === 'fake_artist_voting' ||
         room.game.phase === 'fake_artist_results' ? (
         <FakeArtistScreen room={room} offset={offset} />
+      ) : room.game.phase === 'profit_dictator' ||
+        room.game.phase === 'profit_proposal' ||
+        room.game.phase === 'profit_voting' ||
+        room.game.phase === 'profit_results' ? (
+        <ProfitSharingScreen room={room} offset={offset} />
       ) : room.game.phase === 'auction' ? (
         <Auction room={room} offset={offset} />
       ) : room.game.phase === 'auction_reveal' ? (

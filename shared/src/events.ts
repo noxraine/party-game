@@ -1,4 +1,4 @@
-import type { MatchDuration, PdChoice, Room } from './types';
+import type { MatchDuration, PdChoice, ProfitShare, Room } from './types';
 
 export interface Ack {
   ok: boolean;
@@ -49,6 +49,14 @@ export interface FakeArtistVotePayload {
   number: number;
 }
 
+export interface ProfitProposalPayload {
+  shares: ProfitShare[];
+}
+
+export interface ProfitVotePayload {
+  accept: boolean;
+}
+
 export interface ClientToServerEvents {
   'room:create': (payload: CreatePayload, ack: (res: Ack) => void) => void;
   'room:join': (payload: JoinPayload, ack: (res: Ack) => void) => void;
@@ -61,6 +69,8 @@ export interface ClientToServerEvents {
   'pd:choose': (payload: PdChoicePayload, ack: (res: Ack) => void) => void;
   'fakeartist:draw': (payload: DrawingPayload, ack: (res: Ack) => void) => void;
   'fakeartist:vote': (payload: FakeArtistVotePayload, ack: (res: Ack) => void) => void;
+  'profit:propose': (payload: ProfitProposalPayload, ack: (res: Ack) => void) => void;
+  'profit:vote': (payload: ProfitVotePayload, ack: (res: Ack) => void) => void;
   'auction:bid': (payload: BidPayload, ack: (res: Ack) => void) => void;
   'tragedy:declare': (payload: SharePayload, ack: (res: Ack) => void) => void;
   'tragedy:request': (payload: SharePayload, ack: (res: Ack) => void) => void;

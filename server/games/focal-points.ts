@@ -59,9 +59,14 @@ export function startAct1(code: string): Room | undefined {
   const room = getRoom(code);
   if (!room) return;
   if (
-    !['lobby', 'intermission', 'who_reveal', 'pd_reveal', 'fake_artist_results'].includes(
-      room.game.phase,
-    )
+    ![
+      'lobby',
+      'intermission',
+      'who_reveal',
+      'pd_reveal',
+      'fake_artist_results',
+      'profit_results',
+    ].includes(room.game.phase)
   ) {
     return;
   }
@@ -94,6 +99,7 @@ export function startAct1(code: string): Room | undefined {
       who: null,
       pd: null,
       fakeArtist: null,
+      profit: null,
     },
   }));
 }
@@ -266,6 +272,7 @@ export function resetToLobby(code: string): Room | undefined {
       who: null,
       pd: null,
       fakeArtist: null,
+      profit: null,
     },
   }));
 }

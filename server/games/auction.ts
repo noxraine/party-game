@@ -30,7 +30,13 @@ export function startAuction(code: string): Room | undefined {
   const room = getRoom(code);
   if (
     !room ||
-    !['reveal', 'who_reveal', 'pd_reveal', 'fake_artist_results'].includes(room.game.phase)
+    ![
+      'reveal',
+      'who_reveal',
+      'pd_reveal',
+      'fake_artist_results',
+      'profit_results',
+    ].includes(room.game.phase)
   ) {
     return;
   }

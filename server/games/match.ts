@@ -5,6 +5,7 @@ import * as focal from './focal-points';
 import * as who from './who-in-room';
 import * as pd from './prisoners-dilemma';
 import * as fake from './fake-artist';
+import * as profit from './profit-sharing';
 import { startAuction } from './auction';
 
 const plans = new Map<string, { rounds: MiniGameId[]; index: number }>();
@@ -14,6 +15,7 @@ function startGame(code: string, game: MiniGameId): void {
   else if (game === 'who-in-room') who.startRound(code);
   else if (game === 'prisoners-dilemma') pd.startRound(code);
   else if (game === 'fake-artist') fake.startRound(code);
+  else if (game === 'profit-sharing') profit.startRound(code);
 }
 
 export function startMatch(code: string): Room | undefined {
@@ -52,3 +54,4 @@ focal.setAfterReveal(advance);
 who.setAfterReveal(advance);
 pd.setAfterReveal(advance);
 fake.setAfterReveal(advance);
+profit.setAfterReveal(advance);

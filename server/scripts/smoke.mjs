@@ -103,8 +103,10 @@ await wait(2600);
 assert(snapshot(ids).every((v) => v === 10), 'все в большинстве: 10/10/10');
 await wait(12500);
 assert(
-  ['who_vote', 'pd_subround1', 'fake_artist_drawing'].includes(hostState.game.phase),
-  'раунд 2: who, pd или fake-artist (ротация)',
+  ['who_vote', 'pd_subround1', 'fake_artist_drawing', 'profit_dictator'].includes(
+    hostState.game.phase,
+  ),
+  'раунд 2: who, pd, fake-artist или profit-sharing (ротация)',
 );
 
 async function playWho() {
@@ -220,17 +222,69 @@ async function playFake() {
   await wait(12500);
 }
 
+async function playProfit() {
+  assert(hostState.game.phase === 'profit_dictator', 'Дележ прибыли: распределение');
+  const left = hostState.game.timerEndsAt - hostState.game.serverTime;
+  assert(left > 28000 && left <= 30000, `таймер диктатора 30с (${left}ms)`);
+  const playerStates = [p1State, p2State, p3State];
+  const dictIdx = playerStates.findIndex((s, i) => s.game.profit.dictatorId === ids[i]);
+  assert(dictIdx >= 0, 'диктатор видит свою роль на телефоне');
+  assert(
+    playerStates.filter((s, i) => s.game.profit.dictatorId === ids[i]).length === 1,
+    'ровно один диктатор',
+  );
+  assert(hostState.game.profit.dictatorId === null, 'ТВ не знает, кто диктатор');
+  const dictSocket = [p1, p2, p3][dictIdx];
+  const otherSocket = [p1, p2, p3][(dictIdx + 1) % 3];
+  const before = snapshot(ids);
+  const incomplete = await emit(dictSocket, 'profit:propose', {
+    shares: ids.slice(0, 2).map((id) => ({ playerId: id, amount: 15 })),
+  });
+  assert(!incomplete.ok, 'неполное предложение отклоняется');
+  const notDictator = await emit(otherSocket, 'profit:propose', {
+    shares: ids.map((id) => ({ playerId: id, amount: 10 })),
+  });
+  assert(!notDictator.ok, 'не-диктатор не может отправить предложение');
+  const badTotal = await emit(dictSocket, 'profit:propose', {
+    shares: ids.map((id, i) => ({ playerId: id, amount: i === 0 ? 29 : 0 })),
+  });
+  assert(!badTotal.ok, 'сумма не 30 отклоняется');
+  await emit(dictSocket, 'profit:propose', {
+    shares: ids.map((id) => ({ playerId: id, amount: 10 })),
+  });
+  await wait(200);
+  assert(hostState.game.phase === 'profit_proposal', 'предложение показано');
+  assert(hostState.game.profit.dictatorId === null, 'предложение анонимно');
+  assert(hostState.game.profit.proposal.length === 3, 'три доли в предложении');
+  await wait(8500);
+  assert(hostState.game.phase === 'profit_voting', 'голосование после предложения');
+  const badVote = await emit(p1, 'profit:vote', { accept: 'yes' });
+  assert(!badVote.ok, 'некорректный голос отклоняется');
+  for (const p of [p1, p2, p3]) await emit(p, 'profit:vote', { accept: true });
+  await wait(2600);
+  assert(hostState.game.phase === 'profit_results', 'результаты дележа');
+  const profit = hostState.game.profit;
+  assert(profit.accepted === true && profit.acceptCount === 3, 'принято единогласно');
+  assert(profit.dictatorId === ids[dictIdx], 'диктатор раскрыт');
+  const after = snapshot(ids);
+  assert(after.every((v, i) => v === before[i] + 10), 'выплаты по 10 каждому');
+  await wait(12500);
+}
+
 async function playRotationRound() {
   const phase = hostState.game.phase;
   if (phase === 'who_vote') await playWho();
   else if (phase === 'pd_subround1') await playPd();
   else if (phase === 'fake_artist_drawing') await playFake();
+  else if (phase === 'profit_dictator') await playProfit();
   else throw new Error(`FAIL: неожиданный раунд ротации: ${phase}`);
 }
 
 await playRotationRound();
 assert(
-  ['who_vote', 'pd_subround1', 'fake_artist_drawing'].includes(hostState.game.phase),
+  ['who_vote', 'pd_subround1', 'fake_artist_drawing', 'profit_dictator'].includes(
+    hostState.game.phase,
+  ),
   'раунд 3: следующая игра ротации',
 );
 await playRotationRound();
@@ -242,8 +296,9 @@ await wait(150);
 assert(
   hostState.game.phase === 'lobby' &&
     hostState.game.pd === null &&
-    hostState.game.fakeArtist === null,
-  'сброс очищает pd и fakeArtist',
+    hostState.game.fakeArtist === null &&
+    hostState.game.profit === null,
+  'сброс очищает pd, fakeArtist и profit',
 );
 
 // ===== реконнект и закрытие =====

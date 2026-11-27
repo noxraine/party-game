@@ -19,6 +19,7 @@ import * as focal from '../games/focal-points';
 import * as who from '../games/who-in-room';
 import * as pd from '../games/prisoners-dilemma';
 import * as fake from '../games/fake-artist';
+import * as profit from '../games/profit-sharing';
 import * as auction from '../games/auction';
 import * as tragedy from '../games/tragedy-of-commons';
 import * as match from '../games/match';
@@ -50,6 +51,7 @@ function broadcast(room: Room): void {
   if (!members) return;
   const serverTime = Date.now();
   const fakeId = fake.getFakeId(room.code);
+  const dictatorId = profit.getDictatorId(room.code);
   for (const socketId of members) {
     const socket = io.sockets.sockets.get(socketId);
     if (!socket) continue;
@@ -70,6 +72,12 @@ function broadcast(room: Room): void {
           hideWord && room.game.fakeArtist
             ? { ...room.game.fakeArtist, word: null }
             : room.game.fakeArtist,
+        profit:
+          room.game.profit &&
+          room.game.phase === 'profit_dictator' &&
+          viewerId === dictatorId
+            ? { ...room.game.profit, dictatorId: viewerId }
+            : room.game.profit,
       },
     });
   }
@@ -88,6 +96,8 @@ function destroyRoom(code: string): void {
   who.cleanupRoom(code);
   pd.cleanupRoom(code);
   fake.cleanupRoom(code);
+  profit.cleanupRoom(code);
+  profit.forgetRoom(code);
   auction.cleanupRoom(code);
   tragedy.cleanupRoom(code);
   match.cleanupRoom(code);
@@ -174,6 +184,7 @@ io.on('connection', (socket) => {
     who.cleanupRoom(roomCode);
     pd.cleanupRoom(roomCode);
     fake.cleanupRoom(roomCode);
+    profit.cleanupRoom(roomCode);
     auction.cleanupRoom(roomCode);
     tragedy.cleanupRoom(roomCode);
     match.cleanupRoom(roomCode);
@@ -225,6 +236,24 @@ io.on('connection', (socket) => {
     ack(fake.submitVote(roomCode, playerId, number));
   });
 
+  socket.on('profit:propose', ({ shares }, ack) => {
+    const { roomCode, playerId } = socket.data;
+    if (!roomCode || !playerId) {
+      ack({ ok: false, error: 'Сначала войдите в комнату' });
+      return;
+    }
+    ack(profit.submitProposal(roomCode, playerId, shares));
+  });
+
+  socket.on('profit:vote', ({ accept }, ack) => {
+    const { roomCode, playerId } = socket.data;
+    if (!roomCode || !playerId) {
+      ack({ ok: false, error: 'Сначала войдите в комнату' });
+      return;
+    }
+    ack(profit.submitVote(roomCode, playerId, accept));
+  });
+
   socket.on('auction:bid', ({ bid }, ack) => {
     const { roomCode, playerId } = socket.data;
     if (!roomCode || !playerId) {
@@ -273,6 +302,7 @@ io.on('connection', (socket) => {
       setPlayerConnected(roomCode, playerId, false);
       focal.maybeEarlyReveal(roomCode);
       fake.maybeEarlyDraw(roomCode);
+      profit.maybeEarlyVote(roomCode);
     }
   });
 });

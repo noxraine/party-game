@@ -39,6 +39,10 @@ export type GamePhase =
   | 'fake_artist_gallery'
   | 'fake_artist_voting'
   | 'fake_artist_results'
+  | 'profit_dictator'
+  | 'profit_proposal'
+  | 'profit_voting'
+  | 'profit_results'
   | 'auction'
   | 'auction_reveal'
   | 'intermission'
@@ -168,6 +172,23 @@ export interface FakeArtistState {
   readonly guesserIds: readonly string[] | null;
 }
 
+export interface ProfitShare {
+  readonly playerId: string;
+  readonly amount: number;
+}
+
+export interface ProfitState {
+  readonly pool: number;
+  readonly totalPlayers: number;
+  readonly dictatorId: string | null;
+  readonly proposal: readonly ProfitShare[] | null;
+  readonly votesCount: number;
+  readonly voterIds: readonly string[];
+  readonly acceptCount: number | null;
+  readonly rejectCount: number | null;
+  readonly accepted: boolean | null;
+}
+
 export interface GameState {
   readonly phase: GamePhase;
   readonly round: number;
@@ -177,6 +198,7 @@ export interface GameState {
   readonly who: WhoState | null;
   readonly pd: PdState | null;
   readonly fakeArtist: FakeArtistState | null;
+  readonly profit: ProfitState | null;
   readonly auction: AuctionState | null;
   readonly tragedy: TragedyState | null;
 }
@@ -237,6 +259,13 @@ export const PD_INTERMISSION_DURATION_MS = 5_000;
 export const PD_REVEAL_DURATION_MS = 12_000;
 export const PD_EARLY_DELAY_MS = 2_000;
 export const PD_SECOND_MULTIPLIER = 1.5;
+
+export const PROFIT_POOL = 30;
+export const PROFIT_DICTATE_DURATION_MS = 30_000;
+export const PROFIT_PROPOSAL_DURATION_MS = 8_000;
+export const PROFIT_VOTE_DURATION_MS = 20_000;
+export const PROFIT_RESULTS_DURATION_MS = 12_000;
+export const PROFIT_EARLY_DELAY_MS = 2_000;
 
 export const FA_DRAW_DURATION_MS = 45_000;
 export const FA_GALLERY_DURATION_MS = 15_000;

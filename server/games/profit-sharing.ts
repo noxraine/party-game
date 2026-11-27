@@ -1,0 +1,316 @@
+import type { ProfitShare, Room } from '@party-game/shared';
+import {
+  PROFIT_DICTATE_DURATION_MS,
+  PROFIT_EARLY_DELAY_MS,
+  PROFIT_POOL,
+  PROFIT_PROPOSAL_DURATION_MS,
+  PROFIT_RESULTS_DURATION_MS,
+  PROFIT_VOTE_DURATION_MS,
+} from '@party-game/shared';
+import { getRoom, updateRoom } from '../src/rooms';
+
+interface RoundData {
+  dictatorId: string;
+  participantIds: string[];
+  proposal: Map<string, number> | null;
+  votes: Map<string, boolean>;
+}
+
+const rounds = new Map<string, RoundData>();
+// Ротация диктатора переживает game:reset в той же комнате; сбрасывается
+// только при закрытии комнаты (forgetRoom).
+const nextDictators = new Map<string, string>();
+const dictateTimers = new Map<string, NodeJS.Timeout>();
+const proposalTimers = new Map<string, NodeJS.Timeout>();
+const voteTimers = new Map<string, NodeJS.Timeout>();
+const resultTimers = new Map<string, NodeJS.Timeout>();
+
+let afterReveal: (code: string) => void = () => {};
+
+export function setAfterReveal(handler: (code: string) => void): void {
+  afterReveal = handler;
+}
+
+function clearTimers(code: string): void {
+  for (const timers of [dictateTimers, proposalTimers, voteTimers, resultTimers]) {
+    const timer = timers.get(code);
+    if (timer) clearTimeout(timer);
+    timers.delete(code);
+  }
+}
+
+export function cleanupRoom(code: string): void {
+  clearTimers(code);
+  rounds.delete(code);
+}
+
+export function forgetRoom(code: string): void {
+  nextDictators.delete(code);
+}
+
+// Секрет раунда: диктатор известен только серверу до раскрытия; в broadcast
+// он подставляется лишь самому диктатору в фазе распределения.
+export function getDictatorId(code: string): string | null {
+  return rounds.get(code)?.dictatorId ?? null;
+}
+
+function pickDictator(code: string, room: Room, connected: readonly { id: string }[]): string {
+  const next = nextDictators.get(code);
+  if (next && connected.some((p) => p.id === next)) return next;
+  return connected[Math.floor(Math.random() * connected.length)].id;
+}
+
+export function startRound(code: string): Room | undefined {
+  const room = getRoom(code);
+  if (!room) return;
+  if (
+    ![
+      'lobby',
+      'intermission',
+      'reveal',
+      'who_reveal',
+      'pd_reveal',
+      'fake_artist_results',
+    ].includes(room.game.phase)
+  ) {
+    return;
+  }
+  const connected = room.players.filter((p) => p.connected);
+  if (connected.length < 2) return;
+
+  clearTimers(code);
+  const dictatorId = pickDictator(code, room, connected);
+  const dictatorIndex = room.players.findIndex((p) => p.id === dictatorId);
+  nextDictators.set(
+    code,
+    room.players[(dictatorIndex + 1) % room.players.length].id,
+  );
+  rounds.set(code, {
+    dictatorId,
+    participantIds: connected.map((p) => p.id),
+    proposal: null,
+    votes: new Map(),
+  });
+  const now = Date.now();
+  dictateTimers.set(code, setTimeout(() => endDictation(code), PROFIT_DICTATE_DURATION_MS));
+
+  return updateRoom(code, (r) => ({
+    ...r,
+    players: r.players.map((p) => ({ ...p, score: 0 })),
+    game: {
+      phase: 'profit_dictator',
+      round: r.game.round + 1,
+      timerEndsAt: now + PROFIT_DICTATE_DURATION_MS,
+      serverTime: now,
+      focal: null,
+      who: null,
+      pd: null,
+      fakeArtist: null,
+      profit: {
+        pool: PROFIT_POOL,
+        totalPlayers: connected.length,
+        dictatorId: null,
+        proposal: null,
+        votesCount: 0,
+        voterIds: [],
+        acceptCount: null,
+        rejectCount: null,
+        accepted: null,
+      },
+      auction: null,
+      tragedy: null,
+    },
+  }));
+}
+
+export type SubmitResult = { ok: true } | { ok: false; error: string };
+
+export function submitProposal(
+  code: string,
+  playerId: string,
+  shares: readonly ProfitShare[],
+): SubmitResult {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'profit_dictator' || !room.game.profit) {
+    return { ok: false, error: 'Сейчас не время распределения' };
+  }
+  const round = rounds.get(code);
+  if (!round) return { ok: false, error: 'Раунд не активен' };
+  if (playerId !== round.dictatorId) {
+    return { ok: false, error: 'Предложение может отправить только диктатор' };
+  }
+  if (!Array.isArray(shares)) {
+    return { ok: false, error: 'Некорректное предложение' };
+  }
+  const byId = new Map<string, number>();
+  for (const share of shares) {
+    if (
+      !share ||
+      typeof share.playerId !== 'string' ||
+      !Number.isInteger(share.amount) ||
+      share.amount < 0 ||
+      byId.has(share.playerId)
+    ) {
+      return { ok: false, error: 'Доли должны быть целыми неотрицательными, без повторов' };
+    }
+    byId.set(share.playerId, share.amount);
+  }
+  const playerIds = room.players.map((p) => p.id);
+  if (byId.size !== playerIds.length || !playerIds.every((id) => byId.has(id))) {
+    return { ok: false, error: 'Учти всех игроков комнаты ровно один раз' };
+  }
+  const total = [...byId.values()].reduce((sum, amount) => sum + amount, 0);
+  if (total !== PROFIT_POOL) {
+    return { ok: false, error: `Сумма долей должна равняться ${PROFIT_POOL}` };
+  }
+  round.proposal = byId;
+
+  const proposal: ProfitShare[] = playerIds.map((id) => ({
+    playerId: id,
+    amount: byId.get(id)!,
+  }));
+  clearTimers(code);
+  const now = Date.now();
+  proposalTimers.set(code, setTimeout(() => startVoting(code), PROFIT_PROPOSAL_DURATION_MS));
+  updateRoom(code, (r) => ({
+    ...r,
+    game: {
+      ...r.game,
+      phase: 'profit_proposal',
+      timerEndsAt: now + PROFIT_PROPOSAL_DURATION_MS,
+      serverTime: now,
+      profit: r.game.profit ? { ...r.game.profit, proposal } : null,
+    },
+  }));
+  return { ok: true };
+}
+
+function endDictation(code: string): void {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'profit_dictator' || !room.game.profit) return;
+  const round = rounds.get(code);
+  if (!round || round.proposal) return;
+  // Диктатор не успел — предложение не состоялось, пул сгорает.
+  finishRound(code, false);
+}
+
+function startVoting(code: string): void {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'profit_proposal' || !room.game.profit) return;
+  clearTimers(code);
+  const now = Date.now();
+  voteTimers.set(code, setTimeout(() => endVoting(code), PROFIT_VOTE_DURATION_MS));
+  updateRoom(code, (r) => ({
+    ...r,
+    game: {
+      ...r.game,
+      phase: 'profit_voting',
+      timerEndsAt: now + PROFIT_VOTE_DURATION_MS,
+      serverTime: now,
+    },
+  }));
+}
+
+export function submitVote(code: string, voterId: string, accept: boolean): SubmitResult {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'profit_voting' || !room.game.profit) {
+    return { ok: false, error: 'Сейчас не время голосования' };
+  }
+  if (typeof accept !== 'boolean') {
+    return { ok: false, error: 'Некорректный голос' };
+  }
+  const round = rounds.get(code);
+  if (!round || !round.proposal) return { ok: false, error: 'Раунд не активен' };
+  if (!round.participantIds.includes(voterId)) {
+    return { ok: false, error: 'Игрок не в комнате' };
+  }
+  round.votes.set(voterId, accept);
+
+  updateRoom(code, (r) =>
+    r.game.profit
+      ? {
+          ...r,
+          game: {
+            ...r.game,
+            serverTime: Date.now(),
+            profit: {
+              ...r.game.profit,
+              votesCount: round.votes.size,
+              voterIds: [...round.votes.keys()],
+            },
+          },
+        }
+      : r,
+  );
+  maybeEarlyVote(code);
+  return { ok: true };
+}
+
+export function maybeEarlyVote(code: string): void {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'profit_voting' || !room.game.profit) return;
+  const round = rounds.get(code);
+  if (!round) return;
+  const connected = room.players.filter((p) => p.connected);
+  if (connected.length === 0 || !connected.every((p) => round.votes.has(p.id))) return;
+  if (
+    room.game.timerEndsAt !== null &&
+    room.game.timerEndsAt - Date.now() <= PROFIT_EARLY_DELAY_MS
+  ) {
+    return;
+  }
+  const timer = voteTimers.get(code);
+  if (timer) clearTimeout(timer);
+  voteTimers.set(code, setTimeout(() => endVoting(code), PROFIT_EARLY_DELAY_MS));
+  const endsAt = Date.now() + PROFIT_EARLY_DELAY_MS;
+  updateRoom(code, (r) => ({
+    ...r,
+    game: { ...r.game, timerEndsAt: endsAt, serverTime: Date.now() },
+  }));
+}
+
+function endVoting(code: string): void {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'profit_voting' || !room.game.profit) return;
+  const round = rounds.get(code);
+  if (!round || !round.proposal) return;
+  // Принято, если «за» не меньше половины участников; молчание — не «за».
+  const acceptCount = [...round.votes.values()].filter(Boolean).length;
+  const accepted = acceptCount * 2 >= round.participantIds.length;
+  finishRound(code, accepted);
+}
+
+function finishRound(code: string, accepted: boolean): void {
+  const room = getRoom(code);
+  if (!room || !room.game.profit) return;
+  const round = rounds.get(code);
+  if (!round) return;
+  clearTimers(code);
+
+  const acceptCount = [...round.votes.values()].filter(Boolean).length;
+  const rejectCount = [...round.votes.values()].filter((v) => !v).length;
+  const now = Date.now();
+  resultTimers.set(code, setTimeout(() => afterReveal(code), PROFIT_RESULTS_DURATION_MS));
+  updateRoom(code, (r) => ({
+    ...r,
+    players: r.players.map((p) => {
+      const delta = accepted ? (round.proposal?.get(p.id) ?? 0) : 0;
+      return { ...p, score: delta, insights: Math.max(0, p.insights + delta) };
+    }),
+    game: {
+      ...r.game,
+      phase: 'profit_results',
+      timerEndsAt: now + PROFIT_RESULTS_DURATION_MS,
+      serverTime: now,
+      profit: r.game.profit
+        ? {
+            ...r.game.profit,
+            dictatorId: round.dictatorId,
+            acceptCount,
+            rejectCount,
+            accepted,
+          }
+        : null,
+    },
+  }));
+}

@@ -58,9 +58,14 @@ export function startRound(code: string): Room | undefined {
   const room = getRoom(code);
   if (!room) return;
   if (
-    !['lobby', 'intermission', 'reveal', 'pd_reveal', 'fake_artist_results'].includes(
-      room.game.phase,
-    )
+    ![
+      'lobby',
+      'intermission',
+      'reveal',
+      'pd_reveal',
+      'fake_artist_results',
+      'profit_results',
+    ].includes(room.game.phase)
   ) {
     return;
   }
@@ -94,6 +99,7 @@ export function startRound(code: string): Room | undefined {
       },
       pd: null,
       fakeArtist: null,
+      profit: null,
       auction: null,
       tragedy: null,
     },

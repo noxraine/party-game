@@ -12,7 +12,8 @@ function triggerFor(phase: GamePhase | null, exploded: boolean | null): HostLine
     phase === 'act1_focal' ||
     phase === 'who_vote' ||
     phase === 'pd_subround1' ||
-    phase === 'fake_artist_drawing'
+    phase === 'fake_artist_drawing' ||
+    phase === 'profit_dictator'
   ) {
     return 'start_game';
   }
