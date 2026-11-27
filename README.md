@@ -82,4 +82,5 @@ npm run dev:player   # телефон → http://localhost:5174
 ```bash
 npm run typecheck    # tsc --noEmit во всех пакетах
 npm run build        # сборка клиентов (vite build)
+npm run smoke --workspace server   # смоук-тест комнат против запущенного сервера
 ```
