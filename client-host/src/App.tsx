@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { Room } from '@party-game/shared';
 import {
+  AUCTION_DURATION_MS,
+  AUCTION_REVEAL_DURATION_MS,
   FOCAL_ANSWER_DURATION_MS,
   FOCAL_REVEAL_DURATION_MS,
 } from '@party-game/shared';
 import { socket, getPlayerUrl } from './lib/socket';
 import { useServerOffset } from './lib/time';
+import { isMuted, setMuted, startTension, unlockAudio } from './lib/tension';
 import { PlayerCard } from './components/PlayerCard';
 import { Garland } from './components/Garland';
 import { TimerRing } from './components/TimerRing';
@@ -14,7 +17,14 @@ import { InsightsCorner } from './components/InsightsCorner';
 export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [muted, setMutedState] = useState(isMuted);
   const offset = useServerOffset();
+
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener('pointerdown', unlock);
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, []);
 
   useEffect(() => {
     const onState = (next: Room) => {
@@ -48,6 +58,17 @@ export default function App() {
     >
       {inMatch && <Garland />}
       {room && room.players.length > 0 && <InsightsCorner players={room.players} />}
+      <button
+        className="card fixed bottom-6 right-6 z-20 px-4 py-2 text-2xl"
+        aria-label={muted ? 'Включить звук' : 'Выключить звук'}
+        onClick={() => {
+          unlockAudio();
+          setMuted(!muted);
+          setMutedState(!muted);
+        }}
+      >
+        {muted ? '🔇' : '🔊'}
+      </button>
       {error && (
         <p className="card border-sunset bg-sunset-dark/30 px-6 py-3 font-semibold">
           {error}
@@ -61,6 +82,10 @@ export default function App() {
         <FocalQuestion room={room} offset={offset} />
       ) : room.game.phase === 'reveal' ? (
         <FocalReveal room={room} offset={offset} />
+      ) : room.game.phase === 'auction' ? (
+        <Auction room={room} offset={offset} />
+      ) : room.game.phase === 'auction_reveal' ? (
+        <AuctionReveal room={room} offset={offset} />
       ) : (
         <Intermission room={room} />
       )}
@@ -228,6 +253,121 @@ function FocalReveal({ room, offset }: { room: Room; offset: number }) {
       <p className="text-xl font-semibold text-cream/70">
         Совпал с большинством — получил 10 Инсайтов ✨
       </p>
+    </>
+  );
+}
+
+function Auction({ room, offset }: { room: Room; offset: number }) {
+  const auction = room.game.auction;
+  const endsAt = room.game.timerEndsAt;
+
+  useEffect(() => {
+    if (endsAt === null) return;
+    return startTension(Math.max(0, endsAt - (Date.now() + offset)));
+  }, []);
+
+  if (!auction) return null;
+  const bidderIds = new Set(auction.bidderIds);
+  return (
+    <>
+      <p className="font-display text-xl font-bold uppercase tracking-widest text-grass-light">
+        Акт 2 · Аукцион всех платящих 💰
+      </p>
+      <h1 className="max-w-4xl text-center font-display text-4xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
+        Кто рискнет всем ради тайного преимущества?
+      </h1>
+      <TimerRing
+        endsAt={endsAt}
+        offset={offset}
+        durationMs={AUCTION_DURATION_MS}
+        size={210}
+      />
+      <div className="grid w-full grid-cols-2 gap-5 md:grid-cols-4">
+        {room.players.map((p) => {
+          const hasBid = bidderIds.has(p.id);
+          return (
+            <div key={p.id} className="card flex flex-col items-center gap-2 px-4 py-5 text-center">
+              <span
+                className={`text-6xl ${hasBid || !p.connected ? '' : 'pulse-soft'}`}
+                aria-hidden
+              >
+                {p.emoji}
+              </span>
+              <span className="max-w-full truncate font-display text-lg font-bold">
+                {p.name}
+              </span>
+              {!p.connected ? (
+                <span className="text-sm font-semibold text-cream/40">отключился</span>
+              ) : hasBid ? (
+                <span className="text-sm font-bold text-grass-light">🤐 ставка сделана</span>
+              ) : (
+                <span className="text-sm font-semibold text-sunset-light">
+                  думает<span className="dot">.</span>
+                  <span className="dot">.</span>
+                  <span className="dot">.</span>
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-xl font-semibold text-cream/70">
+        🔥 Ставки сгорают при любом исходе · Победитель получает секретный артефакт 🎁
+      </p>
+    </>
+  );
+}
+
+function AuctionReveal({ room, offset }: { room: Room; offset: number }) {
+  const auction = room.game.auction;
+  if (!auction) return null;
+  const winner = room.players.find((p) => p.id === auction.winnerId) ?? null;
+  return (
+    <>
+      <div className="flex items-center gap-8">
+        <h1 className="font-display text-4xl font-black text-cream/90">
+          Аукцион завершён 🔨
+        </h1>
+        <TimerRing
+          endsAt={room.game.timerEndsAt}
+          offset={offset}
+          durationMs={AUCTION_REVEAL_DURATION_MS}
+          size={100}
+        />
+      </div>
+      {winner ? (
+        <div className="card rise spotlight flex flex-col items-center gap-4 px-16 py-12 text-center">
+          <span className="text-8xl" aria-hidden>
+            {winner.emoji}
+          </span>
+          <p className="font-display text-xl font-bold uppercase tracking-widest text-grass-light">
+            🏆 Победитель аукциона
+          </p>
+          <p className="font-display text-6xl font-black text-sunset drop-shadow-[5px_5px_0_#000]">
+            {winner.name}
+          </p>
+          <p className="text-2xl font-semibold text-cream/85">
+            получил секретный артефакт 🎁
+          </p>
+          <p className="text-lg font-semibold text-cream/50">
+            Что это — знает только владелец 🤫
+          </p>
+        </div>
+      ) : (
+        <div className="card rise px-16 py-12 text-center">
+          <p className="font-display text-4xl font-black text-cream/80">
+            Никто не рискнул… 🌫️
+          </p>
+          <p className="mt-3 text-xl font-semibold text-cream/60">
+            Артефакт остался в тайнике
+          </p>
+        </div>
+      )}
+      {auction.burnedTotal !== null && auction.burnedTotal > 0 && (
+        <p className="font-display text-2xl font-bold text-sunset-dark">
+          🔥 Сгорело {auction.burnedTotal} Инсайтов
+        </p>
+      )}
     </>
   );
 }

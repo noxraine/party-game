@@ -9,6 +9,7 @@ import {
   QUESTIONS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
+import { startAuction } from './auction';
 
 const answers = new Map<string, Map<string, string>>();
 const decks = new Map<string, string[]>();
@@ -77,6 +78,7 @@ export function startAct1(code: string): Room | undefined {
         totalPlayers: connected.length,
         groups: null,
       },
+      auction: null,
     },
   }));
 }
@@ -213,7 +215,7 @@ function reveal(code: string): void {
   }
 
   const now = Date.now();
-  revealTimers.set(code, setTimeout(() => intermission(code), FOCAL_REVEAL_DURATION_MS));
+  revealTimers.set(code, setTimeout(() => startAuction(code), FOCAL_REVEAL_DURATION_MS));
   updateRoom(code, (r) => ({
     ...r,
     players: r.players.map((p) => {
@@ -227,16 +229,6 @@ function reveal(code: string): void {
       serverTime: now,
       focal: r.game.focal ? { ...r.game.focal, groups } : null,
     },
-  }));
-}
-
-function intermission(code: string): void {
-  const room = getRoom(code);
-  if (!room || room.game.phase !== 'reveal') return;
-  clearTimers(code);
-  updateRoom(code, (r) => ({
-    ...r,
-    game: { ...r.game, phase: 'intermission', timerEndsAt: null, serverTime: Date.now() },
   }));
 }
 
@@ -254,6 +246,7 @@ export function resetToLobby(code: string): Room | undefined {
       timerEndsAt: null,
       serverTime: Date.now(),
       focal: null,
+      auction: null,
     },
   }));
 }

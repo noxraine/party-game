@@ -16,6 +16,7 @@ import {
   setPlayerConnected,
 } from './rooms';
 import * as focal from '../games/focal-points';
+import * as auction from '../games/auction';
 
 interface SocketData {
   roomCode?: string;
@@ -40,10 +41,21 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents, never, SocketD
 );
 
 function broadcast(room: Room): void {
-  io.to(room.code).emit('room:state', {
-    ...room,
-    game: { ...room.game, serverTime: Date.now() },
-  });
+  const members = io.sockets.adapter.rooms.get(room.code);
+  if (!members) return;
+  const serverTime = Date.now();
+  for (const socketId of members) {
+    const socket = io.sockets.sockets.get(socketId);
+    if (!socket) continue;
+    const viewerId = socket.data.playerId;
+    socket.emit('room:state', {
+      ...room,
+      players: room.players.map((p) =>
+        p.id === viewerId ? p : { ...p, artifact: null },
+      ),
+      game: { ...room.game, serverTime },
+    });
+  }
 }
 
 initRooms({
@@ -56,6 +68,7 @@ initRooms({
 
 function destroyRoom(code: string): void {
   focal.cleanupRoom(code);
+  auction.cleanupRoom(code);
   closeRoom(code);
 }
 
@@ -136,6 +149,7 @@ io.on('connection', (socket) => {
       return;
     }
     focal.resetToLobby(roomCode);
+    auction.cleanupRoom(roomCode);
     ack({ ok: true });
   });
 
@@ -146,6 +160,15 @@ io.on('connection', (socket) => {
       return;
     }
     ack(focal.submitAnswer(roomCode, playerId, answer ?? ''));
+  });
+
+  socket.on('auction:bid', ({ bid }, ack) => {
+    const { roomCode, playerId } = socket.data;
+    if (!roomCode || !playerId) {
+      ack({ ok: false, error: 'Сначала войдите в комнату' });
+      return;
+    }
+    ack(auction.placeBid(roomCode, playerId, bid));
   });
 
   socket.on('time:sync', (_clientTime, ack) => ack(Date.now()));

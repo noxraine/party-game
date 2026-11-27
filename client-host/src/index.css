@@ -44,6 +44,52 @@ body {
   animation: rise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
 }
 
+@keyframes blink {
+  0%,
+  80%,
+  100% {
+    opacity: 0.2;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+.dot {
+  animation: blink 1.4s infinite both;
+}
+.dot:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.dot:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.75;
+  }
+}
+
+.pulse-soft {
+  display: inline-block;
+  animation: pulse-soft 1.6s ease-in-out infinite;
+}
+
+.spotlight {
+  background-image: radial-gradient(
+    ellipse 70% 60% at 50% 0%,
+    rgba(255, 140, 66, 0.35),
+    rgba(62, 40, 23, 0.9) 75%
+  );
+}
+
 @layer components {
   .card {
     @apply rounded-3xl border-3 border-black bg-wood-light shadow-chunky;

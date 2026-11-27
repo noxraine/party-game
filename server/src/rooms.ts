@@ -43,6 +43,7 @@ function initialGame(): GameState {
     timerEndsAt: null,
     serverTime: Date.now(),
     focal: null,
+    auction: null,
   };
 }
 
@@ -112,6 +113,7 @@ export function joinRoom(code: string, playerId: string, rawName: string): JoinR
     emoji: PLAYER_EMOJI[room.players.length % PLAYER_EMOJI.length],
     score: 0,
     insights: 0,
+    artifact: null,
     connected: true,
     joinedAt: Date.now(),
   };

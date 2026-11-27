@@ -16,6 +16,10 @@ export interface AnswerPayload {
   answer: string;
 }
 
+export interface BidPayload {
+  bid: number;
+}
+
 export interface ClientToServerEvents {
   'room:create': (ack: (res: Ack) => void) => void;
   'room:join': (payload: JoinPayload, ack: (res: Ack) => void) => void;
@@ -24,6 +28,7 @@ export interface ClientToServerEvents {
   'game:next': (ack: (res: Ack) => void) => void;
   'game:reset': (ack: (res: Ack) => void) => void;
   'focal:answer': (payload: AnswerPayload, ack: (res: Ack) => void) => void;
+  'auction:bid': (payload: BidPayload, ack: (res: Ack) => void) => void;
   'time:sync': (clientTime: number, ack: (serverTime: number) => void) => void;
 }
 
