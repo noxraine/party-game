@@ -18,6 +18,7 @@ import {
 import * as focal from '../games/focal-points';
 import * as who from '../games/who-in-room';
 import * as pd from '../games/prisoners-dilemma';
+import * as fake from '../games/fake-artist';
 import * as auction from '../games/auction';
 import * as tragedy from '../games/tragedy-of-commons';
 import * as match from '../games/match';
@@ -48,16 +49,28 @@ function broadcast(room: Room): void {
   const members = io.sockets.adapter.rooms.get(room.code);
   if (!members) return;
   const serverTime = Date.now();
+  const fakeId = fake.getFakeId(room.code);
   for (const socketId of members) {
     const socket = io.sockets.sockets.get(socketId);
     if (!socket) continue;
     const viewerId = socket.data.playerId;
+    const hideWord =
+      room.game.fakeArtist !== null &&
+      room.game.phase !== 'fake_artist_results' &&
+      viewerId === fakeId;
     socket.emit('room:state', {
       ...room,
       players: room.players.map((p) =>
         p.id === viewerId ? p : { ...p, artifact: null },
       ),
-      game: { ...room.game, serverTime },
+      game: {
+        ...room.game,
+        serverTime,
+        fakeArtist:
+          hideWord && room.game.fakeArtist
+            ? { ...room.game.fakeArtist, word: null }
+            : room.game.fakeArtist,
+      },
     });
   }
 }
@@ -74,6 +87,7 @@ function destroyRoom(code: string): void {
   focal.cleanupRoom(code);
   who.cleanupRoom(code);
   pd.cleanupRoom(code);
+  fake.cleanupRoom(code);
   auction.cleanupRoom(code);
   tragedy.cleanupRoom(code);
   match.cleanupRoom(code);
@@ -159,6 +173,7 @@ io.on('connection', (socket) => {
     focal.resetToLobby(roomCode);
     who.cleanupRoom(roomCode);
     pd.cleanupRoom(roomCode);
+    fake.cleanupRoom(roomCode);
     auction.cleanupRoom(roomCode);
     tragedy.cleanupRoom(roomCode);
     match.cleanupRoom(roomCode);
@@ -190,6 +205,24 @@ io.on('connection', (socket) => {
       return;
     }
     ack(pd.submitChoice(roomCode, playerId, choice));
+  });
+
+  socket.on('fakeartist:draw', ({ image }, ack) => {
+    const { roomCode, playerId } = socket.data;
+    if (!roomCode || !playerId) {
+      ack({ ok: false, error: 'Сначала войдите в комнату' });
+      return;
+    }
+    ack(fake.submitDrawing(roomCode, playerId, image));
+  });
+
+  socket.on('fakeartist:vote', ({ number }, ack) => {
+    const { roomCode, playerId } = socket.data;
+    if (!roomCode || !playerId) {
+      ack({ ok: false, error: 'Сначала войдите в комнату' });
+      return;
+    }
+    ack(fake.submitVote(roomCode, playerId, number));
   });
 
   socket.on('auction:bid', ({ bid }, ack) => {
@@ -239,6 +272,7 @@ io.on('connection', (socket) => {
     } else if (playerId) {
       setPlayerConnected(roomCode, playerId, false);
       focal.maybeEarlyReveal(roomCode);
+      fake.maybeEarlyDraw(roomCode);
     }
   });
 });

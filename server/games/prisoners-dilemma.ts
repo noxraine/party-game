@@ -59,7 +59,13 @@ export function calculatePayouts(
 export function startRound(code: string): Room | undefined {
   const room = getRoom(code);
   if (!room) return;
-  if (!['lobby', 'intermission', 'reveal', 'who_reveal'].includes(room.game.phase)) return;
+  if (
+    !['lobby', 'intermission', 'reveal', 'who_reveal', 'fake_artist_results'].includes(
+      room.game.phase,
+    )
+  ) {
+    return;
+  }
   const connected = room.players.filter((p) => p.connected);
   if (connected.length < 2) return;
 
@@ -78,6 +84,7 @@ export function startRound(code: string): Room | undefined {
       serverTime: now,
       focal: null,
       who: null,
+      fakeArtist: null,
       pd: {
         subround: 1,
         choicesCount: 0,

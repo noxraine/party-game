@@ -35,6 +35,10 @@ export type GamePhase =
   | 'pd_intermission'
   | 'pd_subround2'
   | 'pd_reveal'
+  | 'fake_artist_drawing'
+  | 'fake_artist_gallery'
+  | 'fake_artist_voting'
+  | 'fake_artist_results'
   | 'auction'
   | 'auction_reveal'
   | 'intermission'
@@ -137,6 +141,33 @@ export interface PdState {
   readonly second: PdSubroundResult | null;
 }
 
+export interface FakeArtistDrawing {
+  readonly number: number;
+  readonly image: string;
+  readonly playerId: string | null;
+}
+
+export interface FakeArtistVoteResult {
+  readonly number: number;
+  readonly count: number;
+  readonly voterIds: readonly string[];
+}
+
+export interface FakeArtistState {
+  readonly word: string | null;
+  readonly drawingsCount: number;
+  readonly totalPlayers: number;
+  readonly drawerIds: readonly string[];
+  readonly drawings: readonly FakeArtistDrawing[] | null;
+  readonly votesCount: number;
+  readonly voterIds: readonly string[];
+  readonly results: readonly FakeArtistVoteResult[] | null;
+  readonly fakeId: string | null;
+  readonly fakeNumber: number | null;
+  readonly caught: boolean | null;
+  readonly guesserIds: readonly string[] | null;
+}
+
 export interface GameState {
   readonly phase: GamePhase;
   readonly round: number;
@@ -145,6 +176,7 @@ export interface GameState {
   readonly focal: FocalState | null;
   readonly who: WhoState | null;
   readonly pd: PdState | null;
+  readonly fakeArtist: FakeArtistState | null;
   readonly auction: AuctionState | null;
   readonly tragedy: TragedyState | null;
 }
@@ -205,3 +237,12 @@ export const PD_INTERMISSION_DURATION_MS = 5_000;
 export const PD_REVEAL_DURATION_MS = 12_000;
 export const PD_EARLY_DELAY_MS = 2_000;
 export const PD_SECOND_MULTIPLIER = 1.5;
+
+export const FA_DRAW_DURATION_MS = 45_000;
+export const FA_GALLERY_DURATION_MS = 15_000;
+export const FA_VOTE_DURATION_MS = 20_000;
+export const FA_RESULTS_DURATION_MS = 12_000;
+export const FA_EARLY_DELAY_MS = 2_000;
+export const FA_CAUGHT_BONUS = 5;
+export const FA_ESCAPED_BONUS = 15;
+export const FA_IMAGE_MAX_LENGTH = 200_000;

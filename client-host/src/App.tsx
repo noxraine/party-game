@@ -23,6 +23,7 @@ import { FoxHost } from './components/FoxHost';
 import { ChaosBackground } from './components/ChaosBackground';
 import { WhoInRoomScreen } from './components/WhoInRoomScreen';
 import { PrisonersDilemmaScreen } from './components/PrisonersDilemmaScreen';
+import { FakeArtistScreen } from './components/FakeArtistGallery';
 import { ensureAudio } from './lib/sounds';
 
 export default function App() {
@@ -160,6 +161,11 @@ export default function App() {
         room.game.phase === 'pd_subround2' ||
         room.game.phase === 'pd_reveal' ? (
         <PrisonersDilemmaScreen room={room} offset={offset} />
+      ) : room.game.phase === 'fake_artist_drawing' ||
+        room.game.phase === 'fake_artist_gallery' ||
+        room.game.phase === 'fake_artist_voting' ||
+        room.game.phase === 'fake_artist_results' ? (
+        <FakeArtistScreen room={room} offset={offset} />
       ) : room.game.phase === 'auction' ? (
         <Auction room={room} offset={offset} />
       ) : room.game.phase === 'auction_reveal' ? (

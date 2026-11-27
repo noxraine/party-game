@@ -8,7 +8,12 @@ const FADE_OUT_MS = 350;
 const SOOT_MS = 2_000;
 
 function triggerFor(phase: GamePhase | null, exploded: boolean | null): HostLineTrigger | null {
-  if (phase === 'act1_focal' || phase === 'who_vote' || phase === 'pd_subround1') {
+  if (
+    phase === 'act1_focal' ||
+    phase === 'who_vote' ||
+    phase === 'pd_subround1' ||
+    phase === 'fake_artist_drawing'
+  ) {
     return 'start_game';
   }
   if (phase === 'auction') return 'auction_start';

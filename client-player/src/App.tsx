@@ -19,6 +19,13 @@ import {
   PdIntermissionResult,
   PdFinalResult,
 } from './components/PrisonersDilemmaChoice';
+import { FakeArtistDrawScreen, FakeArtistDrawWaiting } from './components/DrawingCanvas';
+import {
+  FakeArtistGalleryWait,
+  FakeArtistVote,
+  FakeArtistVoteWaiting,
+  FakeArtistResult,
+} from './components/FakeArtistVote';
 import { playBetray, playCooperate } from './lib/sounds';
 
 export default function App() {
@@ -38,6 +45,9 @@ export default function App() {
   const [myVoteName, setMyVoteName] = useState('');
   const [pdChosenKey, setPdChosenKey] = useState<string | null>(null);
   const [myPdChoice, setMyPdChoice] = useState<PdChoice>('cooperate');
+  const [drawnRound, setDrawnRound] = useState<number | null>(null);
+  const [faVotedRound, setFaVotedRound] = useState<number | null>(null);
+  const [myFaNumber, setMyFaNumber] = useState(0);
   const offset = useServerOffset();
 
   const phase = room?.game.phase;
@@ -49,6 +59,9 @@ export default function App() {
       setRequestedRound(null);
       setVotedRound(null);
       setPdChosenKey(null);
+      setDrawnRound(null);
+      setFaVotedRound(null);
+      setMyFaNumber(0);
       setMyAnswer('');
       setMyBid(0);
       setMyDeclaration(0);
@@ -148,6 +161,33 @@ export default function App() {
     });
   };
 
+  const submitDrawing = (image: string) => {
+    socket.emit('fakeartist:draw', { image }, (res) => {
+      if (res.ok && room) {
+        setDrawnRound(room.game.round);
+        setError(null);
+        haptic([30, 40, 30]);
+      } else {
+        setError(res.error ?? 'Не удалось отправить рисунок');
+        haptic([80, 50, 80]);
+      }
+    });
+  };
+
+  const submitFaVote = (number: number) => {
+    socket.emit('fakeartist:vote', { number }, (res) => {
+      if (res.ok && room) {
+        setMyFaNumber(number);
+        setFaVotedRound(room.game.round);
+        setError(null);
+        haptic([30, 40, 30]);
+      } else {
+        setError(res.error ?? 'Не удалось проголосовать');
+        haptic([80, 50, 80]);
+      }
+    });
+  };
+
   const submitDeclaration = (share: number) => {
     socket.emit('tragedy:declare', { share }, (res) => {
       if (res.ok && room) {
@@ -229,6 +269,22 @@ export default function App() {
         <PdIntermissionResult room={room} meId={me.id} />
       ) : room.game.phase === 'pd_reveal' ? (
         <PdFinalResult room={room} meId={me.id} />
+      ) : room.game.phase === 'fake_artist_drawing' ? (
+        drawnRound === room.game.round ? (
+          <FakeArtistDrawWaiting room={room} />
+        ) : (
+          <FakeArtistDrawScreen room={room} offset={offset} onSubmit={submitDrawing} />
+        )
+      ) : room.game.phase === 'fake_artist_gallery' ? (
+        <FakeArtistGalleryWait room={room} />
+      ) : room.game.phase === 'fake_artist_voting' ? (
+        faVotedRound === room.game.round ? (
+          <FakeArtistVoteWaiting room={room} myNumber={myFaNumber} />
+        ) : (
+          <FakeArtistVote room={room} offset={offset} onVote={submitFaVote} />
+        )
+      ) : room.game.phase === 'fake_artist_results' ? (
+        <FakeArtistResult room={room} meId={me.id} />
       ) : room.game.phase === 'auction' ? (
         bidRound === room.game.round ? (
           <AuctionWaitingScreen room={room} myBid={myBid} />

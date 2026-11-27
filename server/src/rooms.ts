@@ -45,6 +45,7 @@ function initialGame(): GameState {
     focal: null,
     who: null,
     pd: null,
+    fakeArtist: null,
     auction: null,
     tragedy: null,
   };

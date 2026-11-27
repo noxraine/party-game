@@ -57,7 +57,13 @@ function drawQuestion(code: string): Question {
 export function startRound(code: string): Room | undefined {
   const room = getRoom(code);
   if (!room) return;
-  if (!['lobby', 'intermission', 'reveal', 'pd_reveal'].includes(room.game.phase)) return;
+  if (
+    !['lobby', 'intermission', 'reveal', 'pd_reveal', 'fake_artist_results'].includes(
+      room.game.phase,
+    )
+  ) {
+    return;
+  }
   const connected = room.players.filter((p) => p.connected);
   if (connected.length < 2) return;
 
@@ -87,6 +93,7 @@ export function startRound(code: string): Room | undefined {
         bonusIds: null,
       },
       pd: null,
+      fakeArtist: null,
       auction: null,
       tragedy: null,
     },

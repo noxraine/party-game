@@ -26,6 +26,10 @@ const p2 = await connect();
 const p3 = await connect();
 let p1State = null;
 p1.on('room:state', (s) => (p1State = s));
+let p2State = null;
+p2.on('room:state', (s) => (p2State = s));
+let p3State = null;
+p3.on('room:state', (s) => (p3State = s));
 
 const insightsOf = (id) => hostState.players.find((p) => p.id === id).insights;
 const snapshot = (ids) => ids.map(insightsOf);
@@ -76,7 +80,7 @@ assert(hostState.game.phase === 'results', 'RESULTS');
 assert(hostState.game.tragedy.limit === 103.5 && hostState.game.tragedy.exploded === false, 'котел стабилен, лимит 103.5');
 assert(hostState.game.tragedy.winnerId === j1.playerId, 'победил капитал Лисы');
 
-// ===== МАТЧ C: 30 минут → 3 раунда: focal + who + pd (случайный порядок) =====
+// ===== МАТЧ C: 30 минут → 3 раунда: focal + две из {who, pd, fake} (случайный порядок) =====
 await emit(host, 'game:reset');
 await wait(150);
 const createdC = await emit(host, 'room:create', { duration: 30 });
@@ -98,7 +102,10 @@ await emit(p3, 'focal:answer', { answer: 'кот' });
 await wait(2600);
 assert(snapshot(ids).every((v) => v === 10), 'все в большинстве: 10/10/10');
 await wait(12500);
-assert(['who_vote', 'pd_subround1'].includes(hostState.game.phase), 'раунд 2: who или pd (ротация)');
+assert(
+  ['who_vote', 'pd_subround1', 'fake_artist_drawing'].includes(hostState.game.phase),
+  'раунд 2: who, pd или fake-artist (ротация)',
+);
 
 async function playWho() {
   assert(hostState.game.phase === 'who_vote', 'Кто в этой комнате: голосование');
@@ -154,21 +161,90 @@ async function playPd() {
   await wait(12500);
 }
 
-if (hostState.game.phase === 'who_vote') {
-  await playWho();
-  assert(hostState.game.phase === 'pd_subround1', 'раунд 3: дилемма после who');
-  await playPd();
-} else {
-  await playPd();
-  assert(hostState.game.phase === 'who_vote', 'раунд 3: who после дилеммы');
-  await playWho();
+const PNG =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+async function playFake() {
+  assert(hostState.game.phase === 'fake_artist_drawing', 'Фальшивый художник: рисование');
+  const left = hostState.game.timerEndsAt - hostState.game.serverTime;
+  assert(left > 43000 && left <= 45000, `таймер рисования 45с (${left}ms)`);
+  const words = [p1State, p2State, p3State].map((s) => s.game.fakeArtist.word);
+  assert(words.filter((w) => w === null).length === 1, 'слово скрыто ровно от одного игрока');
+  const fakeIdx = words.findIndex((w) => w === null);
+  const visibleWord = words.find((w) => w !== null);
+  assert(
+    words.filter((w) => w !== null).every((w) => w === visibleWord),
+    'остальные игроки видят одно и то же слово',
+  );
+  const before = snapshot(ids);
+  const bad = await emit(p1, 'fakeartist:draw', { image: 'not-an-image' });
+  assert(!bad.ok, 'некорректный рисунок отклоняется');
+  for (const p of [p1, p2, p3]) await emit(p, 'fakeartist:draw', { image: PNG });
+  await wait(2600);
+  assert(hostState.game.phase === 'fake_artist_gallery', 'галерея после рисования (досрочно)');
+  const gallery = hostState.game.fakeArtist.drawings;
+  assert(gallery.length === 3, 'три рисунка в галерее');
+  assert(gallery.every((d) => d.playerId === null), 'рисунки анонимны до раскрытия');
+  assert(new Set(gallery.map((d) => d.number)).size === 3, 'номера рисунков уникальны');
+  const galleryLeft = hostState.game.timerEndsAt - hostState.game.serverTime;
+  assert(galleryLeft > 13000 && galleryLeft <= 15000, `таймер галереи 15с (${galleryLeft}ms)`);
+  await wait(15500);
+  assert(hostState.game.phase === 'fake_artist_voting', 'голосование после галереи');
+  const badVote = await emit(p1, 'fakeartist:vote', { number: 99 });
+  assert(!badVote.ok, 'голос за несуществующий номер отклоняется');
+  for (const p of [p1, p2, p3]) await emit(p, 'fakeartist:vote', { number: 1 });
+  await wait(2600);
+  assert(hostState.game.phase === 'fake_artist_results', 'результаты fake-artist');
+  const fa = hostState.game.fakeArtist;
+  assert(fa.fakeId === ids[fakeIdx], 'фальшивый художник — тот, кто не видел слово');
+  assert(fa.drawings.every((d) => d.playerId !== null), 'авторство рисунков раскрыто');
+  assert(fa.word === visibleWord, 'слово раскрыто всем после раунда');
+  const fakeVotes = fa.results.find((r) => r.number === fa.fakeNumber)?.count ?? 0;
+  const otherMax = Math.max(
+    0,
+    ...fa.results.filter((r) => r.number !== fa.fakeNumber).map((r) => r.count),
+  );
+  assert(
+    fa.caught === (fakeVotes > 0 && fakeVotes > otherMax),
+    `caught=${fa.caught}: строгое лидерство рисунка фальшивого (голосов ${fakeVotes})`,
+  );
+  assert(fa.guesserIds.length === fakeVotes, 'guesserIds = проголосовавшие за его рисунок');
+  const after = snapshot(ids);
+  ids.forEach((id, i) => {
+    const expected = id === fa.fakeId ? (fa.caught ? 0 : 15) : fa.caught ? 5 : 0;
+    assert(
+      after[i] === before[i] + expected,
+      `выплата ${id === fa.fakeId ? 'фальшивому' : `игроку ${i + 1}`}: +${expected}`,
+    );
+  });
+  await wait(12500);
 }
+
+async function playRotationRound() {
+  const phase = hostState.game.phase;
+  if (phase === 'who_vote') await playWho();
+  else if (phase === 'pd_subround1') await playPd();
+  else if (phase === 'fake_artist_drawing') await playFake();
+  else throw new Error(`FAIL: неожиданный раунд ротации: ${phase}`);
+}
+
+await playRotationRound();
+assert(
+  ['who_vote', 'pd_subround1', 'fake_artist_drawing'].includes(hostState.game.phase),
+  'раунд 3: следующая игра ротации',
+);
+await playRotationRound();
 assert(hostState.game.phase === 'auction', 'после 3 раундов — аукцион');
 assert(hostState.game.round === 3, 'сыграно 3 раунда');
 
 await emit(host, 'game:reset');
 await wait(150);
-assert(hostState.game.phase === 'lobby' && hostState.game.pd === null, 'сброс очищает pd');
+assert(
+  hostState.game.phase === 'lobby' &&
+    hostState.game.pd === null &&
+    hostState.game.fakeArtist === null,
+  'сброс очищает pd и fakeArtist',
+);
 
 // ===== реконнект и закрытие =====
 p3.disconnect();

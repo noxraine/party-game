@@ -41,6 +41,14 @@ export interface PdChoicePayload {
   choice: PdChoice;
 }
 
+export interface DrawingPayload {
+  image: string;
+}
+
+export interface FakeArtistVotePayload {
+  number: number;
+}
+
 export interface ClientToServerEvents {
   'room:create': (payload: CreatePayload, ack: (res: Ack) => void) => void;
   'room:join': (payload: JoinPayload, ack: (res: Ack) => void) => void;
@@ -51,6 +59,8 @@ export interface ClientToServerEvents {
   'focal:answer': (payload: AnswerPayload, ack: (res: Ack) => void) => void;
   'who:vote': (payload: VotePayload, ack: (res: Ack) => void) => void;
   'pd:choose': (payload: PdChoicePayload, ack: (res: Ack) => void) => void;
+  'fakeartist:draw': (payload: DrawingPayload, ack: (res: Ack) => void) => void;
+  'fakeartist:vote': (payload: FakeArtistVotePayload, ack: (res: Ack) => void) => void;
   'auction:bid': (payload: BidPayload, ack: (res: Ack) => void) => void;
   'tragedy:declare': (payload: SharePayload, ack: (res: Ack) => void) => void;
   'tragedy:request': (payload: SharePayload, ack: (res: Ack) => void) => void;
