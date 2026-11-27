@@ -12,12 +12,18 @@ export interface JoinPayload {
   name: string;
 }
 
+export interface AnswerPayload {
+  answer: string;
+}
+
 export interface ClientToServerEvents {
   'room:create': (ack: (res: Ack) => void) => void;
   'room:join': (payload: JoinPayload, ack: (res: Ack) => void) => void;
   'room:leave': () => void;
   'game:start': (ack: (res: Ack) => void) => void;
+  'game:next': (ack: (res: Ack) => void) => void;
   'game:reset': (ack: (res: Ack) => void) => void;
+  'focal:answer': (payload: AnswerPayload, ack: (res: Ack) => void) => void;
   'time:sync': (clientTime: number, ack: (serverTime: number) => void) => void;
 }
 

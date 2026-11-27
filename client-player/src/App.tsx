@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { Room } from '@party-game/shared';
-import { PLAYER_NAME_MAX_LENGTH, ROOM_CODE_LENGTH } from '@party-game/shared';
+import {
+  ANSWER_MAX_LENGTH,
+  PLAYER_NAME_MAX_LENGTH,
+  ROOM_CODE_LENGTH,
+} from '@party-game/shared';
 import { socket } from './lib/socket';
 import { haptic } from './lib/haptics';
 import { useServerOffset, useRemainingMs } from './lib/time';
@@ -10,6 +14,8 @@ export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [answeredRound, setAnsweredRound] = useState<number | null>(null);
+  const [myAnswer, setMyAnswer] = useState('');
   const offset = useServerOffset();
 
   useEffect(() => {
@@ -17,6 +23,7 @@ export default function App() {
     const onClosed = () => {
       setRoom(null);
       setPlayerId(null);
+      setAnsweredRound(null);
       setError('Ведущий закрыл комнату 🌙');
       haptic([60, 40, 60]);
     };
@@ -34,6 +41,21 @@ export default function App() {
     socket.emit('room:leave');
     setRoom(null);
     setPlayerId(null);
+    setAnsweredRound(null);
+  };
+
+  const submitAnswer = (answer: string) => {
+    socket.emit('focal:answer', { answer }, (res) => {
+      if (res.ok && room) {
+        setMyAnswer(answer);
+        setAnsweredRound(room.game.round);
+        setError(null);
+        haptic([30, 40, 30]);
+      } else {
+        setError(res.error ?? 'Не удалось отправить ответ');
+        haptic([80, 50, 80]);
+      }
+    });
   };
 
   return (
@@ -48,12 +70,23 @@ export default function App() {
           }}
           onError={setError}
         />
-      ) : room.game.phase === 'playing' ? (
-        <PlayingScreen room={room} offset={offset} score={me.score} emoji={me.emoji} />
-      ) : room.game.phase === 'finished' ? (
-        <FinishedScreen room={room} meId={me.id} onLeave={leave} />
+      ) : room.game.phase === 'act1_focal' ? (
+        answeredRound === room.game.round ? (
+          <WaitingScreen room={room} myAnswer={myAnswer} />
+        ) : (
+          <AnswerScreen
+            room={room}
+            error={error}
+            offset={offset}
+            onSubmit={submitAnswer}
+          />
+        )
+      ) : room.game.phase === 'reveal' ? (
+        <RevealScreen room={room} meId={me.id} />
+      ) : room.game.phase === 'intermission' ? (
+        <IntermissionScreen room={room} me={me} onLeave={leave} />
       ) : (
-        <LobbyScreen room={room} name={me.name} emoji={me.emoji} onLeave={leave} />
+        <LobbyScreen room={room} me={me} onLeave={leave} />
       )}
     </main>
   );
@@ -140,23 +173,24 @@ function JoinScreen({
 
 function LobbyScreen({
   room,
-  name,
-  emoji,
+  me,
   onLeave,
 }: {
   room: Room;
-  name: string;
-  emoji: string;
+  me: { name: string; emoji: string; insights: number };
   onLeave: () => void;
 }) {
   return (
     <>
       <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-6 text-center">
         <span className="text-7xl" aria-hidden>
-          {emoji}
+          {me.emoji}
         </span>
-        <h1 className="mt-3 font-display text-3xl font-black text-sunset">{name}</h1>
+        <h1 className="mt-3 font-display text-3xl font-black text-sunset">{me.name}</h1>
         <p className="mt-2 font-semibold text-grass-light">Ты в игре! Комната {room.code}</p>
+        <p className="mt-1 font-display text-lg font-bold text-cream/80">
+          ✨ {me.insights} Инсайтов
+        </p>
       </div>
       <p className="text-center text-lg font-semibold text-cream/70">
         Ждём, пока ведущий начнёт игру… Смотри на телевизор 📺
@@ -171,70 +205,165 @@ function LobbyScreen({
   );
 }
 
-function PlayingScreen({
+function AnswerScreen({
   room,
+  error,
   offset,
-  score,
-  emoji,
+  onSubmit,
 }: {
   room: Room;
+  error: string | null;
   offset: number;
-  score: number;
-  emoji: string;
+  onSubmit: (answer: string) => void;
 }) {
+  const [answer, setAnswer] = useState('');
+  const focal = room.game.focal;
   const remaining = useRemainingMs(room.game.timerEndsAt, offset);
   const seconds = Math.ceil(remaining / 1000);
+  if (!focal) return null;
+  const canSubmit = answer.trim().length > 0;
+
   return (
     <>
-      <h1 className="font-display text-2xl font-bold">Раунд {room.game.round} 🔥</h1>
-      <div className="card w-full p-8 text-center">
+      <p className="font-display text-sm font-bold uppercase tracking-widest text-grass-light">
+        Раунд {room.game.round} · Фокальные точки 🎯
+      </p>
+      <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-5 text-center">
+        <h1 className="font-display text-xl font-bold leading-snug">{focal.question}</h1>
         <p
-          className={`font-display text-8xl font-black drop-shadow-[4px_4px_0_#000] ${
+          className={`mt-3 font-display text-4xl font-black ${
             seconds <= 10 ? 'text-sunset-dark' : 'text-sunset'
           }`}
         >
-          {seconds}
-        </p>
-        <p className="mt-1 text-sm font-bold uppercase tracking-widest text-cream/60">
-          секунд осталось
+          {seconds} ⏳
         </p>
       </div>
-      <div className="card flex w-full items-center justify-between px-6 py-4">
-        <span className="text-4xl" aria-hidden>
-          {emoji}
+      <input
+        className="w-full rounded-2xl border-3 border-black bg-wood-dark px-4 py-4 text-center font-body text-2xl font-bold text-cream outline-none placeholder:text-cream/20 focus:border-sunset"
+        value={answer}
+        onChange={(e) => setAnswer(e.target.value.slice(0, ANSWER_MAX_LENGTH))}
+        maxLength={ANSWER_MAX_LENGTH}
+        placeholder="Твой ответ…"
+        autoComplete="off"
+        aria-label="Ответ на вопрос"
+        onKeyDown={(e) => e.key === 'Enter' && canSubmit && onSubmit(answer.trim())}
+      />
+      {error && (
+        <p className="w-full rounded-2xl border-3 border-black bg-sunset-dark/40 px-4 py-3 text-center font-semibold">
+          {error}
+        </p>
+      )}
+      <TactileButton
+        variant="sunset"
+        disabled={!canSubmit}
+        onClick={() => canSubmit && onSubmit(answer.trim())}
+      >
+        Ответить 🎯
+      </TactileButton>
+      <p className="text-center text-sm font-semibold text-cream/50">
+        Ответ тайный — постарайся совпасть с большинством 🤫
+      </p>
+    </>
+  );
+}
+
+function WaitingScreen({ room, myAnswer }: { room: Room; myAnswer: string }) {
+  const focal = room.game.focal;
+  return (
+    <>
+      <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-6 text-center">
+        <span className="floaty inline-block text-6xl" aria-hidden>
+          🤔
         </span>
-        <span className="font-display text-lg font-bold">Твои очки</span>
-        <span className="rounded-xl border-3 border-black bg-grass px-4 py-1 font-display text-2xl font-black">
-          {score}
-        </span>
+        <h1 className="mt-3 font-display text-2xl font-black text-sunset">
+          Ответ принят!
+        </h1>
+        <p className="mt-2 font-semibold text-cream/80">
+          Твой ответ: <span className="text-grass-light">«{myAnswer}»</span>
+        </p>
+      </div>
+      <p className="text-center text-lg font-semibold text-cream/80">
+        Другие игроки ещё думают
+        <span className="dot">.</span>
+        <span className="dot">.</span>
+        <span className="dot">.</span>
+      </p>
+      {focal && (
+        <p className="font-display text-xl font-bold text-grass-light">
+          💬 {focal.answersCount} из {focal.totalPlayers} ответили
+        </p>
+      )}
+      <p className="text-center text-sm font-semibold text-cream/50">
+        Раскрытие — одновременно на телевизоре 📺
+      </p>
+    </>
+  );
+}
+
+function RevealScreen({ room, meId }: { room: Room; meId: string }) {
+  const focal = room.game.focal;
+  const me = room.players.find((p) => p.id === meId);
+  if (!focal || !focal.groups || !me) return null;
+  const myGroup = focal.groups.find((g) => g.playerIds.includes(meId));
+  return (
+    <>
+      <h1 className="text-center font-display text-3xl font-black text-sunset drop-shadow-[3px_3px_0_#000]">
+        {myGroup?.majority ? 'Ты в большинстве! 🎯' : 'Раскрытие! 🎴'}
+      </h1>
+      <div
+        className={`card w-full p-6 text-center ${
+          myGroup?.majority ? 'bg-grass-dark/50' : ''
+        }`}
+      >
+        <p className="font-semibold text-cream/70">
+          {myGroup ? `Твой ответ: «${myGroup.canonical}»` : 'Ты не успел ответить'}
+        </p>
+        <p className="mt-2 font-display text-6xl font-black text-sunset">
+          +{me.score} ✨
+        </p>
+        <p className="mt-2 font-display text-lg font-bold text-grass-light">
+          Всего: {me.insights} Инсайтов
+        </p>
+      </div>
+      <div className="flex w-full flex-col gap-2">
+        {focal.groups.map((g, i) => (
+          <div
+            key={g.canonical + i}
+            className={`flex items-center justify-between rounded-2xl border-3 border-black px-4 py-2 font-bold ${
+              g.majority ? 'bg-grass-dark/60' : 'bg-wood-light'
+            }`}
+          >
+            <span className="truncate">{g.canonical}</span>
+            <span className="ml-3 shrink-0 font-display text-sunset">
+              ×{g.count} {g.majority ? '🏆' : ''}
+            </span>
+          </div>
+        ))}
       </div>
     </>
   );
 }
 
-function FinishedScreen({
+function IntermissionScreen({
   room,
-  meId,
+  me,
   onLeave,
 }: {
   room: Room;
-  meId: string;
+  me: { id: string; insights: number };
   onLeave: () => void;
 }) {
-  const ranking = [...room.players].sort((a, b) => b.score - a.score);
-  const place = ranking.findIndex((p) => p.id === meId) + 1;
-  const me = ranking[place - 1];
+  const ranking = [...room.players].sort((a, b) => b.insights - a.insights);
+  const place = ranking.findIndex((p) => p.id === me.id) + 1;
   return (
     <>
       <h1 className="text-center font-display text-3xl font-black text-sunset drop-shadow-[3px_3px_0_#000]">
-        {place === 1 ? 'Победа! 🏆' : 'Раунд окончен! 🎉'}
+        Перерыв 🌙
       </h1>
       <div className="card w-full p-6 text-center">
         <p className="font-semibold text-cream/70">Твоё место</p>
         <p className="font-display text-7xl font-black text-grass-light">#{place}</p>
-        <p className="mt-2 font-display text-xl font-bold">
-          {me?.emoji} {me?.name} — {me?.score} очков
-        </p>
+        <p className="mt-2 font-display text-xl font-bold">✨ {me.insights} Инсайтов</p>
       </div>
       <p className="text-center font-semibold text-cream/70">
         Ждём следующий раунд на телевизоре 📺

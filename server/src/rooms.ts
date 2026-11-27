@@ -4,13 +4,11 @@ import {
   MAX_PLAYERS,
   PLAYER_NAME_MAX_LENGTH,
   ROOM_CODE_LENGTH,
-  ROUND_DURATION_MS,
 } from '@party-game/shared';
 
 const PLAYER_EMOJI = ['🦊', '🐸', '🦉', '🐝', '🦝', '🐢', '🦔', '🐙'];
 
 const rooms = new Map<string, Room>();
-const roundTimers = new Map<string, NodeJS.Timeout>();
 
 let onChange: (room: Room) => void = () => {};
 let onClosed: (code: string) => void = () => {};
@@ -39,7 +37,13 @@ function commit(room: Room): Room {
 }
 
 function initialGame(): GameState {
-  return { phase: 'lobby', round: 0, timerEndsAt: null, serverTime: Date.now() };
+  return {
+    phase: 'lobby',
+    round: 0,
+    timerEndsAt: null,
+    serverTime: Date.now(),
+    focal: null,
+  };
 }
 
 function generateCode(): string {
@@ -52,6 +56,12 @@ function generateCode(): string {
 
 export function getRoom(code: string): Room | undefined {
   return rooms.get(code);
+}
+
+export function updateRoom(code: string, updater: (room: Room) => Room): Room | undefined {
+  const room = rooms.get(code);
+  if (!room) return;
+  return commit(updater(room));
 }
 
 export function createRoom(hostId: string): Room {
@@ -92,8 +102,8 @@ export function joinRoom(code: string, playerId: string, rawName: string): JoinR
   if (room.players.length >= MAX_PLAYERS) {
     return { ok: false, error: 'Комната заполнена' };
   }
-  if (room.game.phase !== 'lobby') {
-    return { ok: false, error: 'Игра уже идёт, дождитесь лобби' };
+  if (room.game.phase !== 'lobby' && room.game.phase !== 'intermission') {
+    return { ok: false, error: 'Игра уже идёт, дождитесь перерыва' };
   }
 
   const player: Player = {
@@ -101,6 +111,7 @@ export function joinRoom(code: string, playerId: string, rawName: string): JoinR
     name,
     emoji: PLAYER_EMOJI[room.players.length % PLAYER_EMOJI.length],
     score: 0,
+    insights: 0,
     connected: true,
     joinedAt: Date.now(),
   };
@@ -124,56 +135,8 @@ export function removePlayer(code: string, playerId: string): void {
   commit({ ...room, players: room.players.filter((p) => p.id !== playerId) });
 }
 
-export function startGame(code: string): Room | undefined {
-  const room = rooms.get(code);
-  if (!room || room.game.phase !== 'lobby' || room.players.length === 0) return;
-  const now = Date.now();
-  clearRoundTimer(code);
-  roundTimers.set(
-    code,
-    setTimeout(() => finishRound(code), ROUND_DURATION_MS),
-  );
-  return commit({
-    ...room,
-    game: {
-      phase: 'playing',
-      round: room.game.round + 1,
-      timerEndsAt: now + ROUND_DURATION_MS,
-      serverTime: now,
-    },
-  });
-}
-
-function finishRound(code: string): void {
-  clearRoundTimer(code);
-  const room = rooms.get(code);
-  if (!room || room.game.phase !== 'playing') return;
-  commit({
-    ...room,
-    game: { ...room.game, phase: 'finished', timerEndsAt: null, serverTime: Date.now() },
-  });
-}
-
-export function resetGame(code: string): Room | undefined {
-  const room = rooms.get(code);
-  if (!room) return;
-  clearRoundTimer(code);
-  return commit({
-    ...room,
-    players: room.players.map((p) => ({ ...p, score: 0 })),
-    game: initialGame(),
-  });
-}
-
 export function closeRoom(code: string): void {
   if (!rooms.has(code)) return;
-  clearRoundTimer(code);
   rooms.delete(code);
   onClosed(code);
-}
-
-function clearRoundTimer(code: string): void {
-  const timer = roundTimers.get(code);
-  if (timer) clearTimeout(timer);
-  roundTimers.delete(code);
 }

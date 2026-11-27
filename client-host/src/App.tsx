@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { Room } from '@party-game/shared';
+import {
+  FOCAL_ANSWER_DURATION_MS,
+  FOCAL_REVEAL_DURATION_MS,
+} from '@party-game/shared';
 import { socket, getPlayerUrl } from './lib/socket';
-import { useServerOffset, useRemainingMs } from './lib/time';
+import { useServerOffset } from './lib/time';
 import { PlayerCard } from './components/PlayerCard';
+import { Garland } from './components/Garland';
+import { TimerRing } from './components/TimerRing';
+import { InsightsCorner } from './components/InsightsCorner';
 
 export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
@@ -31,8 +38,16 @@ export default function App() {
       if (!res.ok) setError(res.error ?? 'Не удалось создать комнату');
     });
 
+  const inMatch = room !== null && room.game.phase !== 'lobby';
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-6xl flex-col items-center justify-center gap-10 px-8 py-12">
+    <main
+      className={`relative mx-auto flex min-h-screen max-w-6xl flex-col items-center justify-center gap-10 px-8 py-16 ${
+        inMatch ? 'sunset-bg' : ''
+      }`}
+    >
+      {inMatch && <Garland />}
+      {room && room.players.length > 0 && <InsightsCorner players={room.players} />}
       {error && (
         <p className="card border-sunset bg-sunset-dark/30 px-6 py-3 font-semibold">
           {error}
@@ -42,10 +57,12 @@ export default function App() {
         <Home onCreate={createRoom} />
       ) : room.game.phase === 'lobby' ? (
         <Lobby room={room} />
-      ) : room.game.phase === 'playing' ? (
-        <Playing room={room} offset={offset} />
+      ) : room.game.phase === 'act1_focal' ? (
+        <FocalQuestion room={room} offset={offset} />
+      ) : room.game.phase === 'reveal' ? (
+        <FocalReveal room={room} offset={offset} />
       ) : (
-        <Finished room={room} />
+        <Intermission room={room} />
       )}
     </main>
   );
@@ -115,55 +132,112 @@ function Lobby({ room }: { room: Room }) {
         disabled={connected === 0}
         onClick={() => socket.emit('game:start', () => {})}
       >
-        Начать игру ▶
+        Начать Акт 1: Фокальные точки ▶
       </button>
     </>
   );
 }
 
-function Playing({ room, offset }: { room: Room; offset: number }) {
-  const remaining = useRemainingMs(room.game.timerEndsAt, offset);
-  const seconds = Math.ceil(remaining / 1000);
+function FocalQuestion({ room, offset }: { room: Room; offset: number }) {
+  const focal = room.game.focal;
+  if (!focal) return null;
+  const progress =
+    focal.totalPlayers > 0 ? (focal.answersCount / focal.totalPlayers) * 100 : 0;
   return (
     <>
-      <h1 className="font-display text-4xl font-bold">
-        Раунд {room.game.round} 🔥
-      </h1>
-      <div
-        className={`card px-20 py-12 text-center ${
-          seconds <= 10 ? 'bg-sunset-dark/40' : ''
-        }`}
-      >
-        <p className="font-display text-[10rem] font-black leading-none text-sunset drop-shadow-[6px_6px_0_#000]">
-          {seconds}
-        </p>
-        <p className="mt-2 text-xl font-semibold uppercase tracking-widest text-cream/60">
-          секунд осталось
-        </p>
+      <p className="font-display text-xl font-bold uppercase tracking-widest text-grass-light">
+        Раунд {room.game.round} · Фокальные точки 🎯
+      </p>
+      <div className="card max-w-4xl bg-gradient-to-b from-wood-light to-wood px-12 py-10 text-center">
+        <h1 className="font-display text-5xl font-black leading-tight text-cream">
+          {focal.question}
+        </h1>
       </div>
-      <div className="flex flex-wrap justify-center gap-4">
-        {room.players.map((p) => (
-          <div key={p.id} className="card flex items-center gap-3 px-5 py-3">
-            <span className="text-3xl" aria-hidden>
-              {p.emoji}
-            </span>
-            <span className="font-display text-lg font-bold">{p.name}</span>
-            <span className="rounded-xl border-3 border-black bg-grass px-3 py-1 font-display font-bold">
-              {p.score}
-            </span>
-          </div>
-        ))}
+      <TimerRing
+        endsAt={room.game.timerEndsAt}
+        offset={offset}
+        durationMs={FOCAL_ANSWER_DURATION_MS}
+        size={240}
+      />
+      <div className="w-full max-w-xl text-center">
+        <p className="mb-2 text-xl font-semibold text-cream/80">
+          🤫 Отвечайте тайно на телефонах · {focal.answersCount} из{' '}
+          {focal.totalPlayers} ответили
+        </p>
+        <div className="h-4 overflow-hidden rounded-full border-3 border-black bg-wood-dark">
+          <div
+            className="h-full bg-gradient-to-r from-grass to-grass-light transition-all duration-500"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
       </div>
     </>
   );
 }
 
-function Finished({ room }: { room: Room }) {
-  const ranking = [...room.players].sort((a, b) => b.score - a.score);
+function FocalReveal({ room, offset }: { room: Room; offset: number }) {
+  const focal = room.game.focal;
+  if (!focal || !focal.groups) return null;
+  const byId = new Map(room.players.map((p) => [p.id, p]));
+  return (
+    <>
+      <div className="flex items-center gap-8">
+        <h1 className="font-display text-5xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
+          Раскрываем ответы! 🎴
+        </h1>
+        <TimerRing
+          endsAt={room.game.timerEndsAt}
+          offset={offset}
+          durationMs={FOCAL_REVEAL_DURATION_MS}
+          size={110}
+        />
+      </div>
+      <div className="grid w-full grid-cols-1 gap-6 md:grid-cols-2">
+        {focal.groups.map((group, i) => (
+          <div
+            key={group.canonical + i}
+            className={`card rise flex flex-col gap-3 px-8 py-6 ${
+              group.majority ? 'border-grass-light bg-grass-dark/40' : ''
+            }`}
+            style={{ animationDelay: `${i * 130}ms` }}
+          >
+            <div className="flex items-center justify-between gap-4">
+              <p className="font-display text-3xl font-black text-cream">
+                {group.canonical}
+              </p>
+              <span
+                className={`shrink-0 rounded-xl border-3 border-black px-4 py-1 font-display text-xl font-black ${
+                  group.majority ? 'bg-grass text-cream' : 'bg-wood-dark text-cream/80'
+                }`}
+              >
+                {group.majority ? '+10 ✨' : '+1 ✨'}
+              </span>
+            </div>
+            <p className="text-lg font-semibold text-cream/70">
+              ×{group.count}{' '}
+              {group.playerIds
+                .map((id) => {
+                  const p = byId.get(id);
+                  return p ? `${p.emoji} ${p.name}` : '❓';
+                })
+                .join(' · ')}
+            </p>
+          </div>
+        ))}
+      </div>
+      <p className="text-xl font-semibold text-cream/70">
+        Совпал с большинством — получил 10 Инсайтов ✨
+      </p>
+    </>
+  );
+}
+
+function Intermission({ room }: { room: Room }) {
+  const ranking = [...room.players].sort((a, b) => b.insights - a.insights);
   return (
     <>
       <h1 className="font-display text-5xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
-        Раунд окончен! 🎉
+        Перерыв 🌙
       </h1>
       <div className="flex w-full max-w-2xl flex-col gap-4">
         {ranking.map((p, i) => (
@@ -177,18 +251,29 @@ function Finished({ room }: { room: Room }) {
             <span className="flex-1 truncate font-display text-xl font-bold">
               {p.name}
             </span>
+            {p.score > 0 && (
+              <span className="text-sm font-bold text-grass-light">+{p.score}</span>
+            )}
             <span className="font-display text-2xl font-black text-sunset">
-              {p.score}
+              {p.insights} ✨
             </span>
           </div>
         ))}
       </div>
-      <button
-        className="btn-sunset px-12 py-5 text-2xl"
-        onClick={() => socket.emit('game:reset', () => {})}
-      >
-        Ещё разок 🔄
-      </button>
+      <div className="flex gap-6">
+        <button
+          className="btn-grass px-10 py-5 text-2xl"
+          onClick={() => socket.emit('game:next', () => {})}
+        >
+          Следующий раунд ▶
+        </button>
+        <button
+          className="btn-sunset px-10 py-5 text-2xl"
+          onClick={() => socket.emit('game:reset', () => {})}
+        >
+          В лобби 🏡
+        </button>
+      </div>
     </>
   );
 }

@@ -10,14 +10,12 @@ import type {
 import {
   closeRoom,
   createRoom,
-  getRoom,
   initRooms,
   joinRoom,
   removePlayer,
-  resetGame,
   setPlayerConnected,
-  startGame,
 } from './rooms';
+import * as focal from '../games/focal-points';
 
 interface SocketData {
   roomCode?: string;
@@ -56,12 +54,17 @@ initRooms({
   },
 });
 
+function destroyRoom(code: string): void {
+  focal.cleanupRoom(code);
+  closeRoom(code);
+}
+
 function leaveCurrentRoom(socket: GameSocket): void {
   const { roomCode, playerId, role } = socket.data;
   if (!roomCode) return;
   socket.leave(roomCode);
   if (role === 'host') {
-    closeRoom(roomCode);
+    destroyRoom(roomCode);
   } else if (playerId) {
     removePlayer(roomCode, playerId);
   }
@@ -104,9 +107,23 @@ io.on('connection', (socket) => {
       ack({ ok: false, error: 'Только ведущий может начать игру' });
       return;
     }
-    const room = startGame(roomCode);
+    const room = focal.startAct1(roomCode);
     if (!room) {
-      ack({ ok: false, error: 'Нужен хотя бы один игрок в лобби' });
+      ack({ ok: false, error: 'Нужен хотя бы один подключённый игрок' });
+      return;
+    }
+    ack({ ok: true });
+  });
+
+  socket.on('game:next', (ack) => {
+    const { roomCode, role } = socket.data;
+    if (!roomCode || role !== 'host') {
+      ack({ ok: false, error: 'Только ведущий может продолжить' });
+      return;
+    }
+    const room = focal.startAct1(roomCode);
+    if (!room) {
+      ack({ ok: false, error: 'Сейчас нельзя начать следующий раунд' });
       return;
     }
     ack({ ok: true });
@@ -118,8 +135,17 @@ io.on('connection', (socket) => {
       ack({ ok: false, error: 'Только ведущий может сбросить игру' });
       return;
     }
-    resetGame(roomCode);
+    focal.resetToLobby(roomCode);
     ack({ ok: true });
+  });
+
+  socket.on('focal:answer', ({ answer }, ack) => {
+    const { roomCode, playerId } = socket.data;
+    if (!roomCode || !playerId) {
+      ack({ ok: false, error: 'Сначала войдите в комнату' });
+      return;
+    }
+    ack(focal.submitAnswer(roomCode, playerId, answer ?? ''));
   });
 
   socket.on('time:sync', (_clientTime, ack) => ack(Date.now()));
@@ -128,9 +154,10 @@ io.on('connection', (socket) => {
     const { roomCode, playerId, role } = socket.data;
     if (!roomCode) return;
     if (role === 'host') {
-      closeRoom(roomCode);
+      destroyRoom(roomCode);
     } else if (playerId) {
       setPlayerConnected(roomCode, playerId, false);
+      focal.maybeEarlyReveal(roomCode);
     }
   });
 });
