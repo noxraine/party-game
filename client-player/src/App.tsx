@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ArtifactId, Player, Room } from '@party-game/shared';
+import type { ArtifactId, PdChoice, Player, Room } from '@party-game/shared';
 import {
   ANSWER_MAX_LENGTH,
   ARTIFACTS,
@@ -13,6 +13,13 @@ import { useServerOffset, useRemainingMs } from './lib/time';
 import { TactileButton } from './components/TactileButton';
 import { CodeInput } from './components/CodeInput';
 import { WhoInRoomVote, WhoWaiting, WhoInRoomResult } from './components/WhoInRoomVote';
+import {
+  PdChoiceScreen,
+  PdWaiting,
+  PdIntermissionResult,
+  PdFinalResult,
+} from './components/PrisonersDilemmaChoice';
+import { playBetray, playCooperate } from './lib/sounds';
 
 export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
@@ -29,6 +36,8 @@ export default function App() {
   const [peekResult, setPeekResult] = useState<{ name: string; request: number | null } | null>(null);
   const [votedRound, setVotedRound] = useState<number | null>(null);
   const [myVoteName, setMyVoteName] = useState('');
+  const [pdChosenKey, setPdChosenKey] = useState<string | null>(null);
+  const [myPdChoice, setMyPdChoice] = useState<PdChoice>('cooperate');
   const offset = useServerOffset();
 
   const phase = room?.game.phase;
@@ -39,6 +48,7 @@ export default function App() {
       setDeclaredRound(null);
       setRequestedRound(null);
       setVotedRound(null);
+      setPdChosenKey(null);
       setMyAnswer('');
       setMyBid(0);
       setMyDeclaration(0);
@@ -118,6 +128,26 @@ export default function App() {
     });
   };
 
+  const submitPdChoice = (choice: PdChoice) => {
+    socket.emit('pd:choose', { choice }, (res) => {
+      if (res.ok && room && room.game.pd) {
+        setMyPdChoice(choice);
+        setPdChosenKey(`${room.game.round}:${room.game.pd.subround}`);
+        setError(null);
+        if (choice === 'betray') {
+          haptic([60, 40, 60]);
+          playBetray();
+        } else {
+          haptic([20, 30, 20]);
+          playCooperate();
+        }
+      } else {
+        setError(res.error ?? 'Не удалось сделать выбор');
+        haptic([80, 50, 80]);
+      }
+    });
+  };
+
   const submitDeclaration = (share: number) => {
     socket.emit('tragedy:declare', { share }, (res) => {
       if (res.ok && room) {
@@ -189,6 +219,16 @@ export default function App() {
         )
       ) : room.game.phase === 'who_reveal' ? (
         <WhoInRoomResult room={room} meId={me.id} />
+      ) : room.game.phase === 'pd_subround1' || room.game.phase === 'pd_subround2' ? (
+        pdChosenKey === `${room.game.round}:${room.game.pd?.subround}` ? (
+          <PdWaiting room={room} choice={myPdChoice} />
+        ) : (
+          <PdChoiceScreen room={room} offset={offset} onChoose={submitPdChoice} />
+        )
+      ) : room.game.phase === 'pd_intermission' ? (
+        <PdIntermissionResult room={room} meId={me.id} />
+      ) : room.game.phase === 'pd_reveal' ? (
+        <PdFinalResult room={room} meId={me.id} />
       ) : room.game.phase === 'auction' ? (
         bidRound === room.game.round ? (
           <AuctionWaitingScreen room={room} myBid={myBid} />

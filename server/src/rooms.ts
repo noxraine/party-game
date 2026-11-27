@@ -44,6 +44,7 @@ function initialGame(): GameState {
     serverTime: Date.now(),
     focal: null,
     who: null,
+    pd: null,
     auction: null,
     tragedy: null,
   };

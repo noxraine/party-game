@@ -22,6 +22,8 @@ import { Fireworks } from './components/Fireworks';
 import { FoxHost } from './components/FoxHost';
 import { ChaosBackground } from './components/ChaosBackground';
 import { WhoInRoomScreen } from './components/WhoInRoomScreen';
+import { PrisonersDilemmaScreen } from './components/PrisonersDilemmaScreen';
+import { ensureAudio } from './lib/sounds';
 
 export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
@@ -33,7 +35,10 @@ export default function App() {
   const offset = useServerOffset();
 
   useEffect(() => {
-    const unlock = () => unlockAudio();
+    const unlock = () => {
+      unlockAudio();
+      ensureAudio();
+    };
     window.addEventListener('pointerdown', unlock);
     return () => window.removeEventListener('pointerdown', unlock);
   }, []);
@@ -150,6 +155,11 @@ export default function App() {
         <WhoInRoomScreen room={room} offset={offset} mode="vote" />
       ) : room.game.phase === 'who_reveal' ? (
         <WhoInRoomScreen room={room} offset={offset} mode="reveal" />
+      ) : room.game.phase === 'pd_subround1' ||
+        room.game.phase === 'pd_intermission' ||
+        room.game.phase === 'pd_subround2' ||
+        room.game.phase === 'pd_reveal' ? (
+        <PrisonersDilemmaScreen room={room} offset={offset} />
       ) : room.game.phase === 'auction' ? (
         <Auction room={room} offset={offset} />
       ) : room.game.phase === 'auction_reveal' ? (

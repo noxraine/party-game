@@ -93,4 +93,7 @@ body {
   .btn-grass {
     @apply btn bg-gradient-to-b from-grass-light to-grass text-cream;
   }
+  .btn-red {
+    @apply btn bg-gradient-to-b from-red-400 to-red-600 text-cream;
+  }
 }

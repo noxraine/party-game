@@ -58,7 +58,7 @@ function drawQuestion(code: string): Question {
 export function startAct1(code: string): Room | undefined {
   const room = getRoom(code);
   if (!room) return;
-  if (!['lobby', 'intermission', 'who_reveal'].includes(room.game.phase)) return;
+  if (!['lobby', 'intermission', 'who_reveal', 'pd_reveal'].includes(room.game.phase)) return;
   const connected = room.players.filter((p) => p.connected);
   if (connected.length === 0) return;
 
@@ -86,6 +86,7 @@ export function startAct1(code: string): Room | undefined {
       auction: null,
       tragedy: null,
       who: null,
+      pd: null,
     },
   }));
 }
@@ -256,6 +257,7 @@ export function resetToLobby(code: string): Room | undefined {
       auction: null,
       tragedy: null,
       who: null,
+      pd: null,
     },
   }));
 }

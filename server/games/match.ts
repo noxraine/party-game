@@ -3,6 +3,7 @@ import { getRoom } from '../src/rooms';
 import { selectRounds, type MiniGameId } from './rotation';
 import * as focal from './focal-points';
 import * as who from './who-in-room';
+import * as pd from './prisoners-dilemma';
 import { startAuction } from './auction';
 
 const plans = new Map<string, { rounds: MiniGameId[]; index: number }>();
@@ -10,6 +11,7 @@ const plans = new Map<string, { rounds: MiniGameId[]; index: number }>();
 function startGame(code: string, game: MiniGameId): void {
   if (game === 'focal-points') focal.startAct1(code);
   else if (game === 'who-in-room') who.startRound(code);
+  else if (game === 'prisoners-dilemma') pd.startRound(code);
 }
 
 export function startMatch(code: string): Room | undefined {
@@ -46,3 +48,4 @@ export function cleanupRoom(code: string): void {
 
 focal.setAfterReveal(advance);
 who.setAfterReveal(advance);
+pd.setAfterReveal(advance);

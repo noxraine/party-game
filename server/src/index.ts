@@ -17,6 +17,7 @@ import {
 } from './rooms';
 import * as focal from '../games/focal-points';
 import * as who from '../games/who-in-room';
+import * as pd from '../games/prisoners-dilemma';
 import * as auction from '../games/auction';
 import * as tragedy from '../games/tragedy-of-commons';
 import * as match from '../games/match';
@@ -72,6 +73,7 @@ initRooms({
 function destroyRoom(code: string): void {
   focal.cleanupRoom(code);
   who.cleanupRoom(code);
+  pd.cleanupRoom(code);
   auction.cleanupRoom(code);
   tragedy.cleanupRoom(code);
   match.cleanupRoom(code);
@@ -156,6 +158,7 @@ io.on('connection', (socket) => {
     }
     focal.resetToLobby(roomCode);
     who.cleanupRoom(roomCode);
+    pd.cleanupRoom(roomCode);
     auction.cleanupRoom(roomCode);
     tragedy.cleanupRoom(roomCode);
     match.cleanupRoom(roomCode);
@@ -178,6 +181,15 @@ io.on('connection', (socket) => {
       return;
     }
     ack(who.submitVote(roomCode, playerId, targetId));
+  });
+
+  socket.on('pd:choose', ({ choice }, ack) => {
+    const { roomCode, playerId } = socket.data;
+    if (!roomCode || !playerId) {
+      ack({ ok: false, error: 'Сначала войдите в комнату' });
+      return;
+    }
+    ack(pd.submitChoice(roomCode, playerId, choice));
   });
 
   socket.on('auction:bid', ({ bid }, ack) => {

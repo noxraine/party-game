@@ -8,7 +8,9 @@ const FADE_OUT_MS = 350;
 const SOOT_MS = 2_000;
 
 function triggerFor(phase: GamePhase | null, exploded: boolean | null): HostLineTrigger | null {
-  if (phase === 'act1_focal' || phase === 'who_vote') return 'start_game';
+  if (phase === 'act1_focal' || phase === 'who_vote' || phase === 'pd_subround1') {
+    return 'start_game';
+  }
   if (phase === 'auction') return 'auction_start';
   if (phase === 'results') return exploded ? 'pot_explode' : 'game_over';
   return null;

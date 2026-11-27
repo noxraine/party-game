@@ -31,6 +31,10 @@ export type GamePhase =
   | 'reveal'
   | 'who_vote'
   | 'who_reveal'
+  | 'pd_subround1'
+  | 'pd_intermission'
+  | 'pd_subround2'
+  | 'pd_reveal'
   | 'auction'
   | 'auction_reveal'
   | 'intermission'
@@ -111,6 +115,28 @@ export interface WhoState {
   readonly bonusIds: readonly string[] | null;
 }
 
+export type PdChoice = 'cooperate' | 'betray';
+
+export interface PdPlayerResult {
+  readonly playerId: string;
+  readonly choice: PdChoice;
+  readonly amount: number;
+}
+
+export interface PdSubroundResult {
+  readonly results: readonly PdPlayerResult[];
+  readonly betrayerIds: readonly string[];
+}
+
+export interface PdState {
+  readonly subround: 1 | 2;
+  readonly choicesCount: number;
+  readonly totalPlayers: number;
+  readonly chooserIds: readonly string[];
+  readonly first: PdSubroundResult | null;
+  readonly second: PdSubroundResult | null;
+}
+
 export interface GameState {
   readonly phase: GamePhase;
   readonly round: number;
@@ -118,6 +144,7 @@ export interface GameState {
   readonly serverTime: number;
   readonly focal: FocalState | null;
   readonly who: WhoState | null;
+  readonly pd: PdState | null;
   readonly auction: AuctionState | null;
   readonly tragedy: TragedyState | null;
 }
@@ -172,3 +199,9 @@ export const WHO_REVEAL_DURATION_MS = 12_000;
 export const WHO_EARLY_DELAY_MS = 2_000;
 export const WHO_PENALTY = 5;
 export const WHO_BONUS = 5;
+
+export const PD_CHOICE_DURATION_MS = 15_000;
+export const PD_INTERMISSION_DURATION_MS = 5_000;
+export const PD_REVEAL_DURATION_MS = 12_000;
+export const PD_EARLY_DELAY_MS = 2_000;
+export const PD_SECOND_MULTIPLIER = 1.5;

@@ -12,7 +12,7 @@ export type MiniGameId = (typeof MINI_GAMES)[number];
 
 // Игры с реализованным серверным модулем; ротация выбирает только из них,
 // пока остальные не готовы.
-const IMPLEMENTED: readonly MiniGameId[] = ['focal-points', 'who-in-room'];
+const IMPLEMENTED: readonly MiniGameId[] = ['focal-points', 'who-in-room', 'prisoners-dilemma'];
 
 export function roundsForDuration(duration: MatchDuration): number {
   return duration === 10 ? 1 : duration === 20 ? 2 : 3;
