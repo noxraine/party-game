@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { QRCodeCanvas } from 'qrcode.react';
 import type { Room } from '@party-game/shared';
 import {
   AUCTION_DURATION_MS,
@@ -193,23 +194,59 @@ function Home({
 
 function Lobby({ room }: { room: Room }) {
   const connected = room.players.filter((p) => p.connected).length;
+  const [manual, setManual] = useState(false);
   return (
     <>
       <h1 className="font-display text-4xl font-bold text-cream/90">
         Заходите во дворик!
       </h1>
-      <div className="card bg-gradient-to-b from-wood-light to-wood px-16 py-10 text-center">
-        <p className="mb-2 text-xl font-semibold uppercase tracking-widest text-cream/60">
-          Код комнаты
-        </p>
-        <p className="font-display text-9xl font-black tracking-[0.15em] text-sunset drop-shadow-[5px_5px_0_#000]">
-          {room.code}
-        </p>
-        <p className="mt-4 text-lg font-semibold text-grass-light">
-          Открой на телефоне{' '}
-          <span className="text-cream underline">{getPlayerUrl()}</span> и введи
-          код
-        </p>
+      <div className="card flex flex-col items-center gap-8 bg-gradient-to-b from-wood-light to-wood px-12 py-8 lg:flex-row">
+        {manual ? (
+          <div className="flex flex-col items-center gap-3 text-center">
+            <p className="text-lg font-semibold uppercase tracking-widest text-cream/60">
+              Открой на телефоне
+            </p>
+            <p className="max-w-md break-all font-display text-2xl font-bold text-grass-light">
+              {getPlayerUrl()}
+            </p>
+            <p className="text-lg font-semibold text-cream/70">
+              и введи код комнаты 👇
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-2xl border-3 border-black bg-white p-4 shadow-chunky">
+            <QRCodeCanvas
+              value={getPlayerUrl(room.code)}
+              size={200}
+              bgColor="#FFFFFF"
+              fgColor="#000000"
+              level="Q"
+              imageSettings={{
+                src: '/assets/logo.png',
+                height: 40,
+                width: 40,
+                excavate: true,
+              }}
+            />
+          </div>
+        )}
+        <div className="text-center">
+          <p className="mb-2 text-xl font-semibold uppercase tracking-widest text-cream/60">
+            Код комнаты
+          </p>
+          <p className="font-display text-8xl font-black tracking-[0.15em] text-sunset drop-shadow-[5px_5px_0_#000]">
+            {room.code}
+          </p>
+          <p className="mt-3 text-lg font-semibold text-grass-light">
+            Отсканируй QR или введи код на сайте
+          </p>
+          <button
+            className="btn-sunset mt-4 px-6 py-3 text-lg"
+            onClick={() => setManual(!manual)}
+          >
+            {manual ? 'Показать QR 📱' : 'Ввести код вручную ⌨️'}
+          </button>
+        </div>
       </div>
       <section className="w-full">
         <h2 className="mb-4 text-center font-display text-2xl font-bold">

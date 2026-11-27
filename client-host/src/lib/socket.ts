@@ -16,9 +16,10 @@ export function getServerUrl(): string {
   return forwardPort(hostname, protocol, 3000) ?? `${protocol}//${hostname}:3000`;
 }
 
-export function getPlayerUrl(): string {
+export function getPlayerUrl(roomCode?: string): string {
   const { protocol, hostname } = window.location;
-  return forwardPort(hostname, protocol, 5174) ?? `${protocol}//${hostname}:5174`;
+  const base = forwardPort(hostname, protocol, 5174) ?? `${protocol}//${hostname}:5174`;
+  return roomCode ? `${base}?room=${roomCode}` : base;
 }
 
 const serverUrl = getServerUrl();

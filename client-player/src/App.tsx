@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ArtifactId, Player, Room } from '@party-game/shared';
 import {
   ANSWER_MAX_LENGTH,
@@ -11,6 +11,7 @@ import { socket } from './lib/socket';
 import { haptic } from './lib/haptics';
 import { useServerOffset, useRemainingMs } from './lib/time';
 import { TactileButton } from './components/TactileButton';
+import { CodeInput } from './components/CodeInput';
 
 export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
@@ -235,17 +236,28 @@ function JoinScreen({
   onJoined: (playerId: string) => void;
   onError: (message: string | null) => void;
 }) {
-  const [code, setCode] = useState(() => localStorage.getItem('dvorik:code') ?? '');
+  const [code, setCode] = useState(() => {
+    const fromUrl = new URLSearchParams(window.location.search)
+      .get('room')
+      ?.replace(/\D/g, '')
+      .slice(0, ROOM_CODE_LENGTH);
+    const raw = fromUrl || localStorage.getItem('dvorik:code') || '';
+    return raw.padEnd(ROOM_CODE_LENGTH, ' ');
+  });
   const [name, setName] = useState(() => localStorage.getItem('dvorik:name') ?? '');
   const [busy, setBusy] = useState(false);
+  const joiningRef = useRef(false);
 
-  const canJoin = code.length === ROOM_CODE_LENGTH && name.trim().length > 0 && !busy;
+  const codeComplete = /^\d{4}$/.test(code);
+  const canJoin = codeComplete && name.trim().length > 0 && !busy;
 
   const join = () => {
-    if (!canJoin) return;
+    if (!codeComplete || !name.trim() || joiningRef.current) return;
+    joiningRef.current = true;
     setBusy(true);
     onError(null);
     socket.emit('room:join', { code, name }, (res) => {
+      joiningRef.current = false;
       setBusy(false);
       if (res.ok && res.playerId) {
         localStorage.setItem('dvorik:code', code);
@@ -258,28 +270,20 @@ function JoinScreen({
     });
   };
 
+  useEffect(() => {
+    if (codeComplete && name.trim().length > 0 && !busy) join();
+  }, [code, name]);
+
   return (
     <>
       <h1 className="text-center font-display text-4xl font-black text-sunset drop-shadow-[3px_3px_0_#000]">
         Дворик 🏡
       </h1>
       <p className="text-center font-semibold text-cream/70">
-        Введи код с экрана телевизора и своё имя
+        Введи имя и код с экрана телевизора
       </p>
       <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-5">
         <label className="mb-1 block text-sm font-bold uppercase tracking-wider text-cream/60">
-          Код комнаты
-        </label>
-        <input
-          className="w-full rounded-2xl border-3 border-black bg-wood-dark px-4 py-3 text-center font-display text-4xl font-black tracking-[0.4em] text-sunset outline-none placeholder:text-cream/20 focus:border-sunset"
-          value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, ROOM_CODE_LENGTH))}
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="0000"
-          aria-label="Код комнаты"
-        />
-        <label className="mb-1 mt-4 block text-sm font-bold uppercase tracking-wider text-cream/60">
           Твоё имя
         </label>
         <input
@@ -290,8 +294,19 @@ function JoinScreen({
           placeholder="Например, Лиса"
           autoComplete="nickname"
           aria-label="Имя игрока"
-          onKeyDown={(e) => e.key === 'Enter' && join()}
+          onKeyDown={(e) => e.key === 'Enter' && canJoin && join()}
         />
+        <label className="mb-2 mt-4 block text-sm font-bold uppercase tracking-wider text-cream/60">
+          Код комнаты
+        </label>
+        <CodeInput value={code} onChange={setCode} />
+        <p className="mt-3 text-center text-sm font-semibold text-cream/50">
+          {codeComplete
+            ? name.trim()
+              ? 'Подключаемся…'
+              : 'Осталось ввести имя ☝️'
+            : '4 цифры с телевизора 📺'}
+        </p>
       </div>
       {error && (
         <p className="w-full rounded-2xl border-3 border-black bg-sunset-dark/40 px-4 py-3 text-center font-semibold">
@@ -299,7 +314,7 @@ function JoinScreen({
         </p>
       )}
       <TactileButton variant="grass" disabled={!canJoin} onClick={join}>
-        {busy ? 'Заходим…' : 'Войти во дворик 🌿'}
+        {busy ? 'Заходим…' : 'Подключиться 🌿'}
       </TactileButton>
     </>
   );
