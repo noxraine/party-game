@@ -28,7 +28,7 @@ export function cleanupRoom(code: string): void {
 
 export function startAuction(code: string): Room | undefined {
   const room = getRoom(code);
-  if (!room || room.game.phase !== 'reveal') return;
+  if (!room || !['reveal', 'who_reveal'].includes(room.game.phase)) return;
   const connected = room.players.filter((p) => p.connected);
   if (connected.length === 0) {
     return updateRoom(code, (r) => ({

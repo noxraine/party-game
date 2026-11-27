@@ -16,8 +16,10 @@ import {
   setPlayerConnected,
 } from './rooms';
 import * as focal from '../games/focal-points';
+import * as who from '../games/who-in-room';
 import * as auction from '../games/auction';
 import * as tragedy from '../games/tragedy-of-commons';
+import * as match from '../games/match';
 
 interface SocketData {
   roomCode?: string;
@@ -69,8 +71,10 @@ initRooms({
 
 function destroyRoom(code: string): void {
   focal.cleanupRoom(code);
+  who.cleanupRoom(code);
   auction.cleanupRoom(code);
   tragedy.cleanupRoom(code);
+  match.cleanupRoom(code);
   closeRoom(code);
 }
 
@@ -89,9 +93,9 @@ function leaveCurrentRoom(socket: GameSocket): void {
 }
 
 io.on('connection', (socket) => {
-  socket.on('room:create', (ack) => {
+  socket.on('room:create', ({ duration } = {}, ack) => {
     leaveCurrentRoom(socket);
-    const room = createRoom(socket.id);
+    const room = createRoom(socket.id, duration);
     socket.data.roomCode = room.code;
     socket.data.role = 'host';
     socket.join(room.code);
@@ -122,7 +126,7 @@ io.on('connection', (socket) => {
       ack({ ok: false, error: 'Только ведущий может начать игру' });
       return;
     }
-    const room = focal.startAct1(roomCode);
+    const room = match.startMatch(roomCode);
     if (!room) {
       ack({ ok: false, error: 'Нужен хотя бы один подключённый игрок' });
       return;
@@ -136,7 +140,7 @@ io.on('connection', (socket) => {
       ack({ ok: false, error: 'Только ведущий может продолжить' });
       return;
     }
-    const room = focal.startAct1(roomCode);
+    const room = match.startMatch(roomCode);
     if (!room) {
       ack({ ok: false, error: 'Сейчас нельзя начать следующий раунд' });
       return;
@@ -151,8 +155,10 @@ io.on('connection', (socket) => {
       return;
     }
     focal.resetToLobby(roomCode);
+    who.cleanupRoom(roomCode);
     auction.cleanupRoom(roomCode);
     tragedy.cleanupRoom(roomCode);
+    match.cleanupRoom(roomCode);
     ack({ ok: true });
   });
 
@@ -163,6 +169,15 @@ io.on('connection', (socket) => {
       return;
     }
     ack(focal.submitAnswer(roomCode, playerId, answer ?? ''));
+  });
+
+  socket.on('who:vote', ({ targetId }, ack) => {
+    const { roomCode, playerId } = socket.data;
+    if (!roomCode || !playerId) {
+      ack({ ok: false, error: 'Сначала войдите в комнату' });
+      return;
+    }
+    ack(who.submitVote(roomCode, playerId, targetId));
   });
 
   socket.on('auction:bid', ({ bid }, ack) => {

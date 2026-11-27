@@ -22,17 +22,22 @@ export interface Player {
   readonly joinedAt: number;
 }
 
-// Автомат матча: lobby → act1_focal → reveal → auction → auction_reveal
+// Автомат матча: lobby → раунды ротации (act1_focal → reveal,
+// who_vote → who_reveal, …) → auction → auction_reveal
 // → act3_tragedy (declare → request) → results.
 export type GamePhase =
   | 'lobby'
   | 'act1_focal'
   | 'reveal'
+  | 'who_vote'
+  | 'who_reveal'
   | 'auction'
   | 'auction_reveal'
   | 'intermission'
   | 'act3_tragedy'
   | 'results';
+
+export type MatchDuration = 10 | 20 | 30;
 
 export interface FocalGroup {
   readonly canonical: string;
@@ -89,12 +94,30 @@ export interface TragedyState {
   readonly legacyTransfers: readonly LegacyTransfer[] | null;
 }
 
+export interface WhoResult {
+  readonly targetId: string;
+  readonly count: number;
+  readonly voterIds: readonly string[];
+}
+
+export interface WhoState {
+  readonly questionId: string;
+  readonly question: string;
+  readonly votesCount: number;
+  readonly totalPlayers: number;
+  readonly voterIds: readonly string[];
+  readonly results: readonly WhoResult[] | null;
+  readonly penalizedIds: readonly string[] | null;
+  readonly bonusIds: readonly string[] | null;
+}
+
 export interface GameState {
   readonly phase: GamePhase;
   readonly round: number;
   readonly timerEndsAt: number | null;
   readonly serverTime: number;
   readonly focal: FocalState | null;
+  readonly who: WhoState | null;
   readonly auction: AuctionState | null;
   readonly tragedy: TragedyState | null;
 }
@@ -102,6 +125,7 @@ export interface GameState {
 export interface Room {
   readonly code: string;
   readonly hostId: string;
+  readonly duration: MatchDuration;
   readonly players: readonly Player[];
   readonly game: GameState;
   readonly createdAt: number;
@@ -142,3 +166,9 @@ export const TRAGEDY_REQUEST_DURATION_MS = 20_000;
 export const TRAGEDY_EARLY_DELAY_MS = 2_000;
 export const ARTIFACT_CAPITAL_VALUE = 15;
 export const RACCOON_SHARE_PERCENT = 20;
+
+export const WHO_VOTE_DURATION_MS = 20_000;
+export const WHO_REVEAL_DURATION_MS = 12_000;
+export const WHO_EARLY_DELAY_MS = 2_000;
+export const WHO_PENALTY = 5;
+export const WHO_BONUS = 5;

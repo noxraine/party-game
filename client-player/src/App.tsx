@@ -12,6 +12,7 @@ import { haptic } from './lib/haptics';
 import { useServerOffset, useRemainingMs } from './lib/time';
 import { TactileButton } from './components/TactileButton';
 import { CodeInput } from './components/CodeInput';
+import { WhoInRoomVote, WhoWaiting, WhoInRoomResult } from './components/WhoInRoomVote';
 
 export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
@@ -26,6 +27,8 @@ export default function App() {
   const [requestedRound, setRequestedRound] = useState<number | null>(null);
   const [myRequest, setMyRequest] = useState(0);
   const [peekResult, setPeekResult] = useState<{ name: string; request: number | null } | null>(null);
+  const [votedRound, setVotedRound] = useState<number | null>(null);
+  const [myVoteName, setMyVoteName] = useState('');
   const offset = useServerOffset();
 
   const phase = room?.game.phase;
@@ -35,10 +38,12 @@ export default function App() {
       setBidRound(null);
       setDeclaredRound(null);
       setRequestedRound(null);
+      setVotedRound(null);
       setMyAnswer('');
       setMyBid(0);
       setMyDeclaration(0);
       setMyRequest(0);
+      setMyVoteName('');
       setPeekResult(null);
     }
   }, [phase]);
@@ -94,6 +99,20 @@ export default function App() {
         haptic([40, 60, 40]);
       } else {
         setError(res.error ?? 'Не удалось сделать ставку');
+        haptic([80, 50, 80]);
+      }
+    });
+  };
+
+  const submitVote = (target: Player) => {
+    socket.emit('who:vote', { targetId: target.id }, (res) => {
+      if (res.ok && room) {
+        setMyVoteName(target.name);
+        setVotedRound(room.game.round);
+        setError(null);
+        haptic([30, 40, 30]);
+      } else {
+        setError(res.error ?? 'Не удалось проголосовать');
         haptic([80, 50, 80]);
       }
     });
@@ -162,6 +181,14 @@ export default function App() {
             onSubmit={submitAnswer}
           />
         )
+      ) : room.game.phase === 'who_vote' ? (
+        votedRound === room.game.round ? (
+          <WhoWaiting room={room} targetName={myVoteName} />
+        ) : (
+          <WhoInRoomVote room={room} meId={me.id} offset={offset} onVote={submitVote} />
+        )
+      ) : room.game.phase === 'who_reveal' ? (
+        <WhoInRoomResult room={room} meId={me.id} />
       ) : room.game.phase === 'auction' ? (
         bidRound === room.game.round ? (
           <AuctionWaitingScreen room={room} myBid={myBid} />

@@ -1,0 +1,48 @@
+import type { Room } from '@party-game/shared';
+import { getRoom } from '../src/rooms';
+import { selectRounds, type MiniGameId } from './rotation';
+import * as focal from './focal-points';
+import * as who from './who-in-room';
+import { startAuction } from './auction';
+
+const plans = new Map<string, { rounds: MiniGameId[]; index: number }>();
+
+function startGame(code: string, game: MiniGameId): void {
+  if (game === 'focal-points') focal.startAct1(code);
+  else if (game === 'who-in-room') who.startRound(code);
+}
+
+export function startMatch(code: string): Room | undefined {
+  const room = getRoom(code);
+  if (!room) return;
+  if (room.game.phase !== 'lobby' && room.game.phase !== 'intermission') return;
+  const rounds = selectRounds(room.duration, []);
+  plans.set(code, { rounds, index: 0 });
+  startGame(code, rounds[0]);
+  return getRoom(code);
+}
+
+export function advance(code: string): void {
+  const plan = plans.get(code);
+  if (!plan) {
+    startAuction(code);
+    return;
+  }
+  for (;;) {
+    plan.index += 1;
+    if (plan.index >= plan.rounds.length) {
+      startAuction(code);
+      return;
+    }
+    const before = getRoom(code)?.game.phase;
+    startGame(code, plan.rounds[plan.index]);
+    if (getRoom(code)?.game.phase !== before) return;
+  }
+}
+
+export function cleanupRoom(code: string): void {
+  plans.delete(code);
+}
+
+focal.setAfterReveal(advance);
+who.setAfterReveal(advance);

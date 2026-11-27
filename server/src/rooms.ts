@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import type { GameState, Player, Room } from '@party-game/shared';
+import type { GameState, MatchDuration, Player, Room } from '@party-game/shared';
 import {
   MAX_PLAYERS,
   PLAYER_NAME_MAX_LENGTH,
@@ -43,6 +43,7 @@ function initialGame(): GameState {
     timerEndsAt: null,
     serverTime: Date.now(),
     focal: null,
+    who: null,
     auction: null,
     tragedy: null,
   };
@@ -66,10 +67,13 @@ export function updateRoom(code: string, updater: (room: Room) => Room): Room | 
   return commit(updater(room));
 }
 
-export function createRoom(hostId: string): Room {
+export function createRoom(hostId: string, rawDuration?: number): Room {
+  const duration: MatchDuration =
+    rawDuration === 10 || rawDuration === 30 ? rawDuration : 20;
   const room: Room = {
     code: generateCode(),
     hostId,
+    duration,
     players: [],
     game: initialGame(),
     createdAt: Date.now(),

@@ -9,12 +9,17 @@ import {
   QUESTIONS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
-import { startAuction } from './auction';
 
 const answers = new Map<string, Map<string, string>>();
 const decks = new Map<string, string[]>();
 const answerTimers = new Map<string, NodeJS.Timeout>();
 const revealTimers = new Map<string, NodeJS.Timeout>();
+
+let afterReveal: (code: string) => void = () => {};
+
+export function setAfterReveal(handler: (code: string) => void): void {
+  afterReveal = handler;
+}
 
 function clearTimers(code: string): void {
   const answer = answerTimers.get(code);
@@ -53,7 +58,7 @@ function drawQuestion(code: string): Question {
 export function startAct1(code: string): Room | undefined {
   const room = getRoom(code);
   if (!room) return;
-  if (room.game.phase !== 'lobby' && room.game.phase !== 'intermission') return;
+  if (!['lobby', 'intermission', 'who_reveal'].includes(room.game.phase)) return;
   const connected = room.players.filter((p) => p.connected);
   if (connected.length === 0) return;
 
@@ -80,6 +85,7 @@ export function startAct1(code: string): Room | undefined {
       },
       auction: null,
       tragedy: null,
+      who: null,
     },
   }));
 }
@@ -216,7 +222,7 @@ function reveal(code: string): void {
   }
 
   const now = Date.now();
-  revealTimers.set(code, setTimeout(() => startAuction(code), FOCAL_REVEAL_DURATION_MS));
+  revealTimers.set(code, setTimeout(() => afterReveal(code), FOCAL_REVEAL_DURATION_MS));
   updateRoom(code, (r) => ({
     ...r,
     players: r.players.map((p) => {
@@ -249,6 +255,7 @@ export function resetToLobby(code: string): Room | undefined {
       focal: null,
       auction: null,
       tragedy: null,
+      who: null,
     },
   }));
 }

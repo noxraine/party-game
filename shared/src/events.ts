@@ -1,4 +1,4 @@
-import type { Room } from './types';
+import type { MatchDuration, Room } from './types';
 
 export interface Ack {
   ok: boolean;
@@ -29,14 +29,23 @@ export interface PeekPayload {
   targetId: string;
 }
 
+export interface CreatePayload {
+  duration?: MatchDuration;
+}
+
+export interface VotePayload {
+  targetId: string;
+}
+
 export interface ClientToServerEvents {
-  'room:create': (ack: (res: Ack) => void) => void;
+  'room:create': (payload: CreatePayload, ack: (res: Ack) => void) => void;
   'room:join': (payload: JoinPayload, ack: (res: Ack) => void) => void;
   'room:leave': () => void;
   'game:start': (ack: (res: Ack) => void) => void;
   'game:next': (ack: (res: Ack) => void) => void;
   'game:reset': (ack: (res: Ack) => void) => void;
   'focal:answer': (payload: AnswerPayload, ack: (res: Ack) => void) => void;
+  'who:vote': (payload: VotePayload, ack: (res: Ack) => void) => void;
   'auction:bid': (payload: BidPayload, ack: (res: Ack) => void) => void;
   'tragedy:declare': (payload: SharePayload, ack: (res: Ack) => void) => void;
   'tragedy:request': (payload: SharePayload, ack: (res: Ack) => void) => void;

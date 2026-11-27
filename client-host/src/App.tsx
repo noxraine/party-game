@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
-import type { Room } from '@party-game/shared';
+import type { MatchDuration, Room } from '@party-game/shared';
 import {
   AUCTION_DURATION_MS,
   AUCTION_REVEAL_DURATION_MS,
@@ -21,6 +21,7 @@ import { Explosion } from './components/Explosion';
 import { Fireworks } from './components/Fireworks';
 import { FoxHost } from './components/FoxHost';
 import { ChaosBackground } from './components/ChaosBackground';
+import { WhoInRoomScreen } from './components/WhoInRoomScreen';
 
 export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
@@ -28,6 +29,7 @@ export default function App() {
   const [muted, setMutedState] = useState(isMuted);
   const [creating, setCreating] = useState(false);
   const [connected, setConnected] = useState(socket.connected);
+  const [duration, setDuration] = useState<MatchDuration | null>(null);
   const offset = useServerOffset();
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export default function App() {
 
   const createRoom = () => {
     console.log('[dvorik] клик «Создать комнату», socket.connected =', socket.connected);
-    if (creating) return;
+    if (creating || !duration) return;
     setCreating(true);
     setError(null);
     if (!socket.connected) socket.connect();
@@ -88,7 +90,7 @@ export default function App() {
       setCreating(false);
       setError('Сервер не отвечает. Проверьте, что сервер запущен, а порт 3000 открыт (public).');
     }, 8_000);
-    socket.emit('room:create', (res) => {
+    socket.emit('room:create', { duration }, (res) => {
       clearTimeout(timeout);
       setCreating(false);
       console.log('[dvorik] ответ room:create:', res);
@@ -131,13 +133,23 @@ export default function App() {
         </p>
       )}
       {!room ? (
-        <Home onCreate={createRoom} creating={creating} connected={connected} />
+        <Home
+          onCreate={createRoom}
+          creating={creating}
+          connected={connected}
+          duration={duration}
+          onSelectDuration={setDuration}
+        />
       ) : room.game.phase === 'lobby' ? (
         <Lobby room={room} />
       ) : room.game.phase === 'act1_focal' ? (
         <FocalQuestion room={room} offset={offset} />
       ) : room.game.phase === 'reveal' ? (
         <FocalReveal room={room} offset={offset} />
+      ) : room.game.phase === 'who_vote' ? (
+        <WhoInRoomScreen room={room} offset={offset} mode="vote" />
+      ) : room.game.phase === 'who_reveal' ? (
+        <WhoInRoomScreen room={room} offset={offset} mode="reveal" />
       ) : room.game.phase === 'auction' ? (
         <Auction room={room} offset={offset} />
       ) : room.game.phase === 'auction_reveal' ? (
@@ -161,11 +173,16 @@ function Home({
   onCreate,
   creating,
   connected,
+  duration,
+  onSelectDuration,
 }: {
   onCreate: () => void;
   creating: boolean;
   connected: boolean;
+  duration: MatchDuration | null;
+  onSelectDuration: (duration: MatchDuration) => void;
 }) {
+  const options: MatchDuration[] = [10, 20, 30];
   return (
     <div className="flex flex-col items-center gap-8 text-center">
       <span className="text-8xl" aria-hidden>
@@ -178,13 +195,43 @@ function Home({
         Уютная party game для большой компании. Экран — на ТВ, телефоны — в руки
         игрокам.
       </p>
+      <div>
+        <p className="mb-3 text-lg font-semibold uppercase tracking-widest text-cream/60">
+          Длительность матча
+        </p>
+        <div className="flex gap-4">
+          {options.map((option) => (
+            <button
+              key={option}
+              className={`btn px-8 py-4 text-2xl ${
+                duration === option
+                  ? 'bg-gradient-to-b from-sunset-light to-sunset text-wood-dark'
+                  : 'bg-wood-light text-cream/80'
+              }`}
+              onClick={() => onSelectDuration(option)}
+            >
+              {option} мин
+              {option === 20 && duration === null && (
+                <span className="ml-2 align-middle text-xs font-bold uppercase text-grass-light">
+                  по умолчанию
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
       <button
         className="btn-sunset px-12 py-5 text-3xl"
         onClick={onCreate}
-        disabled={creating}
+        disabled={creating || duration === null}
       >
         {creating ? 'Создаём комнату…' : 'Создать комнату'}
       </button>
+      {duration === null && (
+        <p className="text-lg font-semibold text-sunset-light">
+          Выбери длительность, чтобы создать комнату ☝️
+        </p>
+      )}
       <p className={`text-lg font-semibold ${connected ? 'text-grass-light' : 'text-sunset-light'}`}>
         {connected ? '🟢 Сервер подключён' : '🟡 Подключение к серверу…'}
       </p>
@@ -200,6 +247,10 @@ function Lobby({ room }: { room: Room }) {
       <h1 className="font-display text-4xl font-bold text-cream/90">
         Заходите во дворик!
       </h1>
+      <p className="font-display text-lg font-bold text-grass-light">
+        Матч {room.duration} мин · {room.duration === 10 ? 1 : room.duration === 20 ? 2 : 3}{' '}
+        раунд(а) + аукцион и финал
+      </p>
       <div className="card flex flex-col items-center gap-8 bg-gradient-to-b from-wood-light to-wood px-12 py-8 lg:flex-row">
         {manual ? (
           <div className="flex flex-col items-center gap-3 text-center">

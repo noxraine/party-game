@@ -1,8 +1,11 @@
 import questions from '../content/questions.json';
+import whoQuestions from '../content/who-in-room-questions.json';
 import hostLines from '../content/host-lines.json';
 import type { Artifact, HostLine, Question } from './types';
 
 export const QUESTIONS: readonly Question[] = questions;
+
+export const WHO_QUESTIONS: readonly Question[] = whoQuestions;
 
 export const HOST_LINES: readonly HostLine[] = hostLines as readonly HostLine[];
 
