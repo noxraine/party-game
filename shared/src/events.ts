@@ -1,0 +1,28 @@
+import type { Room } from './types';
+
+export interface Ack {
+  ok: boolean;
+  error?: string;
+  code?: string;
+  playerId?: string;
+}
+
+export interface JoinPayload {
+  code: string;
+  name: string;
+}
+
+export interface ClientToServerEvents {
+  'room:create': (ack: (res: Ack) => void) => void;
+  'room:join': (payload: JoinPayload, ack: (res: Ack) => void) => void;
+  'room:leave': () => void;
+  'game:start': (ack: (res: Ack) => void) => void;
+  'game:reset': (ack: (res: Ack) => void) => void;
+  'time:sync': (clientTime: number, ack: (serverTime: number) => void) => void;
+}
+
+export interface ServerToClientEvents {
+  'room:state': (room: Room) => void;
+  'room:error': (message: string) => void;
+  'room:closed': () => void;
+}

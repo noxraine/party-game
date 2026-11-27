@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply bg-wood text-cream font-body antialiased;
+  background-image: linear-gradient(180deg, #3e2817 0%, #2d1b0e 55%, #1f1209 100%);
+  min-height: 100vh;
+}
+
+@layer components {
+  .card {
+    @apply rounded-3xl border-3 border-black bg-wood-light shadow-chunky;
+  }
+  .btn {
+    @apply rounded-2xl border-3 border-black font-display font-bold shadow-chunky
+      transition-transform duration-100 active:translate-x-1 active:translate-y-1
+      active:shadow-chunky-sm disabled:opacity-40 disabled:pointer-events-none;
+  }
+  .btn-sunset {
+    @apply btn bg-gradient-to-b from-sunset-light to-sunset text-wood-dark;
+  }
+  .btn-grass {
+    @apply btn bg-gradient-to-b from-grass-light to-grass text-cream;
+  }
+}
