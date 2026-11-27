@@ -1,0 +1,18 @@
+image: gitpod/workspace-full
+
+ports:
+  - port: 3000
+    onOpen: notify
+    visibility: public
+  - port: 5173
+    onOpen: notify
+    visibility: public
+
+tasks:
+  - name: Install Qwen Code
+    init: |
+      curl -fsSL https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen-standalone.sh | bash
+      echo "Qwen Code installed successfully"
+    command: |
+      echo "Starting Qwen Code..."
+      qwen
