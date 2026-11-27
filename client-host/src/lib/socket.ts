@@ -24,4 +24,10 @@ export function getPlayerUrl(): string {
 const serverUrl = getServerUrl();
 console.log('[dvorik] подключение к серверу:', serverUrl);
 
-export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(serverUrl);
+// websocket-only: polling-рукопожатие в Codespaces ловит 302-редирект
+// авторизации приватного порта и падает с CORS-ошибкой.
+export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(serverUrl, {
+  transports: ['websocket'],
+  reconnection: true,
+  reconnectionAttempts: 5,
+});

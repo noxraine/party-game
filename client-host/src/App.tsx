@@ -45,13 +45,18 @@ export default function App() {
       setConnected(false);
       console.log('[dvorik] socket connect_error:', err.message);
     };
+    const onReconnectFailed = () => {
+      setError('Не удалось переподключиться к серверу. Обновите страницу (и проверьте, что порт 3000 — Public).');
+    };
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('connect_error', onConnectError);
+    socket.io.on('reconnect_failed', onReconnectFailed);
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('connect_error', onConnectError);
+      socket.io.off('reconnect_failed', onReconnectFailed);
     };
   }, []);
 
