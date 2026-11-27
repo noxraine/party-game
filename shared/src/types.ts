@@ -112,6 +112,17 @@ export interface Question {
   readonly text: string;
 }
 
+export type HostLineTrigger =
+  | 'start_game'
+  | 'auction_start'
+  | 'pot_explode'
+  | 'game_over';
+
+export interface HostLine {
+  readonly trigger: HostLineTrigger;
+  readonly text: string;
+}
+
 export const ROOM_CODE_LENGTH = 4;
 export const MAX_PLAYERS = 8;
 export const PLAYER_NAME_MAX_LENGTH = 16;

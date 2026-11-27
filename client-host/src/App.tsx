@@ -18,6 +18,8 @@ import { InsightsCorner } from './components/InsightsCorner';
 import { Cauldron } from './components/Cauldron';
 import { Explosion } from './components/Explosion';
 import { Fireworks } from './components/Fireworks';
+import { FoxHost } from './components/FoxHost';
+import { ChaosBackground } from './components/ChaosBackground';
 
 export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
@@ -54,13 +56,21 @@ export default function App() {
     });
 
   const inMatch = room !== null && room.game.phase !== 'lobby';
+  const inChaos =
+    room !== null &&
+    (room.game.phase === 'act3_tragedy' || room.game.phase === 'results');
 
   return (
     <main
-      className={`relative mx-auto flex min-h-screen max-w-6xl flex-col items-center justify-center gap-10 px-8 py-16 ${
+      className={`relative z-0 mx-auto flex min-h-screen max-w-6xl flex-col items-center justify-center gap-10 px-8 py-16 ${
         inMatch ? 'sunset-bg' : ''
       }`}
     >
+      {inChaos && <ChaosBackground />}
+      <FoxHost
+        phase={room?.game.phase ?? null}
+        exploded={room?.game.tragedy?.exploded ?? null}
+      />
       {inMatch && <Garland />}
       {room && room.players.length > 0 && <InsightsCorner players={room.players} />}
       <button
