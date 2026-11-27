@@ -1,9 +1,11 @@
 import { io, type Socket } from 'socket.io-client';
 import type { ClientToServerEvents, ServerToClientEvents } from '@party-game/shared';
 
+// Codespaces-хосты содержат порт в имени: <name>-5173.app.github.dev
+// и <name>-5173.preview.app.github.dev — меняем сегмент порта у любого варианта.
 function forwardPort(hostname: string, protocol: string, port: number): string | null {
-  const codespaces = hostname.match(/^(.*)-\d+(\.app\.github\.dev)$/);
-  if (codespaces) return `${protocol}//${codespaces[1]}-${port}${codespaces[2]}`;
+  const forwarded = hostname.replace(/-\d+(?=\.)/, `-${port}`);
+  if (forwarded !== hostname) return `${protocol}//${forwarded}`;
   return null;
 }
 
@@ -19,6 +21,7 @@ export function getPlayerUrl(): string {
   return forwardPort(hostname, protocol, 5174) ?? `${protocol}//${hostname}:5174`;
 }
 
-export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(
-  getServerUrl(),
-);
+const serverUrl = getServerUrl();
+console.log('[dvorik] подключение к серверу:', serverUrl);
+
+export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(serverUrl);

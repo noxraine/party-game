@@ -25,12 +25,31 @@ export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [muted, setMutedState] = useState(isMuted);
+  const [creating, setCreating] = useState(false);
+  const [connected, setConnected] = useState(socket.connected);
   const offset = useServerOffset();
 
   useEffect(() => {
     const unlock = () => unlockAudio();
     window.addEventListener('pointerdown', unlock);
     return () => window.removeEventListener('pointerdown', unlock);
+  }, []);
+
+  useEffect(() => {
+    const onConnect = () => setConnected(true);
+    const onDisconnect = () => setConnected(false);
+    const onConnectError = (err: Error) => {
+      setConnected(false);
+      console.log('[dvorik] socket connect_error:', err.message);
+    };
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('connect_error', onConnectError);
+    return () => {
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('connect_error', onConnectError);
+    };
   }, []);
 
   useEffect(() => {
@@ -50,10 +69,23 @@ export default function App() {
     };
   }, []);
 
-  const createRoom = () =>
+  const createRoom = () => {
+    console.log('[dvorik] клик «Создать комнату», socket.connected =', socket.connected);
+    if (creating) return;
+    setCreating(true);
+    setError(null);
+    if (!socket.connected) socket.connect();
+    const timeout = setTimeout(() => {
+      setCreating(false);
+      setError('Сервер не отвечает. Проверьте, что сервер запущен, а порт 3000 открыт (public).');
+    }, 8_000);
     socket.emit('room:create', (res) => {
+      clearTimeout(timeout);
+      setCreating(false);
+      console.log('[dvorik] ответ room:create:', res);
       if (!res.ok) setError(res.error ?? 'Не удалось создать комнату');
     });
+  };
 
   const inMatch = room !== null && room.game.phase !== 'lobby';
   const inChaos =
@@ -90,7 +122,7 @@ export default function App() {
         </p>
       )}
       {!room ? (
-        <Home onCreate={createRoom} />
+        <Home onCreate={createRoom} creating={creating} connected={connected} />
       ) : room.game.phase === 'lobby' ? (
         <Lobby room={room} />
       ) : room.game.phase === 'act1_focal' ? (
@@ -116,7 +148,15 @@ export default function App() {
   );
 }
 
-function Home({ onCreate }: { onCreate: () => void }) {
+function Home({
+  onCreate,
+  creating,
+  connected,
+}: {
+  onCreate: () => void;
+  creating: boolean;
+  connected: boolean;
+}) {
   return (
     <div className="flex flex-col items-center gap-8 text-center">
       <span className="text-8xl" aria-hidden>
@@ -129,9 +169,16 @@ function Home({ onCreate }: { onCreate: () => void }) {
         Уютная party game для большой компании. Экран — на ТВ, телефоны — в руки
         игрокам.
       </p>
-      <button className="btn-sunset px-12 py-5 text-3xl" onClick={onCreate}>
-        Создать комнату
+      <button
+        className="btn-sunset px-12 py-5 text-3xl"
+        onClick={onCreate}
+        disabled={creating}
+      >
+        {creating ? 'Создаём комнату…' : 'Создать комнату'}
       </button>
+      <p className={`text-lg font-semibold ${connected ? 'text-grass-light' : 'text-sunset-light'}`}>
+        {connected ? '🟢 Сервер подключён' : '🟡 Подключение к серверу…'}
+      </p>
     </div>
   );
 }
