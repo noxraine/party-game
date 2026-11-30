@@ -8,6 +8,7 @@ import {
   ROOM_CODE_LENGTH,
 } from '@party-game/shared';
 import { socket } from './lib/socket';
+import { useRoomSync } from './lib/sync';
 import { haptic } from './lib/haptics';
 import { useServerOffset, useRemainingMs } from './lib/time';
 import { TactileButton } from './components/TactileButton';
@@ -88,8 +89,9 @@ export default function App() {
     }
   }, [phase]);
 
+  const resetSync = useRoomSync(setRoom);
+
   useEffect(() => {
-    const onState = (next: Room) => setRoom(next);
     const onClosed = () => {
       setRoom(null);
       setPlayerId(null);
@@ -98,10 +100,8 @@ export default function App() {
       setError('Ведущий закрыл комнату 🌙');
       haptic([60, 40, 60]);
     };
-    socket.on('room:state', onState);
     socket.on('room:closed', onClosed);
     return () => {
-      socket.off('room:state', onState);
       socket.off('room:closed', onClosed);
     };
   }, []);
@@ -110,6 +110,7 @@ export default function App() {
 
   const leave = () => {
     socket.emit('room:leave');
+    resetSync();
     setRoom(null);
     setPlayerId(null);
     setAnsweredRound(null);
