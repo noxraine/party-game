@@ -298,7 +298,11 @@ async function main() {
   const tools = (contract.meta.tools ?? []).filter((t) => rp.shell || t !== 'run_shell_command');
   const allowRules = writeGlobs.map((gl) => `Edit(/${gl})`);
   if (rp.shell) allowRules.push('Bash(node orchestration/lib/check.mjs *)', 'Bash(git status*)', 'Bash(git diff*)', 'Bash(git log*)', 'Bash(git show*)');
-  const maxTurns = Number(contract.meta.maxTurns) || 30;
+  // Задача может поднять бюджет для крупной работы, но не больше чем вдвое от роли.
+  const cap = (v, base, k = 2) => (v == null ? base : Math.min(Number(v), base * k));
+  const maxTurns = cap(task.max_turns, Number(contract.meta.maxTurns) || 30);
+  rp.maxToolCalls = cap(task.max_tool_calls, rp.maxToolCalls);
+  if (task.max_wall_time) rp.maxWallTime = `${Math.min(parseDuration(task.max_wall_time), parseDuration(rp.maxWallTime) * 2) / 1000}s`;
   const checks = [...new Set([...(rp.checks ?? []), ...(Array.isArray(task.checks) ? task.checks : [])])];
 
   const sharedRules = fs.readFileSync(path.join(ORCH, 'shared-rules.md'), 'utf8');

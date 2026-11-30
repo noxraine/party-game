@@ -9,6 +9,7 @@ allow_balance: false            # true = можно менять числа ба
 checks:                         # доп. проверки сверх обязательных для роли
   - smoke:fake
 expect_fail_if_confirmed: []    # для расследований QA: тест, который ДОЛЖЕН падать, если баг подтверждён
+# max_turns / max_tool_calls / max_wall_time — опционально, для крупных задач (не больше 2× от роли)
 ---
 
 ## Цель
