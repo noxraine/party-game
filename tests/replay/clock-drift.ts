@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dispatch, disconnect, type Conn, type Transport } from '../../server/src/commands';
+import { dispatch, type Conn, type Transport } from '../../server/src/commands';
 import { getRoom, initRooms } from '../../server/src/rooms';
 import * as recorder from '../../server/src/replay/recorder';
 
@@ -60,7 +60,9 @@ if (first) {
   );
 }
 
-disconnect(host, transport);
+// Явный уход ведущего закрывает комнату и фиксирует лог (disconnect ведущего
+// теперь лишь ставит комнату на паузу и лог не пишет).
+dispatch(host, 'room:leave', undefined, transport);
 const logPath = path.join(dir, 'DRFT.json');
 if (!fs.existsSync(logPath)) {
   console.error('FAIL: рекордер не записал лог');
