@@ -1,4 +1,5 @@
 import type { MatchDuration } from '@party-game/shared';
+import { roomRandom } from '../src/runtime';
 
 export const MINI_GAMES = [
   'focal-points',
@@ -25,6 +26,7 @@ export function roundsForDuration(duration: MatchDuration): number {
 }
 
 export function selectRounds(
+  code: string,
   duration: MatchDuration,
   usedGames: readonly MiniGameId[] = [],
 ): MiniGameId[] {
@@ -34,7 +36,7 @@ export function selectRounds(
     (game) => game !== 'focal-points' && !usedGames.includes(game),
   );
   while (rounds.length < count && pool.length > 0) {
-    const index = Math.floor(Math.random() * pool.length);
+    const index = Math.floor(roomRandom(code) * pool.length);
     rounds.push(pool.splice(index, 1)[0]);
   }
   return rounds;

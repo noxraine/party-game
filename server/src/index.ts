@@ -17,6 +17,7 @@ import {
   removePlayer,
   setPlayerConnected,
 } from './rooms';
+import { getClock } from './runtime';
 import * as focal from '../games/focal-points';
 import * as who from '../games/who-in-room';
 import * as pd from '../games/prisoners-dilemma';
@@ -81,7 +82,7 @@ function viewFor(room: Room, socket: GameSocket): Room {
 }
 
 function withServerTime(room: Room): Room {
-  return { ...room, game: { ...room.game, serverTime: Date.now() } };
+  return { ...room, game: { ...room.game, serverTime: getClock().now() } };
 }
 
 function broadcast(room: Room): void {

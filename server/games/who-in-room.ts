@@ -8,11 +8,12 @@ import {
   WHO_VOTE_DURATION_MS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
+import { getClock, roomRandom, type TimerHandle } from '../src/runtime';
 
 const votes = new Map<string, Map<string, string>>();
 const decks = new Map<string, string[]>();
-const voteTimers = new Map<string, NodeJS.Timeout>();
-const revealTimers = new Map<string, NodeJS.Timeout>();
+const voteTimers = new Map<string, TimerHandle>();
+const revealTimers = new Map<string, TimerHandle>();
 
 let afterReveal: (code: string) => void = () => {};
 
@@ -22,10 +23,10 @@ export function setAfterReveal(handler: (code: string) => void): void {
 
 function clearTimers(code: string): void {
   const vote = voteTimers.get(code);
-  if (vote) clearTimeout(vote);
+  if (vote) getClock().clearTimer(vote);
   voteTimers.delete(code);
   const reveal = revealTimers.get(code);
-  if (reveal) clearTimeout(reveal);
+  if (reveal) getClock().clearTimer(reveal);
   revealTimers.delete(code);
 }
 
@@ -35,10 +36,10 @@ export function cleanupRoom(code: string): void {
   decks.delete(code);
 }
 
-function shuffle<T>(items: readonly T[]): T[] {
+function shuffle<T>(code: string, items: readonly T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(roomRandom(code) * (i + 1));
     [result[i], result[j]] = [result[j], result[i]];
   }
   return result;
@@ -47,7 +48,7 @@ function shuffle<T>(items: readonly T[]): T[] {
 function drawQuestion(code: string): Question {
   let deck = decks.get(code);
   if (!deck || deck.length === 0) {
-    deck = shuffle(WHO_QUESTIONS.map((q) => q.id));
+    deck = shuffle(code, WHO_QUESTIONS.map((q) => q.id));
     decks.set(code, deck);
   }
   const id = deck.pop()!;
@@ -75,8 +76,8 @@ export function startRound(code: string): Room | undefined {
   clearTimers(code);
   votes.set(code, new Map());
   const question = drawQuestion(code);
-  const now = Date.now();
-  voteTimers.set(code, setTimeout(() => reveal(code), WHO_VOTE_DURATION_MS));
+  const now = getClock().now();
+  voteTimers.set(code, getClock().setTimer(code, () => reveal(code), WHO_VOTE_DURATION_MS));
 
   return updateRoom(code, (r) => ({
     ...r,
@@ -133,7 +134,7 @@ export function submitVote(code: string, voterId: string, targetId: string): Vot
           ...r,
           game: {
             ...r.game,
-            serverTime: Date.now(),
+            serverTime: getClock().now(),
             who: {
               ...r.game.who,
               votesCount: roomVotes.size,
@@ -156,17 +157,17 @@ export function maybeEarlyReveal(code: string): void {
   if (connected.length === 0 || !connected.every((p) => roomVotes.has(p.id))) return;
   if (
     room.game.timerEndsAt !== null &&
-    room.game.timerEndsAt - Date.now() <= WHO_EARLY_DELAY_MS
+    room.game.timerEndsAt - getClock().now() <= WHO_EARLY_DELAY_MS
   ) {
     return;
   }
   const timer = voteTimers.get(code);
-  if (timer) clearTimeout(timer);
-  voteTimers.set(code, setTimeout(() => reveal(code), WHO_EARLY_DELAY_MS));
-  const endsAt = Date.now() + WHO_EARLY_DELAY_MS;
+  if (timer) getClock().clearTimer(timer);
+  voteTimers.set(code, getClock().setTimer(code, () => reveal(code), WHO_EARLY_DELAY_MS));
+  const endsAt = getClock().now() + WHO_EARLY_DELAY_MS;
   updateRoom(code, (r) => ({
     ...r,
-    game: { ...r.game, timerEndsAt: endsAt, serverTime: Date.now() },
+    game: { ...r.game, timerEndsAt: endsAt, serverTime: getClock().now() },
   }));
 }
 
@@ -191,8 +192,8 @@ function reveal(code: string): void {
   const penalizedIds = topTargets.map((r) => r.targetId);
   const bonusIds = topTargets.flatMap((r) => r.voterIds);
 
-  const now = Date.now();
-  revealTimers.set(code, setTimeout(() => afterReveal(code), WHO_REVEAL_DURATION_MS));
+  const now = getClock().now();
+  revealTimers.set(code, getClock().setTimer(code, () => afterReveal(code), WHO_REVEAL_DURATION_MS));
   updateRoom(code, (r) => ({
     ...r,
     players: r.players.map((p) => {

@@ -15,6 +15,7 @@ import {
   FA_VOTE_DURATION_MS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
+import { getClock, roomRandom, type TimerHandle } from '../src/runtime';
 
 interface RoundData {
   word: string;
@@ -26,10 +27,10 @@ interface RoundData {
 
 const rounds = new Map<string, RoundData>();
 const decks = new Map<string, string[]>();
-const drawTimers = new Map<string, NodeJS.Timeout>();
-const galleryTimers = new Map<string, NodeJS.Timeout>();
-const voteTimers = new Map<string, NodeJS.Timeout>();
-const resultTimers = new Map<string, NodeJS.Timeout>();
+const drawTimers = new Map<string, TimerHandle>();
+const galleryTimers = new Map<string, TimerHandle>();
+const voteTimers = new Map<string, TimerHandle>();
+const resultTimers = new Map<string, TimerHandle>();
 
 let afterReveal: (code: string) => void = () => {};
 
@@ -40,7 +41,7 @@ export function setAfterReveal(handler: (code: string) => void): void {
 function clearTimers(code: string): void {
   for (const timers of [drawTimers, galleryTimers, voteTimers, resultTimers]) {
     const timer = timers.get(code);
-    if (timer) clearTimeout(timer);
+    if (timer) getClock().clearTimer(timer);
     timers.delete(code);
   }
 }
@@ -61,10 +62,10 @@ export function getWord(code: string): string | null {
   return rounds.get(code)?.word ?? null;
 }
 
-function shuffle<T>(items: readonly T[]): T[] {
+function shuffle<T>(code: string, items: readonly T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(roomRandom(code) * (i + 1));
     [result[i], result[j]] = [result[j], result[i]];
   }
   return result;
@@ -73,7 +74,7 @@ function shuffle<T>(items: readonly T[]): T[] {
 function drawWord(code: string): string {
   let deck = decks.get(code);
   if (!deck || deck.length === 0) {
-    deck = shuffle(FAKE_ARTIST_WORDS);
+    deck = shuffle(code, FAKE_ARTIST_WORDS);
     decks.set(code, deck);
   }
   return deck.pop()!;
@@ -99,10 +100,10 @@ export function startRound(code: string): Room | undefined {
 
   clearTimers(code);
   const word = drawWord(code);
-  const fakeId = connected[Math.floor(Math.random() * connected.length)].id;
+  const fakeId = connected[Math.floor(roomRandom(code) * connected.length)].id;
   rounds.set(code, { word, fakeId, drawings: new Map(), order: null, votes: new Map() });
-  const now = Date.now();
-  drawTimers.set(code, setTimeout(() => endDrawing(code), FA_DRAW_DURATION_MS));
+  const now = getClock().now();
+  drawTimers.set(code, getClock().setTimer(code, () => endDrawing(code), FA_DRAW_DURATION_MS));
 
   return updateRoom(code, (r) => ({
     ...r,
@@ -167,7 +168,7 @@ export function submitDrawing(
           ...r,
           game: {
             ...r.game,
-            serverTime: Date.now(),
+            serverTime: getClock().now(),
             fakeArtist: {
               ...r.game.fakeArtist,
               drawingsCount: round.drawings.size,
@@ -190,17 +191,17 @@ export function maybeEarlyDraw(code: string): void {
   if (connected.length === 0 || !connected.every((p) => round.drawings.has(p.id))) return;
   if (
     room.game.timerEndsAt !== null &&
-    room.game.timerEndsAt - Date.now() <= FA_EARLY_DELAY_MS
+    room.game.timerEndsAt - getClock().now() <= FA_EARLY_DELAY_MS
   ) {
     return;
   }
   const timer = drawTimers.get(code);
-  if (timer) clearTimeout(timer);
-  drawTimers.set(code, setTimeout(() => endDrawing(code), FA_EARLY_DELAY_MS));
-  const endsAt = Date.now() + FA_EARLY_DELAY_MS;
+  if (timer) getClock().clearTimer(timer);
+  drawTimers.set(code, getClock().setTimer(code, () => endDrawing(code), FA_EARLY_DELAY_MS));
+  const endsAt = getClock().now() + FA_EARLY_DELAY_MS;
   updateRoom(code, (r) => ({
     ...r,
-    game: { ...r.game, timerEndsAt: endsAt, serverTime: Date.now() },
+    game: { ...r.game, timerEndsAt: endsAt, serverTime: getClock().now() },
   }));
 }
 
@@ -212,6 +213,7 @@ function endDrawing(code: string): void {
   clearTimers(code);
 
   round.order = shuffle(
+    code,
     [...round.drawings.entries()].map(([playerId, image]) => ({ playerId, image })),
   );
   const drawings: FakeArtistDrawing[] = round.order.map((d, i) => ({
@@ -219,8 +221,8 @@ function endDrawing(code: string): void {
     image: d.image,
     playerId: null,
   }));
-  const now = Date.now();
-  galleryTimers.set(code, setTimeout(() => startVoting(code), FA_GALLERY_DURATION_MS));
+  const now = getClock().now();
+  galleryTimers.set(code, getClock().setTimer(code, () => startVoting(code), FA_GALLERY_DURATION_MS));
   updateRoom(code, (r) => ({
     ...r,
     game: {
@@ -239,8 +241,8 @@ function startVoting(code: string): void {
   const room = getRoom(code);
   if (!room || room.game.phase !== 'fake_artist_gallery' || !room.game.fakeArtist) return;
   clearTimers(code);
-  const now = Date.now();
-  voteTimers.set(code, setTimeout(() => endVoting(code), FA_VOTE_DURATION_MS));
+  const now = getClock().now();
+  voteTimers.set(code, getClock().setTimer(code, () => endVoting(code), FA_VOTE_DURATION_MS));
   updateRoom(code, (r) => ({
     ...r,
     game: {
@@ -277,7 +279,7 @@ export function submitVote(
           ...r,
           game: {
             ...r.game,
-            serverTime: Date.now(),
+            serverTime: getClock().now(),
             fakeArtist: {
               ...r.game.fakeArtist,
               votesCount: round.votes.size,
@@ -300,17 +302,17 @@ function maybeEarlyVote(code: string): void {
   if (connected.length === 0 || !connected.every((p) => round.votes.has(p.id))) return;
   if (
     room.game.timerEndsAt !== null &&
-    room.game.timerEndsAt - Date.now() <= FA_EARLY_DELAY_MS
+    room.game.timerEndsAt - getClock().now() <= FA_EARLY_DELAY_MS
   ) {
     return;
   }
   const timer = voteTimers.get(code);
-  if (timer) clearTimeout(timer);
-  voteTimers.set(code, setTimeout(() => endVoting(code), FA_EARLY_DELAY_MS));
-  const endsAt = Date.now() + FA_EARLY_DELAY_MS;
+  if (timer) getClock().clearTimer(timer);
+  voteTimers.set(code, getClock().setTimer(code, () => endVoting(code), FA_EARLY_DELAY_MS));
+  const endsAt = getClock().now() + FA_EARLY_DELAY_MS;
   updateRoom(code, (r) => ({
     ...r,
-    game: { ...r.game, timerEndsAt: endsAt, serverTime: Date.now() },
+    game: { ...r.game, timerEndsAt: endsAt, serverTime: getClock().now() },
   }));
 }
 
@@ -347,8 +349,8 @@ function endVoting(code: string): void {
     playerId: d.playerId,
   }));
 
-  const now = Date.now();
-  resultTimers.set(code, setTimeout(() => afterReveal(code), FA_RESULTS_DURATION_MS));
+  const now = getClock().now();
+  resultTimers.set(code, getClock().setTimer(code, () => afterReveal(code), FA_RESULTS_DURATION_MS));
   updateRoom(code, (r) => ({
     ...r,
     players: r.players.map((p) => {
