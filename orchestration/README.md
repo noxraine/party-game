@@ -45,6 +45,7 @@ node orchestration/run-worker.mjs <role> orchestration/tasks/<task>.md [--dry-ru
 | Лимит шагов | `--max-session-turns` (из `maxTurns` контракта), exit 53 | 53 → correctable |
 | Таймаут | `--max-wall-time`, exit 55 | Сторожевой kill через wall-time + 2 мин → transient |
 | Лимит вызовов инструментов | `--max-tool-calls`, exit 55 | 55 без «wall» → correctable |
+| Память между сессиями | Авто-память Qwen (`~/.qwen/projects/*/memory`) включена по умолчанию и подмешивается в контекст | Per-run settings: `memory.enableManagedAutoMemory=false` (проверено: заметки больше не попадают в контекст); память — только `QWEN.md` и документы в репо |
 | Субагенты | `--max-subagent-depth 1` + `agent`/`task` в exclude | — |
 | JSON-отчёт | `--json-schema @orchestration/report.schema.json` (Ajv, сессия заканчивается на первом валидном `structured_output`) + `--output-format json` | Повторная независимая валидация (`lib/validate.mjs`), сверка `files_changed` и `protocol_changed` с фактическим диффом |
 | Protocol gate | — | Любое изменение `shared/src/**`: без `allow_shared` — откат; с ним — typecheck/build всех workspaces и exit 10 (ревью Grok) |
