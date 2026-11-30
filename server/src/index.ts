@@ -51,15 +51,17 @@ function broadcast(room: Room): void {
   if (!members) return;
   const serverTime = Date.now();
   const fakeId = fake.getFakeId(room.code);
+  const fakeWord = fake.getWord(room.code);
   const dictatorId = profit.getDictatorId(room.code);
   for (const socketId of members) {
     const socket = io.sockets.sockets.get(socketId);
     if (!socket) continue;
     const viewerId = socket.data.playerId;
-    const hideWord =
-      room.game.fakeArtist !== null &&
-      room.game.phase !== 'fake_artist_results' &&
-      viewerId === fakeId;
+    // Слово получает только телефон игрока: не host, не фальшивый
+    // художник до раскрытия результатов.
+    const seeWord =
+      viewerId !== undefined &&
+      (room.game.phase === 'fake_artist_results' || viewerId !== fakeId);
     socket.emit('room:state', {
       ...room,
       players: room.players.map((p) =>
@@ -68,10 +70,9 @@ function broadcast(room: Room): void {
       game: {
         ...room.game,
         serverTime,
-        fakeArtist:
-          hideWord && room.game.fakeArtist
-            ? { ...room.game.fakeArtist, word: null }
-            : room.game.fakeArtist,
+        fakeArtist: room.game.fakeArtist
+          ? { ...room.game.fakeArtist, word: seeWord ? fakeWord : null }
+          : null,
         profit:
           room.game.profit &&
           room.game.phase === 'profit_dictator' &&
