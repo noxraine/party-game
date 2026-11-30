@@ -19,18 +19,23 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(canonicalize(value));
 }
 
-const FNV_OFFSET_BASIS = 0xcbf29ce484222325n;
-const FNV_PRIME = 0x100000001b3n;
-const UINT64_MASK = 0xffffffffffffffffn;
+// Два независимых 32-битных лейна FNV-1a (разные offset basis) вместо BigInt:
+// Math.imul + >>> 0 детерминированы в браузере и Node и на порядок быстрее
+// на больших payload (data-URL рисунков).
+const FNV32_PRIME = 0x01000193;
+const FNV32_OFFSET_A = 0x811c9dc5;
+const FNV32_OFFSET_B = 0xcbf29ce4;
 
 export function hashState(value: unknown): string {
   const text = canonicalJson(value);
-  let hash = FNV_OFFSET_BASIS;
+  let a = FNV32_OFFSET_A;
+  let b = FNV32_OFFSET_B;
   for (let i = 0; i < text.length; i++) {
-    hash ^= BigInt(text.charCodeAt(i));
-    hash = (hash * FNV_PRIME) & UINT64_MASK;
+    const code = text.charCodeAt(i);
+    a = Math.imul(a ^ code, FNV32_PRIME) >>> 0;
+    b = Math.imul(b ^ code, FNV32_PRIME) >>> 0;
   }
-  return hash.toString(16).padStart(16, '0');
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
 }
 
 export interface StateMeta {
