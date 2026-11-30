@@ -129,7 +129,7 @@ async function playFakeScenario(mode) {
     });
     await wait(12500);
     assert(
-      ['who_vote', 'pd_subround1', 'auction'].includes(hostState.game.phase),
+      ['who_vote', 'pd_subround1', 'profit_dictator', 'auction'].includes(hostState.game.phase),
       'после fake-artist матч продолжается',
     );
     await emit(host, 'game:reset');

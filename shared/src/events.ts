@@ -1,3 +1,4 @@
+import type { StateMeta } from './sync';
 import type { MatchDuration, PdChoice, ProfitShare, Room } from './types';
 
 export interface Ack {
@@ -61,6 +62,7 @@ export interface ClientToServerEvents {
   'room:create': (payload: CreatePayload, ack: (res: Ack) => void) => void;
   'room:join': (payload: JoinPayload, ack: (res: Ack) => void) => void;
   'room:leave': () => void;
+  'room:request_full_state': (ack?: (res: Ack) => void) => void;
   'game:start': (ack: (res: Ack) => void) => void;
   'game:next': (ack: (res: Ack) => void) => void;
   'game:reset': (ack: (res: Ack) => void) => void;
@@ -79,7 +81,7 @@ export interface ClientToServerEvents {
 }
 
 export interface ServerToClientEvents {
-  'room:state': (room: Room) => void;
+  'room:state': (room: Room, meta?: StateMeta) => void;
   'room:error': (message: string) => void;
   'room:closed': () => void;
 }

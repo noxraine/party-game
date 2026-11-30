@@ -7,9 +7,11 @@ import type {
   Room,
   ServerToClientEvents,
 } from '@party-game/shared';
+import { hashState } from '@party-game/shared';
 import {
   closeRoom,
   createRoom,
+  getRoom,
   initRooms,
   joinRoom,
   removePlayer,
@@ -46,47 +48,60 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents, never, SocketD
   { cors: { origin: true, credentials: true } },
 );
 
-function broadcast(room: Room): void {
-  const members = io.sockets.adapter.rooms.get(room.code);
-  if (!members) return;
-  const serverTime = Date.now();
+const roomSeq = new Map<string, number>();
+
+function viewFor(room: Room, socket: GameSocket): Room {
+  const viewerId = socket.data.playerId;
   const fakeId = fake.getFakeId(room.code);
   const fakeWord = fake.getWord(room.code);
   const dictatorId = profit.getDictatorId(room.code);
+  // Слово получает только телефон игрока: не host, не фальшивый
+  // художник до раскрытия результатов.
+  const seeWord =
+    viewerId !== undefined &&
+    (room.game.phase === 'fake_artist_results' || viewerId !== fakeId);
+  return {
+    ...room,
+    players: room.players.map((p) =>
+      p.id === viewerId ? p : { ...p, artifact: null },
+    ),
+    game: {
+      ...room.game,
+      fakeArtist: room.game.fakeArtist
+        ? { ...room.game.fakeArtist, word: seeWord ? fakeWord : null }
+        : null,
+      profit:
+        room.game.profit &&
+        room.game.phase === 'profit_dictator' &&
+        viewerId === dictatorId
+          ? { ...room.game.profit, dictatorId: viewerId }
+          : room.game.profit,
+    },
+  };
+}
+
+function withServerTime(room: Room): Room {
+  return { ...room, game: { ...room.game, serverTime: Date.now() } };
+}
+
+function broadcast(room: Room): void {
+  const members = io.sockets.adapter.rooms.get(room.code);
+  if (!members) return;
+  const timed = withServerTime(room);
+  const seq = (roomSeq.get(room.code) ?? 0) + 1;
+  roomSeq.set(room.code, seq);
   for (const socketId of members) {
     const socket = io.sockets.sockets.get(socketId);
     if (!socket) continue;
-    const viewerId = socket.data.playerId;
-    // Слово получает только телефон игрока: не host, не фальшивый
-    // художник до раскрытия результатов.
-    const seeWord =
-      viewerId !== undefined &&
-      (room.game.phase === 'fake_artist_results' || viewerId !== fakeId);
-    socket.emit('room:state', {
-      ...room,
-      players: room.players.map((p) =>
-        p.id === viewerId ? p : { ...p, artifact: null },
-      ),
-      game: {
-        ...room.game,
-        serverTime,
-        fakeArtist: room.game.fakeArtist
-          ? { ...room.game.fakeArtist, word: seeWord ? fakeWord : null }
-          : null,
-        profit:
-          room.game.profit &&
-          room.game.phase === 'profit_dictator' &&
-          viewerId === dictatorId
-            ? { ...room.game.profit, dictatorId: viewerId }
-            : room.game.profit,
-      },
-    });
+    const view = viewFor(timed, socket);
+    socket.emit('room:state', view, { seq, hash: hashState(view), full: false });
   }
 }
 
 initRooms({
   onChange: broadcast,
   onClosed: (code) => {
+    roomSeq.delete(code);
     io.to(code).emit('room:closed');
     io.in(code).socketsLeave(code);
   },
@@ -146,6 +161,19 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:leave', () => leaveCurrentRoom(socket));
+
+  socket.on('room:request_full_state', (ack) => {
+    const { roomCode } = socket.data;
+    const room = roomCode ? getRoom(roomCode) : undefined;
+    if (!roomCode || !room) {
+      ack?.({ ok: false, error: 'Сначала войдите в комнату' });
+      return;
+    }
+    const view = viewFor(withServerTime(room), socket);
+    const seq = roomSeq.get(roomCode) ?? 0;
+    socket.emit('room:state', view, { seq, hash: hashState(view), full: true });
+    ack?.({ ok: true });
+  });
 
   socket.on('game:start', (ack) => {
     const { roomCode, role } = socket.data;

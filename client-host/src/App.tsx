@@ -10,6 +10,7 @@ import {
   TRAGEDY_REQUEST_DURATION_MS,
 } from '@party-game/shared';
 import { socket, getPlayerUrl } from './lib/socket';
+import { useRoomSync } from './lib/sync';
 import { useServerOffset } from './lib/time';
 import { isMuted, setMuted, startTension, unlockAudio } from './lib/tension';
 import { PlayerCard } from './components/PlayerCard';
@@ -70,18 +71,17 @@ export default function App() {
     };
   }, []);
 
+  useRoomSync((next) => {
+    setRoom(next);
+    setError(null);
+  });
+
   useEffect(() => {
-    const onState = (next: Room) => {
-      setRoom(next);
-      setError(null);
-    };
     const onClosed = () => setRoom(null);
     const onError = (message: string) => setError(message);
-    socket.on('room:state', onState);
     socket.on('room:closed', onClosed);
     socket.on('room:error', onError);
     return () => {
-      socket.off('room:state', onState);
       socket.off('room:closed', onClosed);
       socket.off('room:error', onError);
     };
