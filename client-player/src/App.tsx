@@ -10,7 +10,8 @@ import {
 import { socket } from './lib/socket';
 import { useRoomSync } from './lib/sync';
 import { haptic } from './lib/haptics';
-import { useServerOffset, useRemainingMs } from './lib/time';
+import { useServerOffset, useRemainingMs, HostAwayContext } from './lib/time';
+import { HostAwayOverlay } from './components/HostAwayOverlay';
 import { TactileButton } from './components/TactileButton';
 import { CodeInput } from './components/CodeInput';
 import { WhoInRoomVote, WhoWaiting, WhoInRoomResult } from './components/WhoInRoomVote';
@@ -273,145 +274,152 @@ export default function App() {
     });
   };
 
+  const hostAway = room?.hostConnected === false;
+
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-6 px-5 py-8">
-      {!room || !me ? (
-        <JoinScreen
-          error={error}
-          onJoined={(id) => {
-            setPlayerId(id);
-            setError(null);
-            haptic([30, 40, 30]);
-          }}
-          onError={setError}
-        />
-      ) : room.game.phase === 'act1_focal' ? (
-        answeredRound === room.game.round ? (
-          <WaitingScreen room={room} myAnswer={myAnswer} />
-        ) : (
-          <AnswerScreen
-            room={room}
+    <HostAwayContext.Provider value={hostAway}>
+      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-6 px-5 py-8">
+        {!room || !me ? (
+          <JoinScreen
             error={error}
-            offset={offset}
-            onSubmit={submitAnswer}
+            onJoined={(id) => {
+              setPlayerId(id);
+              setError(null);
+              haptic([30, 40, 30]);
+            }}
+            onError={setError}
           />
-        )
-      ) : room.game.phase === 'who_vote' ? (
-        votedRound === room.game.round ? (
-          <WhoWaiting room={room} targetName={myVoteName} />
-        ) : (
-          <WhoInRoomVote room={room} meId={me.id} offset={offset} onVote={submitVote} />
-        )
-      ) : room.game.phase === 'who_reveal' ? (
-        <WhoInRoomResult room={room} meId={me.id} />
-      ) : room.game.phase === 'pd_subround1' || room.game.phase === 'pd_subround2' ? (
-        pdChosenKey === `${room.game.round}:${room.game.pd?.subround}` ? (
-          <PdWaiting room={room} choice={myPdChoice} />
-        ) : (
-          <PdChoiceScreen room={room} offset={offset} onChoose={submitPdChoice} />
-        )
-      ) : room.game.phase === 'pd_intermission' ? (
-        <PdIntermissionResult room={room} meId={me.id} />
-      ) : room.game.phase === 'pd_reveal' ? (
-        <PdFinalResult room={room} meId={me.id} />
-      ) : room.game.phase === 'fake_artist_drawing' ? (
-        drawnRound === room.game.round ? (
-          <FakeArtistDrawWaiting room={room} />
-        ) : (
-          <FakeArtistDrawScreen room={room} offset={offset} onSubmit={submitDrawing} />
-        )
-      ) : room.game.phase === 'fake_artist_gallery' ? (
-        <FakeArtistGalleryWait room={room} />
-      ) : room.game.phase === 'fake_artist_voting' ? (
-        faVotedRound === room.game.round ? (
-          <FakeArtistVoteWaiting room={room} myNumber={myFaNumber} />
-        ) : (
-          <FakeArtistVote room={room} offset={offset} onVote={submitFaVote} />
-        )
-      ) : room.game.phase === 'fake_artist_results' ? (
-        <FakeArtistResult room={room} meId={me.id} />
-      ) : room.game.phase === 'profit_dictator' ? (
-        room.game.profit?.dictatorId === me.id ? (
-          proposedRound === room.game.round ? (
-            <DictatorWaiting room={room} />
+        ) : room.game.phase === 'act1_focal' ? (
+          answeredRound === room.game.round ? (
+            <WaitingScreen room={room} myAnswer={myAnswer} />
           ) : (
-            <DictatorDistribution room={room} offset={offset} onSubmit={submitProposal} />
-          )
-        ) : (
-          <ProfitDictatorWait room={room} offset={offset} />
-        )
-      ) : room.game.phase === 'profit_proposal' ? (
-        <ProfitProposalWait room={room} />
-      ) : room.game.phase === 'profit_voting' ? (
-        profitVotedRound === room.game.round ? (
-          <ProfitVoteWaiting room={room} myVote={myProfitVote} />
-        ) : (
-          <ProfitSharingVote room={room} offset={offset} onVote={submitProfitVote} />
-        )
-      ) : room.game.phase === 'profit_results' ? (
-        <ProfitResult room={room} meId={me.id} />
-      ) : room.game.phase === 'auction' ? (
-        bidRound === room.game.round ? (
-          <AuctionWaitingScreen room={room} myBid={myBid} />
-        ) : (
-          <BidScreen
-            room={room}
-            insights={me.insights}
-            error={error}
-            offset={offset}
-            onBid={submitBid}
-          />
-        )
-      ) : room.game.phase === 'auction_reveal' ? (
-        <AuctionResultScreen room={room} me={me} myBid={myBid} />
-      ) : room.game.phase === 'act3_tragedy' ? (
-        room.game.tragedy?.stage === 'declare' ? (
-          declaredRound === room.game.round ? (
-            <ShareWaitingScreen
-              title="Объявление принято! 📣"
-              emoji="📣"
-              detail={`Твоя публичная доля: ${myDeclaration}%`}
-              progress={`${room.game.tragedy.declarations.length} из ${room.game.tragedy.totalPlayers} объявили`}
-              hint="Дальше — тайный запрос на смартфоне 🤫"
-            />
-          ) : (
-            <DeclareScreen
+            <AnswerScreen
               room={room}
               error={error}
               offset={offset}
-              onSubmit={submitDeclaration}
+              onSubmit={submitAnswer}
             />
           )
-        ) : requestedRound === room.game.round ? (
-          <ShareWaitingScreen
-            title="Запрос отправлен! 🤫"
-            emoji="🍲"
-            detail={`Твой тайный запрос: ${myRequest}%`}
-            progress={`Котел наполняется… ${room.game.tragedy?.requestsCount ?? 0} из ${room.game.tragedy?.totalPlayers ?? 0}`}
-            hint="Переполните котел — победит самый скромный 💥"
-          />
+        ) : room.game.phase === 'who_vote' ? (
+          votedRound === room.game.round ? (
+            <WhoWaiting room={room} targetName={myVoteName} />
+          ) : (
+            <WhoInRoomVote room={room} meId={me.id} offset={offset} onVote={submitVote} />
+          )
+        ) : room.game.phase === 'who_reveal' ? (
+          <WhoInRoomResult room={room} meId={me.id} />
+        ) : room.game.phase === 'pd_subround1' || room.game.phase === 'pd_subround2' ? (
+          pdChosenKey === `${room.game.round}:${room.game.pd?.subround}` ? (
+            <PdWaiting room={room} choice={myPdChoice} />
+          ) : (
+            <PdChoiceScreen room={room} offset={offset} onChoose={submitPdChoice} />
+          )
+        ) : room.game.phase === 'pd_intermission' ? (
+          <PdIntermissionResult room={room} meId={me.id} />
+        ) : room.game.phase === 'pd_reveal' ? (
+          <PdFinalResult room={room} meId={me.id} />
+        ) : room.game.phase === 'fake_artist_drawing' ? (
+          drawnRound === room.game.round ? (
+            <FakeArtistDrawWaiting room={room} />
+          ) : (
+            <FakeArtistDrawScreen room={room} offset={offset} onSubmit={submitDrawing} />
+          )
+        ) : room.game.phase === 'fake_artist_gallery' ? (
+          <FakeArtistGalleryWait room={room} />
+        ) : room.game.phase === 'fake_artist_voting' ? (
+          faVotedRound === room.game.round ? (
+            <FakeArtistVoteWaiting room={room} myNumber={myFaNumber} />
+          ) : (
+            <FakeArtistVote room={room} offset={offset} onVote={submitFaVote} />
+          )
+        ) : room.game.phase === 'fake_artist_results' ? (
+          <FakeArtistResult room={room} meId={me.id} />
+        ) : room.game.phase === 'profit_dictator' ? (
+          room.game.profit?.dictatorId === me.id ? (
+            proposedRound === room.game.round ? (
+              <DictatorWaiting room={room} />
+            ) : (
+              <DictatorDistribution room={room} offset={offset} onSubmit={submitProposal} />
+            )
+          ) : (
+            <ProfitDictatorWait room={room} offset={offset} />
+          )
+        ) : room.game.phase === 'profit_proposal' ? (
+          <ProfitProposalWait room={room} />
+        ) : room.game.phase === 'profit_voting' ? (
+          profitVotedRound === room.game.round ? (
+            <ProfitVoteWaiting room={room} myVote={myProfitVote} />
+          ) : (
+            <ProfitSharingVote room={room} offset={offset} onVote={submitProfitVote} />
+          )
+        ) : room.game.phase === 'profit_results' ? (
+          <ProfitResult room={room} meId={me.id} />
+        ) : room.game.phase === 'auction' ? (
+          bidRound === room.game.round ? (
+            <AuctionWaitingScreen room={room} myBid={myBid} />
+          ) : (
+            <BidScreen
+              room={room}
+              insights={me.insights}
+              error={error}
+              offset={offset}
+              onBid={submitBid}
+            />
+          )
+        ) : room.game.phase === 'auction_reveal' ? (
+          <AuctionResultScreen room={room} me={me} myBid={myBid} />
+        ) : room.game.phase === 'act3_tragedy' ? (
+          room.game.tragedy?.stage === 'declare' ? (
+            declaredRound === room.game.round ? (
+              <ShareWaitingScreen
+                title="Объявление принято! 📣"
+                emoji="📣"
+                detail={`Твоя публичная доля: ${myDeclaration}%`}
+                progress={`${room.game.tragedy.declarations.length} из ${room.game.tragedy.totalPlayers} объявили`}
+                hint="Дальше — тайный запрос на смартфоне 🤫"
+              />
+            ) : (
+              <DeclareScreen
+                room={room}
+                error={error}
+                offset={offset}
+                onSubmit={submitDeclaration}
+              />
+            )
+          ) : requestedRound === room.game.round ? (
+            <ShareWaitingScreen
+              title="Запрос отправлен! 🤫"
+              emoji="🍲"
+              detail={`Твой тайный запрос: ${myRequest}%`}
+              progress={`Котел наполняется… ${room.game.tragedy?.requestsCount ?? 0} из ${room.game.tragedy?.totalPlayers ?? 0}`}
+              hint="Переполните котел — победит самый скромный 💥"
+            />
+          ) : (
+            <RequestScreen
+              room={room}
+              me={me}
+              myDeclaration={myDeclaration}
+              error={error}
+              offset={offset}
+              peekResult={peekResult}
+              onPeek={peek}
+              onSubmit={submitRequest}
+            />
+          )
+        ) : room.game.phase === 'results' ? (
+          <TragedyResultScreen room={room} me={me} myRequest={myRequest} />
+        ) : room.game.phase === 'reveal' ? (
+          <RevealScreen room={room} meId={me.id} />
+        ) : room.game.phase === 'intermission' ? (
+          <IntermissionScreen room={room} me={me} onLeave={leave} />
         ) : (
-          <RequestScreen
-            room={room}
-            me={me}
-            myDeclaration={myDeclaration}
-            error={error}
-            offset={offset}
-            peekResult={peekResult}
-            onPeek={peek}
-            onSubmit={submitRequest}
-          />
-        )
-      ) : room.game.phase === 'results' ? (
-        <TragedyResultScreen room={room} me={me} myRequest={myRequest} />
-      ) : room.game.phase === 'reveal' ? (
-        <RevealScreen room={room} meId={me.id} />
-      ) : room.game.phase === 'intermission' ? (
-        <IntermissionScreen room={room} me={me} onLeave={leave} />
-      ) : (
-        <LobbyScreen room={room} me={me} onLeave={leave} />
+          <LobbyScreen room={room} me={me} onLeave={leave} />
+        )}
+      </main>
+      {hostAway && room && (
+        <HostAwayOverlay graceEndsAt={room.hostGraceEndsAt ?? null} offset={offset} />
       )}
-    </main>
+    </HostAwayContext.Provider>
   );
 }
 
