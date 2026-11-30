@@ -25,7 +25,7 @@ const NAMED = {
   'smoke:fake': { cmd: [TSX, 'server/scripts/smoke-fake-artist.mjs'], server: true },
   'smoke:profit': { cmd: [TSX, 'server/scripts/smoke-profit-sharing.mjs'], server: true },
 };
-const FILE_RE = /^(tests\/[A-Za-z0-9_\-/]+\.(mjs|ts)|server\/scripts\/[A-Za-z0-9_\-]+\.mjs)$/;
+const FILE_RE = /^(tests\/[A-Za-z0-9_\-/]+(\.[A-Za-z0-9_\-]+)*\.(mjs|ts)|server\/scripts\/[A-Za-z0-9_\-]+\.mjs)$/;
 
 export function resolveCheck(name) {
   if (NAMED[name]) return NAMED[name];

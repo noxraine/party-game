@@ -1,14 +1,15 @@
-import { randomInt } from 'node:crypto';
 import type { GameState, MatchDuration, Player, Room } from '@party-game/shared';
 import {
   MAX_PLAYERS,
   PLAYER_NAME_MAX_LENGTH,
   ROOM_CODE_LENGTH,
 } from '@party-game/shared';
+import { dropRoomRng, getClock, initRoomRng, serverRandom } from './runtime';
 
 const PLAYER_EMOJI = ['🦊', '🐸', '🦉', '🐝', '🦝', '🐢', '🦔', '🐙'];
 
 const rooms = new Map<string, Room>();
+const roomSeeds = new Map<string, number>();
 
 let onChange: (room: Room) => void = () => {};
 let onClosed: (code: string) => void = () => {};
@@ -41,7 +42,7 @@ function initialGame(): GameState {
     phase: 'lobby',
     round: 0,
     timerEndsAt: null,
-    serverTime: Date.now(),
+    serverTime: getClock().now(),
     focal: null,
     who: null,
     pd: null,
@@ -55,7 +56,7 @@ function initialGame(): GameState {
 function generateCode(): string {
   let code: string;
   do {
-    code = String(randomInt(0, 10 ** ROOM_CODE_LENGTH)).padStart(ROOM_CODE_LENGTH, '0');
+    code = String(Math.floor(serverRandom() * 10 ** ROOM_CODE_LENGTH)).padStart(ROOM_CODE_LENGTH, '0');
   } while (rooms.has(code));
   return code;
 }
@@ -70,16 +71,28 @@ export function updateRoom(code: string, updater: (room: Room) => Room): Room | 
   return commit(updater(room));
 }
 
-export function createRoom(hostId: string, rawDuration?: number): Room {
+export function getRoomSeed(code: string): number | undefined {
+  return roomSeeds.get(code);
+}
+
+export function createRoom(
+  hostId: string,
+  rawDuration?: number,
+  opts?: { code?: string; seed?: number },
+): Room {
   const duration: MatchDuration =
     rawDuration === 10 || rawDuration === 30 ? rawDuration : 20;
+  const code = opts?.code ?? generateCode();
+  const seed = opts?.seed ?? Math.floor(serverRandom() * 2 ** 32);
+  initRoomRng(code, seed);
+  roomSeeds.set(code, seed);
   const room: Room = {
-    code: generateCode(),
+    code,
     hostId,
     duration,
     players: [],
     game: initialGame(),
-    createdAt: Date.now(),
+    createdAt: getClock().now(),
   };
   return commit(room);
 }
@@ -123,7 +136,7 @@ export function joinRoom(code: string, playerId: string, rawName: string): JoinR
     insights: 0,
     artifact: null,
     connected: true,
-    joinedAt: Date.now(),
+    joinedAt: getClock().now(),
   };
   commit({ ...room, players: [...room.players, player] });
   return { ok: true, room: rooms.get(code)!, playerId };
@@ -148,5 +161,7 @@ export function removePlayer(code: string, playerId: string): void {
 export function closeRoom(code: string): void {
   if (!rooms.has(code)) return;
   rooms.delete(code);
+  roomSeeds.delete(code);
+  dropRoomRng(code);
   onClosed(code);
 }

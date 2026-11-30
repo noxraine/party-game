@@ -8,6 +8,7 @@ import {
   PROFIT_VOTE_DURATION_MS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
+import { getClock, roomRandom, type TimerHandle } from '../src/runtime';
 
 interface RoundData {
   dictatorId: string;
@@ -20,10 +21,10 @@ const rounds = new Map<string, RoundData>();
 // Ротация диктатора переживает game:reset в той же комнате; сбрасывается
 // только при закрытии комнаты (forgetRoom).
 const nextDictators = new Map<string, string>();
-const dictateTimers = new Map<string, NodeJS.Timeout>();
-const proposalTimers = new Map<string, NodeJS.Timeout>();
-const voteTimers = new Map<string, NodeJS.Timeout>();
-const resultTimers = new Map<string, NodeJS.Timeout>();
+const dictateTimers = new Map<string, TimerHandle>();
+const proposalTimers = new Map<string, TimerHandle>();
+const voteTimers = new Map<string, TimerHandle>();
+const resultTimers = new Map<string, TimerHandle>();
 
 let afterReveal: (code: string) => void = () => {};
 
@@ -34,7 +35,7 @@ export function setAfterReveal(handler: (code: string) => void): void {
 function clearTimers(code: string): void {
   for (const timers of [dictateTimers, proposalTimers, voteTimers, resultTimers]) {
     const timer = timers.get(code);
-    if (timer) clearTimeout(timer);
+    if (timer) getClock().clearTimer(timer);
     timers.delete(code);
   }
 }
@@ -57,7 +58,7 @@ export function getDictatorId(code: string): string | null {
 function pickDictator(code: string, room: Room, connected: readonly { id: string }[]): string {
   const next = nextDictators.get(code);
   if (next && connected.some((p) => p.id === next)) return next;
-  return connected[Math.floor(Math.random() * connected.length)].id;
+  return connected[Math.floor(roomRandom(code) * connected.length)].id;
 }
 
 export function startRound(code: string): Room | undefined {
@@ -91,8 +92,8 @@ export function startRound(code: string): Room | undefined {
     proposal: null,
     votes: new Map(),
   });
-  const now = Date.now();
-  dictateTimers.set(code, setTimeout(() => endDictation(code), PROFIT_DICTATE_DURATION_MS));
+  const now = getClock().now();
+  dictateTimers.set(code, getClock().setTimer(code, () => endDictation(code), PROFIT_DICTATE_DURATION_MS));
 
   return updateRoom(code, (r) => ({
     ...r,
@@ -170,8 +171,8 @@ export function submitProposal(
     amount: byId.get(id)!,
   }));
   clearTimers(code);
-  const now = Date.now();
-  proposalTimers.set(code, setTimeout(() => startVoting(code), PROFIT_PROPOSAL_DURATION_MS));
+  const now = getClock().now();
+  proposalTimers.set(code, getClock().setTimer(code, () => startVoting(code), PROFIT_PROPOSAL_DURATION_MS));
   updateRoom(code, (r) => ({
     ...r,
     game: {
@@ -198,8 +199,8 @@ function startVoting(code: string): void {
   const room = getRoom(code);
   if (!room || room.game.phase !== 'profit_proposal' || !room.game.profit) return;
   clearTimers(code);
-  const now = Date.now();
-  voteTimers.set(code, setTimeout(() => endVoting(code), PROFIT_VOTE_DURATION_MS));
+  const now = getClock().now();
+  voteTimers.set(code, getClock().setTimer(code, () => endVoting(code), PROFIT_VOTE_DURATION_MS));
   updateRoom(code, (r) => ({
     ...r,
     game: {
@@ -232,7 +233,7 @@ export function submitVote(code: string, voterId: string, accept: boolean): Subm
           ...r,
           game: {
             ...r.game,
-            serverTime: Date.now(),
+            serverTime: getClock().now(),
             profit: {
               ...r.game.profit,
               votesCount: round.votes.size,
@@ -255,17 +256,17 @@ export function maybeEarlyVote(code: string): void {
   if (connected.length === 0 || !connected.every((p) => round.votes.has(p.id))) return;
   if (
     room.game.timerEndsAt !== null &&
-    room.game.timerEndsAt - Date.now() <= PROFIT_EARLY_DELAY_MS
+    room.game.timerEndsAt - getClock().now() <= PROFIT_EARLY_DELAY_MS
   ) {
     return;
   }
   const timer = voteTimers.get(code);
-  if (timer) clearTimeout(timer);
-  voteTimers.set(code, setTimeout(() => endVoting(code), PROFIT_EARLY_DELAY_MS));
-  const endsAt = Date.now() + PROFIT_EARLY_DELAY_MS;
+  if (timer) getClock().clearTimer(timer);
+  voteTimers.set(code, getClock().setTimer(code, () => endVoting(code), PROFIT_EARLY_DELAY_MS));
+  const endsAt = getClock().now() + PROFIT_EARLY_DELAY_MS;
   updateRoom(code, (r) => ({
     ...r,
-    game: { ...r.game, timerEndsAt: endsAt, serverTime: Date.now() },
+    game: { ...r.game, timerEndsAt: endsAt, serverTime: getClock().now() },
   }));
 }
 
@@ -289,8 +290,8 @@ function finishRound(code: string, accepted: boolean): void {
 
   const acceptCount = [...round.votes.values()].filter(Boolean).length;
   const rejectCount = [...round.votes.values()].filter((v) => !v).length;
-  const now = Date.now();
-  resultTimers.set(code, setTimeout(() => afterReveal(code), PROFIT_RESULTS_DURATION_MS));
+  const now = getClock().now();
+  resultTimers.set(code, getClock().setTimer(code, () => afterReveal(code), PROFIT_RESULTS_DURATION_MS));
   updateRoom(code, (r) => ({
     ...r,
     players: r.players.map((p) => {

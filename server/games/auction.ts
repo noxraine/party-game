@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import type { ArtifactId, Room } from '@party-game/shared';
 import {
   ARTIFACTS,
@@ -6,18 +5,19 @@ import {
   AUCTION_REVEAL_DURATION_MS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
+import { getClock, roomRandom, type TimerHandle } from '../src/runtime';
 import { startTragedy } from './tragedy-of-commons';
 
 const bids = new Map<string, Map<string, number>>();
-const bidTimers = new Map<string, NodeJS.Timeout>();
-const revealTimers = new Map<string, NodeJS.Timeout>();
+const bidTimers = new Map<string, TimerHandle>();
+const revealTimers = new Map<string, TimerHandle>();
 
 function clearTimers(code: string): void {
   const bid = bidTimers.get(code);
-  if (bid) clearTimeout(bid);
+  if (bid) getClock().clearTimer(bid);
   bidTimers.delete(code);
   const reveal = revealTimers.get(code);
-  if (reveal) clearTimeout(reveal);
+  if (reveal) getClock().clearTimer(reveal);
   revealTimers.delete(code);
 }
 
@@ -48,15 +48,15 @@ export function startAuction(code: string): Room | undefined {
         ...r.game,
         phase: 'intermission',
         timerEndsAt: null,
-        serverTime: Date.now(),
+        serverTime: getClock().now(),
       },
     }));
   }
 
   clearTimers(code);
   bids.set(code, new Map());
-  const now = Date.now();
-  bidTimers.set(code, setTimeout(() => resolveAuction(code), AUCTION_DURATION_MS));
+  const now = getClock().now();
+  bidTimers.set(code, getClock().setTimer(code, () => resolveAuction(code), AUCTION_DURATION_MS));
 
   return updateRoom(code, (r) => ({
     ...r,
@@ -98,7 +98,7 @@ export function placeBid(code: string, playerId: string, rawBid: number): BidRes
           ...r,
           game: {
             ...r.game,
-            serverTime: Date.now(),
+            serverTime: getClock().now(),
             auction: {
               ...r.game.auction,
               bidsCount: roomBids.size,
@@ -123,17 +123,17 @@ function resolveAuction(code: string): void {
     .map(([playerId]) => playerId);
   const winnerId =
     maxBid > 0 && topBidders.length > 0
-      ? topBidders[randomInt(topBidders.length)]
+      ? topBidders[Math.floor(roomRandom(code) * topBidders.length)]
       : null;
   const artifact: ArtifactId | null = winnerId
-    ? ARTIFACTS[randomInt(ARTIFACTS.length)].id
+    ? ARTIFACTS[Math.floor(roomRandom(code) * ARTIFACTS.length)].id
     : null;
   const burnedTotal = [...roomBids.values()].reduce((sum, bid) => sum + bid, 0);
 
-  const now = Date.now();
+  const now = getClock().now();
   revealTimers.set(
     code,
-    setTimeout(() => startTragedy(code), AUCTION_REVEAL_DURATION_MS),
+    getClock().setTimer(code, () => startTragedy(code), AUCTION_REVEAL_DURATION_MS),
   );
   updateRoom(code, (r) => ({
     ...r,

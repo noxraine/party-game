@@ -7,11 +7,12 @@ import {
   PD_SECOND_MULTIPLIER,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
+import { getClock, type TimerHandle } from '../src/runtime';
 
 const choices = new Map<string, Map<string, PdChoice>>();
-const choiceTimers = new Map<string, NodeJS.Timeout>();
-const intermissionTimers = new Map<string, NodeJS.Timeout>();
-const revealTimers = new Map<string, NodeJS.Timeout>();
+const choiceTimers = new Map<string, TimerHandle>();
+const intermissionTimers = new Map<string, TimerHandle>();
+const revealTimers = new Map<string, TimerHandle>();
 
 let afterReveal: (code: string) => void = () => {};
 
@@ -22,7 +23,7 @@ export function setAfterReveal(handler: (code: string) => void): void {
 function clearTimers(code: string): void {
   for (const timers of [choiceTimers, intermissionTimers, revealTimers]) {
     const timer = timers.get(code);
-    if (timer) clearTimeout(timer);
+    if (timer) getClock().clearTimer(timer);
     timers.delete(code);
   }
 }
@@ -76,8 +77,8 @@ export function startRound(code: string): Room | undefined {
 
   clearTimers(code);
   choices.set(code, new Map());
-  const now = Date.now();
-  choiceTimers.set(code, setTimeout(() => resolveSubround(code), PD_CHOICE_DURATION_MS));
+  const now = getClock().now();
+  choiceTimers.set(code, getClock().setTimer(code, () => resolveSubround(code), PD_CHOICE_DURATION_MS));
 
   return updateRoom(code, (r) => ({
     ...r,
@@ -132,7 +133,7 @@ export function submitChoice(code: string, playerId: string, choice: PdChoice): 
           ...r,
           game: {
             ...r.game,
-            serverTime: Date.now(),
+            serverTime: getClock().now(),
             pd: {
               ...r.game.pd,
               choicesCount: roomChoices.size,
@@ -156,17 +157,17 @@ function maybeEarlyResolve(code: string): void {
   if (connected.length === 0 || !connected.every((p) => roomChoices.has(p.id))) return;
   if (
     room.game.timerEndsAt !== null &&
-    room.game.timerEndsAt - Date.now() <= PD_EARLY_DELAY_MS
+    room.game.timerEndsAt - getClock().now() <= PD_EARLY_DELAY_MS
   ) {
     return;
   }
   const timer = choiceTimers.get(code);
-  if (timer) clearTimeout(timer);
-  choiceTimers.set(code, setTimeout(() => resolveSubround(code), PD_EARLY_DELAY_MS));
-  const endsAt = Date.now() + PD_EARLY_DELAY_MS;
+  if (timer) getClock().clearTimer(timer);
+  choiceTimers.set(code, getClock().setTimer(code, () => resolveSubround(code), PD_EARLY_DELAY_MS));
+  const endsAt = getClock().now() + PD_EARLY_DELAY_MS;
   updateRoom(code, (r) => ({
     ...r,
-    game: { ...r.game, timerEndsAt: endsAt, serverTime: Date.now() },
+    game: { ...r.game, timerEndsAt: endsAt, serverTime: getClock().now() },
   }));
 }
 
@@ -186,15 +187,15 @@ function resolveSubround(code: string): void {
     betrayerIds: results.filter((r) => r.choice === 'betray').map((r) => r.playerId),
   };
   const amountOf = new Map(results.map((r) => [r.playerId, r.amount]));
-  const now = Date.now();
+  const now = getClock().now();
 
   if (isFirst) {
     intermissionTimers.set(
       code,
-      setTimeout(() => startSubround2(code), PD_INTERMISSION_DURATION_MS),
+      getClock().setTimer(code, () => startSubround2(code), PD_INTERMISSION_DURATION_MS),
     );
   } else {
-    revealTimers.set(code, setTimeout(() => afterReveal(code), PD_REVEAL_DURATION_MS));
+    revealTimers.set(code, getClock().setTimer(code, () => afterReveal(code), PD_REVEAL_DURATION_MS));
   }
 
   updateRoom(code, (r) => ({
@@ -223,8 +224,8 @@ function startSubround2(code: string): void {
   if (!room || room.game.phase !== 'pd_intermission' || !room.game.pd) return;
   clearTimers(code);
   choices.set(code, new Map());
-  const now = Date.now();
-  choiceTimers.set(code, setTimeout(() => resolveSubround(code), PD_CHOICE_DURATION_MS));
+  const now = getClock().now();
+  choiceTimers.set(code, getClock().setTimer(code, () => resolveSubround(code), PD_CHOICE_DURATION_MS));
   updateRoom(code, (r) => ({
     ...r,
     game: {

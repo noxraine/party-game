@@ -9,11 +9,12 @@ import {
   QUESTIONS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
+import { getClock, roomRandom, type TimerHandle } from '../src/runtime';
 
 const answers = new Map<string, Map<string, string>>();
 const decks = new Map<string, string[]>();
-const answerTimers = new Map<string, NodeJS.Timeout>();
-const revealTimers = new Map<string, NodeJS.Timeout>();
+const answerTimers = new Map<string, TimerHandle>();
+const revealTimers = new Map<string, TimerHandle>();
 
 let afterReveal: (code: string) => void = () => {};
 
@@ -23,10 +24,10 @@ export function setAfterReveal(handler: (code: string) => void): void {
 
 function clearTimers(code: string): void {
   const answer = answerTimers.get(code);
-  if (answer) clearTimeout(answer);
+  if (answer) getClock().clearTimer(answer);
   answerTimers.delete(code);
   const reveal = revealTimers.get(code);
-  if (reveal) clearTimeout(reveal);
+  if (reveal) getClock().clearTimer(reveal);
   revealTimers.delete(code);
 }
 
@@ -36,10 +37,10 @@ export function cleanupRoom(code: string): void {
   decks.delete(code);
 }
 
-function shuffle<T>(items: readonly T[]): T[] {
+function shuffle<T>(code: string, items: readonly T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(roomRandom(code) * (i + 1));
     [result[i], result[j]] = [result[j], result[i]];
   }
   return result;
@@ -48,7 +49,7 @@ function shuffle<T>(items: readonly T[]): T[] {
 function drawQuestion(code: string): Question {
   let deck = decks.get(code);
   if (!deck || deck.length === 0) {
-    deck = shuffle(QUESTIONS.map((q) => q.id));
+    deck = shuffle(code, QUESTIONS.map((q) => q.id));
     decks.set(code, deck);
   }
   const id = deck.pop()!;
@@ -76,8 +77,8 @@ export function startAct1(code: string): Room | undefined {
   clearTimers(code);
   answers.set(code, new Map());
   const question = drawQuestion(code);
-  const now = Date.now();
-  answerTimers.set(code, setTimeout(() => reveal(code), FOCAL_ANSWER_DURATION_MS));
+  const now = getClock().now();
+  answerTimers.set(code, getClock().setTimer(code, () => reveal(code), FOCAL_ANSWER_DURATION_MS));
 
   return updateRoom(code, (r) => ({
     ...r,
@@ -127,7 +128,7 @@ export function submitAnswer(code: string, playerId: string, raw: string): Answe
           ...r,
           game: {
             ...r.game,
-            serverTime: Date.now(),
+            serverTime: getClock().now(),
             focal: { ...r.game.focal, answersCount: roomAnswers.size },
           },
         }
@@ -146,17 +147,17 @@ export function maybeEarlyReveal(code: string): void {
   if (connected.length === 0 || !connected.every((p) => roomAnswers.has(p.id))) return;
   if (
     room.game.timerEndsAt !== null &&
-    room.game.timerEndsAt - Date.now() <= FOCAL_EARLY_REVEAL_DELAY_MS
+    room.game.timerEndsAt - getClock().now() <= FOCAL_EARLY_REVEAL_DELAY_MS
   ) {
     return;
   }
   const timer = answerTimers.get(code);
-  if (timer) clearTimeout(timer);
-  answerTimers.set(code, setTimeout(() => reveal(code), FOCAL_EARLY_REVEAL_DELAY_MS));
-  const endsAt = Date.now() + FOCAL_EARLY_REVEAL_DELAY_MS;
+  if (timer) getClock().clearTimer(timer);
+  answerTimers.set(code, getClock().setTimer(code, () => reveal(code), FOCAL_EARLY_REVEAL_DELAY_MS));
+  const endsAt = getClock().now() + FOCAL_EARLY_REVEAL_DELAY_MS;
   updateRoom(code, (r) => ({
     ...r,
-    game: { ...r.game, timerEndsAt: endsAt, serverTime: Date.now() },
+    game: { ...r.game, timerEndsAt: endsAt, serverTime: getClock().now() },
   }));
 }
 
@@ -235,8 +236,8 @@ function reveal(code: string): void {
     for (const playerId of group.playerIds) earned.set(playerId, points);
   }
 
-  const now = Date.now();
-  revealTimers.set(code, setTimeout(() => afterReveal(code), FOCAL_REVEAL_DURATION_MS));
+  const now = getClock().now();
+  revealTimers.set(code, getClock().setTimer(code, () => afterReveal(code), FOCAL_REVEAL_DURATION_MS));
   updateRoom(code, (r) => ({
     ...r,
     players: r.players.map((p) => {
@@ -265,7 +266,7 @@ export function resetToLobby(code: string): Room | undefined {
       phase: 'lobby',
       round: 0,
       timerEndsAt: null,
-      serverTime: Date.now(),
+      serverTime: getClock().now(),
       focal: null,
       auction: null,
       tragedy: null,

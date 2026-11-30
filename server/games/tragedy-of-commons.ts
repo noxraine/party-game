@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import type {
   LegacyTransfer,
   Player,
@@ -14,6 +13,7 @@ import {
   TRAGEDY_REQUEST_DURATION_MS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
+import { getClock, roomRandom, type TimerHandle } from '../src/runtime';
 
 export interface FinalePlayer {
   readonly id: string;
@@ -27,11 +27,11 @@ export interface FinalePlayer {
 const declarations = new Map<string, Map<string, number>>();
 const requests = new Map<string, Map<string, number>>();
 const peekUsed = new Set<string>();
-const stageTimers = new Map<string, NodeJS.Timeout>();
+const stageTimers = new Map<string, TimerHandle>();
 
 function clearTimer(code: string): void {
   const timer = stageTimers.get(code);
-  if (timer) clearTimeout(timer);
+  if (timer) getClock().clearTimer(timer);
   stageTimers.delete(code);
 }
 
@@ -49,11 +49,12 @@ export function calculateAdaptiveLimit(players: readonly Player[]): number {
   return 100 + gap / 2;
 }
 
-function pickRandom<T>(items: readonly T[]): T {
-  return items[randomInt(items.length)];
+function pickRandom<T>(code: string, items: readonly T[]): T {
+  return items[Math.floor(roomRandom(code) * items.length)];
 }
 
 export function determineWinner(
+  code: string,
   players: readonly FinalePlayer[],
   totalRequests: number,
   limit: number,
@@ -61,12 +62,12 @@ export function determineWinner(
   if (players.length === 0) return null;
   if (totalRequests <= limit) {
     const maxCapital = Math.max(...players.map((p) => p.capital));
-    return pickRandom(players.filter((p) => p.capital === maxCapital)).id;
+    return pickRandom(code, players.filter((p) => p.capital === maxCapital)).id;
   }
   const shielded = players.filter((p) => p.artifact === 'shield_chaos');
   const candidates = shielded.length > 0 ? shielded : players;
   const minRequest = Math.min(...candidates.map((p) => p.effectiveRequest));
-  return pickRandom(candidates.filter((p) => p.effectiveRequest === minRequest)).id;
+  return pickRandom(code, candidates.filter((p) => p.effectiveRequest === minRequest)).id;
 }
 
 export function startTragedy(code: string): Room | undefined {
@@ -80,7 +81,7 @@ export function startTragedy(code: string): Room | undefined {
         ...r.game,
         phase: 'intermission',
         timerEndsAt: null,
-        serverTime: Date.now(),
+        serverTime: getClock().now(),
       },
     }));
   }
@@ -89,8 +90,8 @@ export function startTragedy(code: string): Room | undefined {
   declarations.set(code, new Map());
   requests.set(code, new Map());
   peekUsed.delete(code);
-  const now = Date.now();
-  stageTimers.set(code, setTimeout(() => beginRequestStage(code), TRAGEDY_DECLARE_DURATION_MS));
+  const now = getClock().now();
+  stageTimers.set(code, getClock().setTimer(code, () => beginRequestStage(code), TRAGEDY_DECLARE_DURATION_MS));
 
   return updateRoom(code, (r) => ({
     ...r,
@@ -146,7 +147,7 @@ export function submitDeclaration(code: string, playerId: string, raw: number): 
           ...r,
           game: {
             ...r.game,
-            serverTime: Date.now(),
+            serverTime: getClock().now(),
             tragedy: { ...r.game.tragedy, declarations: listed },
           },
         }
@@ -162,8 +163,8 @@ function beginRequestStage(code: string): void {
     return;
   }
   clearTimer(code);
-  const now = Date.now();
-  stageTimers.set(code, setTimeout(() => resolve(code), TRAGEDY_REQUEST_DURATION_MS));
+  const now = getClock().now();
+  stageTimers.set(code, getClock().setTimer(code, () => resolve(code), TRAGEDY_REQUEST_DURATION_MS));
   updateRoom(code, (r) => ({
     ...r,
     game: {
@@ -196,7 +197,7 @@ export function submitRequest(code: string, playerId: string, raw: number): Shar
           ...r,
           game: {
             ...r.game,
-            serverTime: Date.now(),
+            serverTime: getClock().now(),
             tragedy: { ...r.game.tragedy, requestsCount: roomRequests.size },
           },
         }
@@ -216,17 +217,17 @@ function maybeEarlyAdvance(code: string): void {
   if (connected.length === 0 || !connected.every((p) => submitted.has(p.id))) return;
   if (
     room.game.timerEndsAt !== null &&
-    room.game.timerEndsAt - Date.now() <= TRAGEDY_EARLY_DELAY_MS
+    room.game.timerEndsAt - getClock().now() <= TRAGEDY_EARLY_DELAY_MS
   ) {
     return;
   }
   clearTimer(code);
   const advance = stage === 'declare' ? beginRequestStage : resolve;
-  stageTimers.set(code, setTimeout(() => advance(code), TRAGEDY_EARLY_DELAY_MS));
-  const endsAt = Date.now() + TRAGEDY_EARLY_DELAY_MS;
+  stageTimers.set(code, getClock().setTimer(code, () => advance(code), TRAGEDY_EARLY_DELAY_MS));
+  const endsAt = getClock().now() + TRAGEDY_EARLY_DELAY_MS;
   updateRoom(code, (r) => ({
     ...r,
-    game: { ...r.game, timerEndsAt: endsAt, serverTime: Date.now() },
+    game: { ...r.game, timerEndsAt: endsAt, serverTime: getClock().now() },
   }));
 }
 
@@ -274,7 +275,7 @@ function resolve(code: string): void {
   const limit = calculateAdaptiveLimit(room.players);
   const totalRequests = finalePlayers.reduce((sum, p) => sum + p.effectiveRequest, 0);
   const exploded = totalRequests > limit;
-  const winnerId = determineWinner(finalePlayers, totalRequests, limit);
+  const winnerId = determineWinner(code, finalePlayers, totalRequests, limit);
 
   const transfers: LegacyTransfer[] = [];
   const insightDelta = new Map<string, number>();
@@ -318,7 +319,7 @@ function resolve(code: string): void {
       ...r.game,
       phase: 'results',
       timerEndsAt: null,
-      serverTime: Date.now(),
+      serverTime: getClock().now(),
       tragedy: r.game.tragedy
         ? {
             ...r.game.tragedy,

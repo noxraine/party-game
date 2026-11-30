@@ -22,7 +22,7 @@ export function startMatch(code: string): Room | undefined {
   const room = getRoom(code);
   if (!room) return;
   if (room.game.phase !== 'lobby' && room.game.phase !== 'intermission') return;
-  const rounds = selectRounds(room.duration, []);
+  const rounds = selectRounds(code, room.duration, []);
   plans.set(code, { rounds, index: 0 });
   startGame(code, rounds[0]);
   return getRoom(code);
