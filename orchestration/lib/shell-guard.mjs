@@ -34,7 +34,7 @@ function decide(decision, reason) {
 }
 
 const SHELL_ALLOW = [
-  /^node orchestration\/lib\/check\.mjs( (typecheck|build|smoke|smoke:fake|smoke:profit|tests\/[A-Za-z0-9_\-/]+\.(mjs|ts)|server\/scripts\/[A-Za-z0-9_\-]+\.mjs))+$/,
+  /^node orchestration\/lib\/check\.mjs( (typecheck|build|smoke|smoke:fake|smoke:profit|tests\/[A-Za-z0-9_\-/]+(\.[A-Za-z0-9_\-]+)*\.(mjs|ts)|server\/scripts\/[A-Za-z0-9_\-]+\.mjs))+$/,
   /^git (status|diff|log|show)( [A-Za-z0-9_\-./:=@^~]+)*$/,
 ];
 
