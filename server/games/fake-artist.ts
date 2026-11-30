@@ -51,9 +51,14 @@ export function cleanupRoom(code: string): void {
   decks.delete(code);
 }
 
-// Секрет раунда: слово для фальшивого художника маскируется в broadcast.
+// Секреты раунда живут только в памяти: broadcast подставляет слово
+// лишь тем зрителям, кому оно положено, в snapshot его нет.
 export function getFakeId(code: string): string | null {
   return rounds.get(code)?.fakeId ?? null;
+}
+
+export function getWord(code: string): string | null {
+  return rounds.get(code)?.word ?? null;
 }
 
 function shuffle<T>(items: readonly T[]): T[] {
@@ -112,7 +117,7 @@ export function startRound(code: string): Room | undefined {
       pd: null,
       profit: null,
       fakeArtist: {
-        word,
+        word: null,
         drawingsCount: 0,
         totalPlayers: connected.length,
         drawerIds: [],

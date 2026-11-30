@@ -54,6 +54,7 @@ async function playFakeScenario(mode) {
     }
 
     assert(hostState.game.phase === 'fake_artist_drawing', 'Фальшивый художник выпал в ротации');
+    assert(hostState.game.fakeArtist.word === null, 'ТВ не видит слово во время рисования');
     const left = hostState.game.timerEndsAt - hostState.game.serverTime;
     assert(left > 43000 && left <= 45000, `таймер рисования 45с (${left}ms)`);
     const words = states.map((s) => s.game.fakeArtist.word);
@@ -74,6 +75,13 @@ async function playFakeScenario(mode) {
     }
     await wait(2600);
     assert(hostState.game.phase === 'fake_artist_gallery', 'галерея после рисования (досрочно)');
+    assert(hostState.game.fakeArtist.word === null, 'ТВ не видит слово в галерее');
+    const galleryWords = states.map((s) => s.game.fakeArtist.word);
+    assert(galleryWords.filter((w) => w === null).length === 1, 'в галерее слово скрыто только от фальшивого');
+    assert(
+      galleryWords.filter((w) => w !== null).every((w) => w === visibleWord),
+      'в галерее художники видят то же слово',
+    );
     const gallery = hostState.game.fakeArtist.drawings;
     assert(gallery.length === 3, 'три рисунка в галерее');
     assert(gallery.every((d) => d.playerId === null), 'рисунки анонимны до раскрытия');
@@ -84,6 +92,13 @@ async function playFakeScenario(mode) {
     assert(galleryLeft > 13000 && galleryLeft <= 15000, `таймер галереи 15с (${galleryLeft}ms)`);
     await wait(15500);
     assert(hostState.game.phase === 'fake_artist_voting', 'голосование после галереи');
+    assert(hostState.game.fakeArtist.word === null, 'ТВ не видит слово на голосовании');
+    const votingWords = states.map((s) => s.game.fakeArtist.word);
+    assert(votingWords.filter((w) => w === null).length === 1, 'на голосовании слово скрыто только от фальшивого');
+    assert(
+      votingWords.filter((w) => w !== null).every((w) => w === visibleWord),
+      'на голосовании художники видят то же слово',
+    );
 
     const badVote = await emit(sockets[0], 'fakeartist:vote', { number: 99 });
     assert(!badVote.ok, 'голос за несуществующий номер отклоняется');
@@ -95,7 +110,11 @@ async function playFakeScenario(mode) {
     assert(fa.fakeId === ids[fakeIdx], 'фальшивый художник — тот, кто не видел слово');
     assert(fa.fakeNumber === fakeNumber, 'номер рисунка фальшивого раскрыт верно');
     assert(fa.drawings.every((d) => d.playerId !== null), 'авторство рисунков раскрыто');
-    assert(fa.word === visibleWord, 'слово раскрыто всем после раунда');
+    assert(fa.word === null, 'ТВ не видит слово даже в результатах');
+    assert(
+      states.every((s) => s.game.fakeArtist.word === visibleWord),
+      'в результатах слово раскрыто всем игрокам на телефонах',
+    );
     assert(fa.caught === (mode === 'caught'), `исход: ${mode === 'caught' ? 'пойман' : 'ускользнул'}`);
     if (mode === 'caught') {
       assert(fa.guesserIds.length === 3, 'все угадали его рисунок');

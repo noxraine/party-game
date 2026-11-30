@@ -89,13 +89,10 @@ export function FakeArtistScreen({ room, offset }: { room: Room; offset: number 
           <h1 className="font-display text-4xl font-black text-cream">
             Фальшивый художник
           </h1>
-          <p className="mt-3 text-lg font-semibold uppercase tracking-widest text-cream/60">
-            Слово раунда
-          </p>
-          <p className="font-display text-6xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
-            {fa.word}
-          </p>
           <p className="mt-3 text-lg font-semibold text-cream/70">
+            Слово раунда — только на телефонах художников 📱
+          </p>
+          <p className="mt-1 text-lg font-semibold text-cream/70">
             Один игрок его не видит и блефует 🎭
           </p>
         </div>
@@ -221,7 +218,7 @@ export function FakeArtistScreen({ room, offset }: { room: Room; offset: number 
           <div>
             <p className="font-display text-3xl font-black text-sunset">{fake.name}</p>
             <p className="text-lg font-semibold text-cream/80">
-              не видел слово «{fa.word}»{' '}
+              не знал слово раунда{' '}
               {fa.fakeNumber !== null && `· рисовал №${fa.fakeNumber}`}
             </p>
             <p className="font-display text-2xl font-black text-grass-light">
