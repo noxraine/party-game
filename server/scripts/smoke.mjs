@@ -200,7 +200,11 @@ async function playFake() {
   const fa = hostState.game.fakeArtist;
   assert(fa.fakeId === ids[fakeIdx], 'фальшивый художник — тот, кто не видел слово');
   assert(fa.drawings.every((d) => d.playerId !== null), 'авторство рисунков раскрыто');
-  assert(fa.word === visibleWord, 'слово раскрыто всем после раунда');
+  assert(fa.word === null, 'ТВ не видит слово даже в результатах');
+  assert(
+    [p1State, p2State, p3State].every((s) => s.game.fakeArtist.word === visibleWord),
+    'в результатах слово раскрыто всем игрокам на телефонах',
+  );
   const fakeVotes = fa.results.find((r) => r.number === fa.fakeNumber)?.count ?? 0;
   const otherMax = Math.max(
     0,
