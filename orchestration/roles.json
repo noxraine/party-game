@@ -1,0 +1,61 @@
+{
+  "_comment": "Политика пайплайна для run-worker.mjs. Контракт (роль, правила, инструменты, maxTurns) — в .qwen/agents/<role>.md. Здесь — то, что исполняет обёртка: белый список записи, лимиты бюджета, обязательные проверки.",
+  "global": {
+    "maxIterations": 3,
+    "maxTransientRetries": 2,
+    "transientBackoffSec": [20, 60],
+    "excludeTools": ["agent", "task", "web_fetch", "web_search", "save_memory", "skill", "tool_search", "tool_call", "enter_worktree", "exit_worktree", "send_message", "list_agents", "record_artifact", "report_findings", "task_stop", "get_goal", "update_goal", "ask_user_question", "monitor", "notebook_edit"],
+    "protocolPaths": ["shared/src/**"],
+    "guardrailPaths": ["orchestration/**", ".qwen/**", "QWEN.md", ".github/**", ".devcontainer/**", ".gitignore"],
+    "outOfScopeByDefault": ["package.json", "package-lock.json", "*/package.json", "*/tsconfig.json"],
+    "secretPaths": [".env", ".env.*", "**/.env", "**/.env.*", "**/*.pem", "**/*.key", "**/id_rsa*", "**/*credentials*", "**/.npmrc"],
+    "secretPathExceptions": ["**/.env.example", ".env.example"],
+    "balancePaths": ["shared/content/**/*balance*.json", "server/games/**/*.balance.json"],
+    "balanceConstantRe": "^[+-]\\s*(export\\s+)?const\\s+[A-Z][A-Z0-9_]*\\s*(:[^=]+)?=",
+    "balanceConstantPaths": ["server/games/**"],
+    "secretContentRe": "(sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|xox[baprs]-[A-Za-z0-9-]{10,})",
+    "criticalOutputRe": "^(\\[[^\\]]+\\] )?(DESYNC|PRIVACY_VIOLATION):"
+  },
+  "roles": {
+    "backend-engineer": {
+      "active": true,
+      "write": ["server/src/**", "server/games/**", "server/scripts/**"],
+      "shell": true,
+      "maxWallTime": "15m",
+      "maxToolCalls": 80,
+      "checks": ["typecheck", "build", "smoke", "smoke:fake", "smoke:profit"]
+    },
+    "frontend-engineer": {
+      "active": true,
+      "write": ["client-host/src/**", "client-player/src/**"],
+      "shell": true,
+      "maxWallTime": "15m",
+      "maxToolCalls": 80,
+      "checks": ["typecheck", "build"]
+    },
+    "qa-engineer": {
+      "active": true,
+      "write": ["tests/**", "server/scripts/smoke*", "server/src/replay/**", "docs/replays/**"],
+      "shell": true,
+      "maxWallTime": "15m",
+      "maxToolCalls": 60,
+      "checks": ["typecheck", "build"]
+    },
+    "game-theory-analyst": {
+      "active": false,
+      "write": ["docs/balance/**"],
+      "shell": false,
+      "maxWallTime": "20m",
+      "maxToolCalls": 60,
+      "checks": []
+    },
+    "content-writer-ru": {
+      "active": false,
+      "write": ["shared/content/**"],
+      "shell": false,
+      "maxWallTime": "15m",
+      "maxToolCalls": 40,
+      "checks": ["typecheck", "build"]
+    }
+  }
+}

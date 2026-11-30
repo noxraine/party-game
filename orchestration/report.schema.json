@@ -1,0 +1,66 @@
+{
+  "title": "WorkerReport",
+  "description": "Финальный отчёт Qwen-воркера. Передаётся в qwen через --json-schema (нативная валидация Ajv) и повторно проверяется run-worker.mjs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["role", "status", "summary", "files_changed", "tests_run", "protocol_changed", "risks", "open_questions", "compaction"],
+  "properties": {
+    "role": { "type": "string", "enum": ["backend-engineer", "frontend-engineer", "qa-engineer", "game-theory-analyst", "content-writer-ru"] },
+    "status": { "type": "string", "enum": ["done", "blocked", "escalate"], "description": "done — задача выполнена; blocked — не могу выполнить в рамках контракта (нужна информация/доступ); escalate — нужно решение человека (баланс, приватность, секреты, рассинхрон, протокол)." },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "verdict": { "type": "string", "enum": ["confirmed", "not_reproduced", "fixed", "n/a"], "description": "Для задач-расследований: подтверждён ли баг. Для фиксов: fixed." },
+    "files_changed": { "type": "array", "items": { "type": "string" }, "maxItems": 100, "description": "Пути от корня репо, все файлы, которые ты создал или изменил." },
+    "tests_run": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cmd", "result"],
+        "properties": {
+          "cmd": { "type": "string" },
+          "result": { "type": "string", "enum": ["pass", "fail", "not_run"] },
+          "notes": { "type": "string", "maxLength": 1000 }
+        }
+      }
+    },
+    "protocol_changed": { "type": "boolean", "description": "true, если менялся хоть один файл в shared/src/**." },
+    "findings": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "title", "evidence"],
+        "properties": {
+          "severity": { "type": "string", "enum": ["critical", "major", "minor", "info"] },
+          "title": { "type": "string", "maxLength": 300 },
+          "evidence": { "type": "string", "maxLength": 2000, "description": "Файл:строка, вывод теста или шаги воспроизведения." }
+        }
+      }
+    },
+    "escalation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["category", "reason", "decision_needed"],
+      "properties": {
+        "category": { "type": "string", "enum": ["balance", "secrets", "privacy", "desync", "protocol", "scope", "other"] },
+        "reason": { "type": "string", "maxLength": 2000 },
+        "decision_needed": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "risks": { "type": "array", "items": { "type": "string", "maxLength": 1000 }, "maxItems": 20 },
+    "open_questions": { "type": "array", "items": { "type": "string", "maxLength": 1000 }, "maxItems": 20 },
+    "compaction": {
+      "type": "object",
+      "description": "Сжатое резюме для следующего воркера/итерации вместо полной истории.",
+      "additionalProperties": false,
+      "required": ["done", "inputs_used", "open"],
+      "properties": {
+        "done": { "type": "string", "maxLength": 1500 },
+        "inputs_used": { "type": "array", "items": { "type": "string" }, "maxItems": 40 },
+        "open": { "type": "array", "items": { "type": "string", "maxLength": 500 }, "maxItems": 20 }
+      }
+    }
+  }
+}

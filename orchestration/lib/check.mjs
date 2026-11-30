@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+// Детерминированные проверки для пайплайна воркеров.
+// Использование: node orchestration/lib/check.mjs <check> [<check> ...]
+//   typecheck | build | smoke | smoke:fake | smoke:profit | tests/<path>.(mjs|ts) | server/scripts/<name>.mjs
+// Скрипты и тесты запускаются через tsx, поэтому могут импортировать TS из shared/ и server/.
+// Проверки, которым нужен сервер (smoke*, tests/*), поднимают СВОЙ сервер на
+// свободном порту и передают его адрес через SMOKE_URL — поэтому они идут
+// параллельно и не конфликтуют с dev-сервером на :3000.
+// Это единственная shell-команда (кроме read-only git), которую воркеру
+// разрешено запускать (см. orchestration/lib/shell-guard.mjs).
+import { spawn } from 'node:child_process';
+import net from 'node:net';
+import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const CHECK_TIMEOUT_MS = Number(process.env.CHECK_TIMEOUT_MS) || 8 * 60_000;
+const TSX = path.join(ROOT, 'node_modules/.bin/tsx');
+const NAMED = {
+  typecheck: { cmd: ['npm', 'run', 'typecheck'], server: false },
+  build: { cmd: ['npm', 'run', 'build'], server: false },
+  smoke: { cmd: [TSX, 'server/scripts/smoke.mjs'], server: true },
+  'smoke:fake': { cmd: [TSX, 'server/scripts/smoke-fake-artist.mjs'], server: true },
+  'smoke:profit': { cmd: [TSX, 'server/scripts/smoke-profit-sharing.mjs'], server: true },
+};
+const FILE_RE = /^(tests\/[A-Za-z0-9_\-/]+\.(mjs|ts)|server\/scripts\/[A-Za-z0-9_\-]+\.mjs)$/;
+
+export function resolveCheck(name) {
+  if (NAMED[name]) return NAMED[name];
+  if (FILE_RE.test(name) && !name.includes('..')) {
+    if (!fs.existsSync(path.join(ROOT, name))) return { missing: true };
+    return { cmd: [TSX, name], server: true };
+  }
+  return null;
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address();
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
+function run(cmd, env, timeoutMs, onData) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd[0], cmd.slice(1), { cwd: ROOT, env, detached: true });
+    let out = '';
+    const add = (d) => {
+      out += d;
+      onData?.(d);
+    };
+    child.stdout.on('data', add);
+    child.stderr.on('data', add);
+    const t = setTimeout(() => {
+      add(`\n[check] TIMEOUT after ${timeoutMs}ms\n`);
+      try { process.kill(-child.pid, 'SIGKILL'); } catch {}
+    }, timeoutMs);
+    child.on('close', (code) => {
+      clearTimeout(t);
+      resolve({ code: code ?? 1, out });
+    });
+  });
+}
+
+async function startServer() {
+  const port = await freePort();
+  // Каталог для записей replay этого прогона: сервер пишет туда (если поддерживает
+  // REPLAY_RECORD_DIR), тест читает тот же путь из env.
+  const replayDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gurt-replay-'));
+  const child = spawn(TSX, ['server/src/index.ts'], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(port), REPLAY_RECORD_DIR: replayDir },
+    detached: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let log = '';
+  child.stdout.on('data', (d) => (log += d));
+  child.stderr.on('data', (d) => (log += d));
+  const url = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    if (child.exitCode !== null) break;
+    try {
+      const r = await fetch(url);
+      if (r.ok) return { url, replayDir, stop: () => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, log: () => log };
+    } catch {}
+  }
+  try { process.kill(-child.pid, 'SIGKILL'); } catch {}
+  throw new Error(`server failed to start on ${url}:\n${log.slice(-3000)}`);
+}
+
+export async function runCheck(name, { quiet = false } = {}) {
+  const spec = resolveCheck(name);
+  const started = Date.now();
+  if (!spec) return { name, ok: false, ms: 0, out: `unknown check "${name}"` };
+  if (spec.missing) return { name, ok: false, ms: 0, out: `test file not found: ${name}` };
+  let server = null;
+  try {
+    const env = { ...process.env, FORCE_COLOR: '0' };
+    if (spec.server) {
+      server = await startServer();
+      env.SMOKE_URL = server.url;
+      env.REPLAY_RECORD_DIR = server.replayDir;
+    }
+    const prefix = (d) => { if (!quiet) process.stdout.write(String(d).replace(/^(?=.)/gm, `[${name}] `)); };
+    const r = await run(spec.cmd, env, CHECK_TIMEOUT_MS, prefix);
+    let out = r.out;
+    if (r.code !== 0 && server) out += `\n--- server log (tail) ---\n${server.log().slice(-2000)}`;
+    return { name, ok: r.code === 0, ms: Date.now() - started, out };
+  } catch (e) {
+    return { name, ok: false, ms: Date.now() - started, out: String(e?.message ?? e) };
+  } finally {
+    server?.stop();
+  }
+}
+
+// Сначала typecheck/build (последовательно), потом серверные проверки параллельно.
+export async function runChecks(names, opts) {
+  const results = [];
+  const serial = names.filter((n) => !resolveCheck(n)?.server);
+  const parallel = names.filter((n) => resolveCheck(n)?.server);
+  for (const n of serial) results.push(await runCheck(n, opts));
+  results.push(...(await Promise.all(parallel.map((n) => runCheck(n, opts)))));
+  return results;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const names = process.argv.slice(2);
+  if (names.length === 0) {
+    console.error('usage: node orchestration/lib/check.mjs <typecheck|build|smoke|smoke:fake|smoke:profit|tests/<file>.(mjs|ts)|server/scripts/<file>.mjs> ...');
+    process.exit(2);
+  }
+  const results = await runChecks(names);
+  for (const r of results) console.log(`CHECK ${r.name} ${r.ok ? 'PASS' : 'FAIL'} ${r.ms}ms`);
+  for (const r of results.filter((x) => !x.ok)) console.log(`\n--- ${r.name} FAILED (tail) ---\n${r.out.slice(-3000)}`);
+  process.exit(results.every((r) => r.ok) ? 0 : 1);
+}
