@@ -1,6 +1,6 @@
 import { io } from 'socket.io-client';
 
-const URL = 'http://localhost:3000';
+const URL = process.env.SMOKE_URL ?? 'http://localhost:3000';
 const ARTIFACT_IDS = ['shield_chaos', 'double_request', 'soul_gaze', 'raccoon_legacy'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const assert = (cond, msg) => {

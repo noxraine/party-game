@@ -16,13 +16,9 @@ Party game «ГУРТ» (в README встречается название «Д�
 
 - Одна задача = одна ветка = один PR. Никогда не коммитить и не пушить в `main`.
 - Не мёржить PR самостоятельно.
-- Перед завершением задачи обязательно прогнать проверки:
-  - `npm run typecheck` — корневой скрипт, typecheck во всех workspaces;
-  - `npm run build` — корневой скрипт, build во всех workspaces, где он есть;
-  - смоук-тесты сервера (нужен запущенный сервер на `localhost:3000`, если скрипт сам его не поднимает):
-    - `npm run smoke --workspace server`
-    - `npm run smoke:fake --workspace server`
-    - `npm run smoke:profit --workspace server`
+- Проверки запускаются одной командой (сама поднимает сервер на свободном порту для смоуков):
+  - `node orchestration/lib/check.mjs typecheck build smoke smoke:fake smoke:profit`
+  - отдельные тесты: `node orchestration/lib/check.mjs tests/<path>.mjs`
 - Локальная разработка:
   - `npm run dev:server` — сервер, порт 3000;
   - `npm run dev:host` — ТВ-клиент, порт 5173;
@@ -50,13 +46,19 @@ Party game «ГУРТ» (в README встречается название «Д�
 
 ## 6. Формат финального отчёта
 
-В конце каждой задачи выведи JSON (и ничего лишнего после него):
+Отчёт — JSON строго по `orchestration/report.schema.json` (в пайплайне — через инструмент
+`structured_output`, его включает флаг `--json-schema`). Свободный текст вместо отчёта = сбой.
 
-```json
-{
-  "summary": "...",
-  "files_changed": ["..."],
-  "tests_run": [{"cmd": "...", "result": "pass|fail|not_run", "notes": "..."}],
-  "risks": ["..."]
-}
-```
+## 7. Пайплайн воркеров
+
+Воркеры запускаются не вручную, а через `node orchestration/run-worker.mjs <role> <task.md>`:
+
+- контракты ролей — `.qwen/agents/<role>.md` (backend-engineer, frontend-engineer, qa-engineer;
+  неактивны: game-theory-analyst, content-writer-ru);
+- общие правила — `orchestration/shared-rules.md`, политика и лимиты — `orchestration/roles.json`;
+- задача — по шаблону `orchestration/tasks/TEMPLATE.md`;
+- обёртка сама проверяет дифф против белого списка, protocol gate (`shared/src/**`), баланс,
+  секреты, гоняет typecheck/build/смоуки и решает: повтор, итерация правок или эскалация.
+
+Подробно, включая что ограничено нативно в Qwen Code, а что обёрткой, — `orchestration/README.md`
+и `docs/decisions/0001-worker-architecture.md`.

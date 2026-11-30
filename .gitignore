@@ -6,4 +6,9 @@ dist/
 !.env.example
 npm-debug.log*
 .DS_Store
-.qwen/
+.qwen/*
+!.qwen/agents/
+
+# Пайплайн воркеров: логи запусков и карточки эскалаций — локальные
+orchestration/runs/
+orchestration/escalations/*.json
