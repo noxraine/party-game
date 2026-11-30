@@ -1,5 +1,6 @@
 // Проверка replay-рекордера через сокеты: ТВ + 2 игрока, старт матча, пара
-// ответов, отключение ведущего → файл ${REPLAY_RECORD_DIR}/${code}.json.
+// ответов, явный уход ведущего (room:leave) → файл ${REPLAY_RECORD_DIR}/${code}.json.
+// Отключение ТВ больше не закрывает комнату (grace), поэтому лог пишется при уходе.
 // Запуск: node orchestration/lib/check.mjs server/scripts/check-recorder.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,7 +42,7 @@ await emit(p2, 'focal:answer', { answer: 'елка' });
 await wait(2600);
 assert(hostState.game.phase === 'reveal', 'досрочное раскрытие');
 
-host.disconnect();
+host.emit('room:leave');
 await wait(400);
 
 const file = path.join(DIR, `${created.code}.json`);
@@ -53,6 +54,8 @@ assert(log.code === created.code, 'code совпадает');
 assert(typeof log.seed === 'number', 'seed записан');
 assert(log.duration === 10, 'duration 10');
 assert(typeof log.startedAt === 'number', 'startedAt записан');
+assert(/^[0-9a-f]{32}$/.test(log.hostToken ?? ''), 'hostToken записан в заголовок');
+assert(typeof log.hostGraceMs === 'number' && log.hostGraceMs > 0, 'hostGraceMs записан');
 assert(Array.isArray(log.events) && log.events.length > 0, 'events непустой');
 
 const first = log.events[0];
@@ -80,7 +83,11 @@ assert(
 assert(log.events.some((e) => e.kind === 'timer'), 'есть timer-события');
 assert(
   !log.events.some((e) => e.kind === 'disconnect' && e.role === 'host'),
-  'закрывающий disconnect ведущего не попал в events',
+  'закрывающий уход ведущего не попал в events (disconnect не было)',
+);
+assert(
+  !log.events.some((e) => e.kind === 'input' && e.event === 'room:leave'),
+  'room:leave ведущего не записывается',
 );
 assert(
   !log.events.some((e) => e.kind === 'input' && e.event === 'time:sync'),

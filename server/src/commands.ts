@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Ack, ClientToServerEvents } from '@party-game/shared';
 import {
   closeRoom,
@@ -6,9 +7,10 @@ import {
   joinRoom,
   removePlayer,
   setPlayerConnected,
+  updateRoom,
 } from './rooms';
 import * as recorder from './replay/recorder';
-import { withFrozenNow } from './runtime';
+import { getClock, graceTimerKey, withFrozenNow, type TimerHandle } from './runtime';
 import * as focal from '../games/focal-points';
 import * as who from '../games/who-in-room';
 import * as pd from '../games/prisoners-dilemma';
@@ -33,7 +35,27 @@ export interface Transport {
 
 export type CommandEvent = Exclude<keyof ClientToServerEvents, 'time:sync'>;
 
+const parsedGraceMs = Number(process.env.HOST_GRACE_MS);
+const HOST_GRACE_MS =
+  Number.isFinite(parsedGraceMs) && parsedGraceMs > 0 ? parsedGraceMs : 300_000;
+
+// Секрет возврата ведущего живёт только здесь: не в Room и не в broadcast.
+const hostTokens = new Map<string, string>();
+const hostSessions = new Map<string, { conn: Conn; transport: Transport }>();
+const graceTimers = new Map<string, TimerHandle>();
+const hostPausedAt = new Map<string, number>();
+const roomGraceMs = new Map<string, number>();
+
+function hostTokenMatches(given: string, expected: string): boolean {
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 function destroyRoom(code: string): void {
+  const grace = graceTimers.get(code);
+  if (grace) getClock().clearTimer(grace);
+  graceTimers.delete(code);
   focal.cleanupRoom(code);
   who.cleanupRoom(code);
   pd.cleanupRoom(code);
@@ -43,6 +65,12 @@ function destroyRoom(code: string): void {
   auction.cleanupRoom(code);
   tragedy.cleanupRoom(code);
   match.cleanupRoom(code);
+  // Таймеры игр уже сняты cleanup'ами; сбрасываем флаг паузы часов.
+  getClock().resumeRoom(code);
+  hostTokens.delete(code);
+  hostSessions.delete(code);
+  hostPausedAt.delete(code);
+  roomGraceMs.delete(code);
   closeRoom(code);
 }
 
@@ -88,6 +116,12 @@ function isValidPayload(event: CommandEvent, payload: unknown): boolean {
         typeof payload.code === 'string' &&
         (payload.name === undefined || typeof payload.name === 'string')
       );
+    case 'room:reclaim_host':
+      return (
+        isPlainObject(payload) &&
+        typeof payload.code === 'string' &&
+        typeof payload.token === 'string'
+      );
     case 'focal:answer':
       return isPlainObject(payload) && typeof payload.answer === 'string';
     case 'who:vote':
@@ -120,12 +154,19 @@ function isValidPayload(event: CommandEvent, payload: unknown): boolean {
   }
 }
 
+export interface ForceRoomOpts {
+  code: string;
+  seed: number;
+  hostToken?: string;
+  hostGraceMs?: number;
+}
+
 export function dispatch(
   conn: Conn,
   event: CommandEvent,
   payload: any,
   transport: Transport,
-  opts?: { forceRoom?: { code: string; seed: number } },
+  opts?: { forceRoom?: ForceRoomOpts },
 ): Ack {
   return withFrozenNow(() => {
     if (!isValidPayload(event, payload)) {
@@ -140,7 +181,7 @@ function dispatchValidated(
   event: CommandEvent,
   payload: any,
   transport: Transport,
-  opts?: { forceRoom?: { code: string; seed: number } },
+  opts?: { forceRoom?: ForceRoomOpts },
 ): Ack {
   recorder.recordInput(conn, event, payload);
   switch (event) {
@@ -148,11 +189,62 @@ function dispatchValidated(
       const { duration } = payload ?? {};
       leaveCurrentRoom(conn, transport);
       const room = createRoom(conn.id, duration, opts?.forceRoom);
+      const hostToken = opts?.forceRoom?.hostToken ?? randomBytes(16).toString('hex');
+      const graceMs = opts?.forceRoom?.hostGraceMs ?? HOST_GRACE_MS;
+      hostTokens.set(room.code, hostToken);
+      hostSessions.set(room.code, { conn, transport });
+      roomGraceMs.set(room.code, graceMs);
       conn.roomCode = room.code;
       conn.role = 'host';
-      recorder.roomOpened(room.code, conn);
+      recorder.roomOpened(room.code, conn, { hostToken, hostGraceMs: graceMs });
       transport.join(conn, room.code);
-      return { ok: true, code: room.code };
+      return { ok: true, code: room.code, hostToken };
+    }
+    case 'room:reclaim_host': {
+      const { code: rawCode, token } = payload ?? {};
+      const code = (rawCode as string).trim();
+      const room = getRoom(code);
+      const expected = hostTokens.get(code);
+      if (!room || !expected || !hostTokenMatches(token, expected)) {
+        return { ok: false, error: 'Неверный токен ведущего' };
+      }
+      if (conn.roomCode && conn.roomCode !== code) {
+        leaveCurrentRoom(conn, transport);
+      }
+      const old = hostSessions.get(code);
+      if (old && old.conn !== conn) {
+        old.transport.leave(old.conn, code);
+        old.conn.roomCode = undefined;
+        old.conn.playerId = undefined;
+        old.conn.role = undefined;
+      }
+      const now = getClock().now();
+      const pausedAt = hostPausedAt.get(code);
+      const grace = graceTimers.get(code);
+      if (grace) getClock().clearTimer(grace);
+      graceTimers.delete(code);
+      getClock().resumeRoom(code);
+      hostPausedAt.delete(code);
+      const pauseShift = pausedAt === undefined ? 0 : now - pausedAt;
+      conn.roomCode = code;
+      conn.playerId = undefined;
+      conn.role = 'host';
+      hostSessions.set(code, { conn, transport });
+      updateRoom(code, (r) => ({
+        ...r,
+        hostId: conn.id,
+        hostConnected: true,
+        hostGraceEndsAt: null,
+        game: {
+          ...r.game,
+          timerEndsAt:
+            r.game.timerEndsAt === null ? null : r.game.timerEndsAt + pauseShift,
+          serverTime: now,
+        },
+      }));
+      transport.join(conn, code);
+      transport.sendFullState(conn);
+      return { ok: true, code };
     }
     case 'room:join': {
       const { code, name } = payload ?? {};
@@ -316,8 +408,30 @@ export function disconnect(conn: Conn, transport: Transport): void {
     const { roomCode, playerId, role } = conn;
     if (!roomCode) return;
     if (role === 'host') {
-      recorder.finalize(roomCode);
-      destroyRoom(roomCode);
+      const room = getRoom(roomCode);
+      if (!room) return;
+      recorder.recordDisconnect(conn);
+      if (room.hostConnected === false) return;
+      const now = getClock().now();
+      const graceMs = roomGraceMs.get(roomCode) ?? HOST_GRACE_MS;
+      getClock().pauseRoom(roomCode);
+      hostPausedAt.set(roomCode, now);
+      graceTimers.set(
+        roomCode,
+        getClock().setTimer(
+          graceTimerKey(roomCode),
+          () => {
+            recorder.finalize(roomCode);
+            destroyRoom(roomCode);
+          },
+          graceMs,
+        ),
+      );
+      updateRoom(roomCode, (r) => ({
+        ...r,
+        hostConnected: false,
+        hostGraceEndsAt: now + graceMs,
+      }));
     } else {
       recorder.recordDisconnect(conn);
       if (playerId) {

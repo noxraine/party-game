@@ -319,7 +319,17 @@ assert(hostState.players.length === 3, 'слот не задвоился');
 
 host.disconnect();
 await wait(250);
-assert(closed, 'дисконнект ведущего закрыл комнату');
+assert(!closed, 'дисконнект ведущего НЕ закрыл комнату (ожидание возврата)');
+const hostBack = await connect();
+const reclaim = await emit(hostBack, 'room:reclaim_host', {
+  code: createdC.code,
+  token: createdC.hostToken,
+});
+assert(reclaim.ok, 'ведущий вернулся по токену');
+hostBack.emit('room:leave');
+await wait(250);
+assert(closed, 'явный уход ведущего закрыл комнату');
+hostBack.disconnect();
 p1.disconnect();
 p2.disconnect();
 p3b.disconnect();

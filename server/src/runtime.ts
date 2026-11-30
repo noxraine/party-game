@@ -6,15 +6,20 @@ import { randomInt } from 'node:crypto';
 
 interface RealTimerHandle {
   readonly kind: 'real';
-  readonly timeout: NodeJS.Timeout;
+  readonly key: string;
+  readonly fn: () => void;
+  timeout: NodeJS.Timeout | null;
+  due: number;
+  remaining: number;
 }
 
 interface VirtualTimerHandle {
   readonly kind: 'virtual';
-  readonly due: number;
   readonly order: number;
   readonly roomCode: string;
   readonly fn: () => void;
+  due: number;
+  remaining: number;
 }
 
 export type TimerHandle = RealTimerHandle | VirtualTimerHandle;
@@ -23,31 +28,89 @@ export interface Clock {
   now(): number;
   setTimer(roomCode: string, fn: () => void, ms: number): TimerHandle;
   clearTimer(h: TimerHandle | undefined | null): void;
+  // Пауза всех таймеров ключа (остаток запоминается); новые таймеры ключа
+  // во время паузы сразу ставятся на паузу. resume возобновляет с остатком.
+  pauseRoom(roomCode: string): void;
+  resumeRoom(roomCode: string): void;
 }
 
-let timerFiredHook: (roomCode: string, t: number) => void = () => {};
+// Grace-таймер ожидания ведущего живёт под отдельным ключом, чтобы пауза
+// таймеров комнаты его не затрагивала.
+export const GRACE_TIMER_PREFIX = 'grace:';
+
+export function graceTimerKey(roomCode: string): string {
+  return GRACE_TIMER_PREFIX + roomCode;
+}
+
+let timerFiredHook: (key: string, t: number) => void = () => {};
 
 export function setTimerFiredHook(
-  fn?: (roomCode: string, t: number) => void,
+  fn?: (key: string, t: number) => void,
 ): void {
   timerFiredHook = fn ?? (() => {});
 }
 
 let frozenNow: number | null = null;
 
+const realTimers = new Map<string, Set<RealTimerHandle>>();
+const realPausedRooms = new Set<string>();
+
+function scheduleRealTimer(h: RealTimerHandle, ms: number): void {
+  h.due = realClock.now() + ms;
+  h.timeout = setTimeout(() => {
+    withFrozenNow(() => {
+      realTimers.get(h.key)?.delete(h);
+      timerFiredHook(h.key, realClock.now());
+      h.fn();
+    });
+  }, ms);
+}
+
 export const realClock: Clock = {
   now: () => frozenNow ?? Date.now(),
   setTimer(roomCode, fn, ms) {
-    const timeout = setTimeout(() => {
-      withFrozenNow(() => {
-        timerFiredHook(roomCode, realClock.now());
-        fn();
-      });
-    }, ms);
-    return { kind: 'real', timeout };
+    const h: RealTimerHandle = {
+      kind: 'real',
+      key: roomCode,
+      fn,
+      timeout: null,
+      due: 0,
+      remaining: ms,
+    };
+    let set = realTimers.get(roomCode);
+    if (!set) {
+      set = new Set();
+      realTimers.set(roomCode, set);
+    }
+    set.add(h);
+    if (!realPausedRooms.has(roomCode)) scheduleRealTimer(h, ms);
+    return h;
   },
   clearTimer(h) {
-    if (h && h.kind === 'real') clearTimeout(h.timeout);
+    if (!h || h.kind !== 'real') return;
+    if (h.timeout) {
+      clearTimeout(h.timeout);
+      h.timeout = null;
+    }
+    realTimers.get(h.key)?.delete(h);
+  },
+  pauseRoom(roomCode) {
+    if (realPausedRooms.has(roomCode)) return;
+    realPausedRooms.add(roomCode);
+    const now = realClock.now();
+    for (const h of realTimers.get(roomCode) ?? []) {
+      if (!h.timeout) continue;
+      clearTimeout(h.timeout);
+      h.timeout = null;
+      h.remaining = Math.max(0, h.due - now);
+    }
+  },
+  resumeRoom(roomCode) {
+    if (!realPausedRooms.has(roomCode)) return;
+    realPausedRooms.delete(roomCode);
+    for (const h of realTimers.get(roomCode) ?? []) {
+      if (!h.timeout) scheduleRealTimer(h, h.remaining);
+    }
   },
 };
 
@@ -77,7 +140,9 @@ export function withFrozenNow<T>(fn: () => T): T {
 
 export interface VirtualClock extends Clock {
   advanceTo(t: number): void;
-  fireNext(): boolean;
+  // key задан → сработать должен ближайший таймер именно этого ключа
+  // (replay воспроизводит записанный порядок срабатываний по ключам).
+  fireNext(key?: string): boolean;
   pendingCount(): number;
 }
 
@@ -85,6 +150,8 @@ export function createVirtualClock(startMs: number): VirtualClock {
   let current = startMs;
   let created = 0;
   const queue: VirtualTimerHandle[] = [];
+  const pausedRooms = new Set<string>();
+  const pausedTimers = new Map<string, VirtualTimerHandle[]>();
   return {
     now: () => current,
     setTimer(roomCode, fn, ms) {
@@ -94,21 +161,59 @@ export function createVirtualClock(startMs: number): VirtualClock {
         order: created++,
         roomCode,
         fn,
+        remaining: ms,
       };
-      queue.push(handle);
+      if (pausedRooms.has(roomCode)) {
+        const list = pausedTimers.get(roomCode) ?? [];
+        list.push(handle);
+        pausedTimers.set(roomCode, list);
+      } else {
+        queue.push(handle);
+      }
       return handle;
     },
     clearTimer(h) {
       if (!h || h.kind !== 'virtual') return;
       const index = queue.indexOf(h);
-      if (index >= 0) queue.splice(index, 1);
+      if (index >= 0) {
+        queue.splice(index, 1);
+        return;
+      }
+      const list = pausedTimers.get(h.roomCode);
+      if (list) {
+        const i = list.indexOf(h);
+        if (i >= 0) list.splice(i, 1);
+      }
+    },
+    pauseRoom(roomCode) {
+      if (pausedRooms.has(roomCode)) return;
+      pausedRooms.add(roomCode);
+      const list = pausedTimers.get(roomCode) ?? [];
+      for (let i = queue.length - 1; i >= 0; i--) {
+        if (queue[i].roomCode !== roomCode) continue;
+        const [h] = queue.splice(i, 1);
+        h.remaining = Math.max(0, h.due - current);
+        list.unshift(h);
+      }
+      pausedTimers.set(roomCode, list);
+    },
+    resumeRoom(roomCode) {
+      if (!pausedRooms.has(roomCode)) return;
+      pausedRooms.delete(roomCode);
+      const list = pausedTimers.get(roomCode) ?? [];
+      pausedTimers.delete(roomCode);
+      for (const h of list) {
+        h.due = current + h.remaining;
+        queue.push(h);
+      }
     },
     advanceTo(t) {
       if (t > current) current = t;
     },
-    fireNext() {
+    fireNext(key?: string) {
       let best = -1;
       for (let i = 0; i < queue.length; i++) {
+        if (key !== undefined && queue[i].roomCode !== key) continue;
         if (
           best < 0 ||
           queue[i].due < queue[best].due ||
@@ -120,6 +225,9 @@ export function createVirtualClock(startMs: number): VirtualClock {
       if (best < 0) return false;
       const [handle] = queue.splice(best, 1);
       if (handle.due > current) current = handle.due;
+      // Как и realClock: хук до колбэка, чтобы in-process запись на
+      // виртуальных часах фиксировала срабатывания так же, как live.
+      timerFiredHook(handle.roomCode, current);
       handle.fn();
       return true;
     },

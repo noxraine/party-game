@@ -7,6 +7,8 @@ export interface Ack {
   code?: string;
   playerId?: string;
   peekRequest?: number | null;
+  // Только в ack room:create и только сокету-создателю: секрет возврата ведущего.
+  hostToken?: string;
 }
 
 export interface JoinPayload {
@@ -32,6 +34,11 @@ export interface PeekPayload {
 
 export interface CreatePayload {
   duration?: MatchDuration;
+}
+
+export interface ReclaimHostPayload {
+  code: string;
+  token: string;
 }
 
 export interface VotePayload {
@@ -61,6 +68,7 @@ export interface ProfitVotePayload {
 export interface ClientToServerEvents {
   'room:create': (payload: CreatePayload, ack: (res: Ack) => void) => void;
   'room:join': (payload: JoinPayload, ack: (res: Ack) => void) => void;
+  'room:reclaim_host': (payload: ReclaimHostPayload, ack: (res: Ack) => void) => void;
   'room:leave': () => void;
   'room:request_full_state': (ack?: (res: Ack) => void) => void;
   'game:start': (ack: (res: Ack) => void) => void;

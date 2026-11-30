@@ -1,4 +1,4 @@
-import { hashState } from '@party-game/shared';
+import { hashState, type Room } from '@party-game/shared';
 import {
   dispatch,
   disconnect,
@@ -22,7 +22,15 @@ export interface ReplayResult {
 export function replayLog(log: ReplayFile): ReplayResult {
   const clock = createVirtualClock(log.startedAt);
   setClock(clock);
-  initRooms({ onChange: () => {}, onClosed: () => {} });
+  // Комната может закрыться по grace во время replay: последнее закоммиченное
+  // состояние и есть то, что рекордер захешировал в final перед закрытием.
+  let lastRoom: Room | undefined;
+  initRooms({
+    onChange: (room) => {
+      if (room.code === log.code) lastRoom = room;
+    },
+    onClosed: () => {},
+  });
 
   const conns = new Map<string, Conn>();
   const connFor = (id: string): Conn => {
@@ -49,11 +57,18 @@ export function replayLog(log: ReplayFile): ReplayResult {
         event.payload,
         transport,
         event.event === 'room:create'
-          ? { forceRoom: { code: log.code, seed: log.seed } }
+          ? {
+              forceRoom: {
+                code: log.code,
+                seed: log.seed,
+                hostToken: log.hostToken,
+                hostGraceMs: log.hostGraceMs,
+              },
+            }
           : undefined,
       );
     } else if (event.kind === 'timer') {
-      if (!clock.fireNext()) {
+      if (!clock.fireNext(event.key)) {
         throw new Error(
           `расхождение таймеров: событие #${index} (t=${event.t}), очередь таймеров пуста`,
         );
@@ -65,7 +80,7 @@ export function replayLog(log: ReplayFile): ReplayResult {
   }
 
   if (log.final) clock.advanceTo(log.final.t);
-  const room = getRoom(log.code);
+  const room = getRoom(log.code) ?? lastRoom;
   if (!room) {
     throw new Error(`комната ${log.code} не восстановлена после replay`);
   }
