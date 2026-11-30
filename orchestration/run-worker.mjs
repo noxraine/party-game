@@ -429,7 +429,7 @@ async function main() {
       const t0 = Date.now();
       const results = await runChecks(checks, { quiet: true });
       it.checks_ms = Date.now() - t0;
-      it.checks = results.map((x) => ({ name: x.name, ok: x.ok, ms: x.ms }));
+      it.checks = results.map((x) => ({ name: x.name, ok: x.ok, ms: x.ms, ...(x.flaky ? { flaky: true } : {}) }));
       fs.writeFileSync(path.join(runDir, `checks-${iter}.log`), results.map((x) => `=== ${x.name} ${x.ok ? 'PASS' : 'FAIL'} ${x.ms}ms\n${x.out}`).join('\n\n'));
       const critRe = new RegExp(policy.global.criticalOutputRe, 'm');
       const crit = results.filter((x) => critRe.test(x.out));
@@ -449,7 +449,7 @@ async function main() {
         } else if (!x.ok) feedback.push(`check ${x.name} FAILED:\n${tail(x.out, 2500)}`);
       }
       if (expectFail.length && !['confirmed', 'not_reproduced'].includes(report.verdict)) feedback.push('investigation task: report.verdict must be "confirmed" or "not_reproduced"');
-      log(`iteration ${iter}: checks ${it.checks.map((c) => `${c.name}=${c.ok ? 'pass' : 'FAIL'}`).join(' ')} (${Math.round(it.checks_ms / 1000)}s)`);
+      log(`iteration ${iter}: checks ${it.checks.map((c) => `${c.name}=${c.ok ? (c.flaky ? 'pass(flaky)' : 'pass') : 'FAIL'}`).join(' ')} (${Math.round(it.checks_ms / 1000)}s)`);
     }
 
     if (!feedback.length && report) {
