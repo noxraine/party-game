@@ -8,6 +8,7 @@ import {
   setPlayerConnected,
 } from './rooms';
 import * as recorder from './replay/recorder';
+import { withFrozenNow } from './runtime';
 import * as focal from '../games/focal-points';
 import * as who from '../games/who-in-room';
 import * as pd from '../games/prisoners-dilemma';
@@ -60,7 +61,81 @@ function leaveCurrentRoom(conn: Conn, transport: Transport): void {
   conn.role = undefined;
 }
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+// Только проверка типов/формы payload: диапазоны и значения валидируют игры.
+function isValidPayload(event: CommandEvent, payload: unknown): boolean {
+  switch (event) {
+    case 'room:leave':
+    case 'room:request_full_state':
+    case 'game:start':
+    case 'game:next':
+    case 'game:reset':
+      return true;
+    case 'room:create':
+      // Рекордер пишет отсутствующий payload как null; replay передаёт его обратно.
+      return (
+        payload === undefined ||
+        payload === null ||
+        (isPlainObject(payload) &&
+          (payload.duration === undefined || typeof payload.duration === 'number'))
+      );
+    case 'room:join':
+      return (
+        isPlainObject(payload) &&
+        typeof payload.code === 'string' &&
+        (payload.name === undefined || typeof payload.name === 'string')
+      );
+    case 'focal:answer':
+      return isPlainObject(payload) && typeof payload.answer === 'string';
+    case 'who:vote':
+    case 'tragedy:peek':
+      return isPlainObject(payload) && typeof payload.targetId === 'string';
+    case 'pd:choose':
+      return isPlainObject(payload) && typeof payload.choice === 'string';
+    case 'fakeartist:draw':
+      return isPlainObject(payload) && typeof payload.image === 'string';
+    case 'fakeartist:vote':
+      return isPlainObject(payload) && Number.isFinite(payload.number);
+    case 'auction:bid':
+      return isPlainObject(payload) && Number.isFinite(payload.bid);
+    case 'tragedy:declare':
+    case 'tragedy:request':
+      return isPlainObject(payload) && Number.isFinite(payload.share);
+    case 'profit:vote':
+      return isPlainObject(payload) && typeof payload.accept === 'boolean';
+    case 'profit:propose':
+      return (
+        isPlainObject(payload) &&
+        Array.isArray(payload.shares) &&
+        payload.shares.every(
+          (s) =>
+            isPlainObject(s) &&
+            typeof s.playerId === 'string' &&
+            Number.isFinite(s.amount),
+        )
+      );
+  }
+}
+
 export function dispatch(
+  conn: Conn,
+  event: CommandEvent,
+  payload: any,
+  transport: Transport,
+  opts?: { forceRoom?: { code: string; seed: number } },
+): Ack {
+  return withFrozenNow(() => {
+    if (!isValidPayload(event, payload)) {
+      return { ok: false, error: 'Некорректные данные' };
+    }
+    return dispatchValidated(conn, event, payload, transport, opts);
+  });
+}
+
+function dispatchValidated(
   conn: Conn,
   event: CommandEvent,
   payload: any,
@@ -237,18 +312,20 @@ export function dispatch(
 }
 
 export function disconnect(conn: Conn, transport: Transport): void {
-  const { roomCode, playerId, role } = conn;
-  if (!roomCode) return;
-  if (role === 'host') {
-    recorder.finalize(roomCode);
-    destroyRoom(roomCode);
-  } else {
-    recorder.recordDisconnect(conn);
-    if (playerId) {
-      setPlayerConnected(roomCode, playerId, false);
-      focal.maybeEarlyReveal(roomCode);
-      fake.maybeEarlyDraw(roomCode);
-      profit.maybeEarlyVote(roomCode);
+  withFrozenNow(() => {
+    const { roomCode, playerId, role } = conn;
+    if (!roomCode) return;
+    if (role === 'host') {
+      recorder.finalize(roomCode);
+      destroyRoom(roomCode);
+    } else {
+      recorder.recordDisconnect(conn);
+      if (playerId) {
+        setPlayerConnected(roomCode, playerId, false);
+        focal.maybeEarlyReveal(roomCode);
+        fake.maybeEarlyDraw(roomCode);
+        profit.maybeEarlyVote(roomCode);
+      }
     }
-  }
+  });
 }

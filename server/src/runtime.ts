@@ -33,12 +33,16 @@ export function setTimerFiredHook(
   timerFiredHook = fn ?? (() => {});
 }
 
+let frozenNow: number | null = null;
+
 export const realClock: Clock = {
-  now: () => Date.now(),
+  now: () => frozenNow ?? Date.now(),
   setTimer(roomCode, fn, ms) {
     const timeout = setTimeout(() => {
-      timerFiredHook(roomCode, Date.now());
-      fn();
+      withFrozenNow(() => {
+        timerFiredHook(roomCode, realClock.now());
+        fn();
+      });
     }, ms);
     return { kind: 'real', timeout };
   },
@@ -55,6 +59,20 @@ export function setClock(c: Clock): void {
 
 export function getClock(): Clock {
   return clock;
+}
+
+// Рекордер и игровая логика в рамках одного dispatch/срабатывания таймера
+// должны видеть одно и то же время: иначе в replay все чтения равны
+// записанному t, а в live Date.now() сдвигается — хеш состояния расходится.
+// Вложенные вызовы используют значение внешнего; виртуальные часы детерминированы.
+export function withFrozenNow<T>(fn: () => T): T {
+  if (clock !== realClock || frozenNow !== null) return fn();
+  frozenNow = Date.now();
+  try {
+    return fn();
+  } finally {
+    frozenNow = null;
+  }
 }
 
 export interface VirtualClock extends Clock {

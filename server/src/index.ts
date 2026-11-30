@@ -3,6 +3,7 @@ import cors from 'cors';
 import express from 'express';
 import { Server, type Socket } from 'socket.io';
 import type {
+  Ack,
   ClientToServerEvents,
   Room,
   ServerToClientEvents,
@@ -115,52 +116,71 @@ function transportFor(socket: GameSocket): Transport {
   };
 }
 
+// Исключение в обработчике не должно убивать процесс: логируем и отвечаем ack.
+function handleCommand(
+  ack: ((res: Ack) => void) | undefined,
+  fn: () => Ack,
+): void {
+  try {
+    ack?.(fn());
+  } catch (err) {
+    console.error('socket command failed:', err);
+    ack?.({ ok: false, error: 'Внутренняя ошибка сервера' });
+  }
+}
+
 io.on('connection', (socket) => {
   socket.data.id = socket.id;
   const conn = socket.data;
   const transport = transportFor(socket);
 
   socket.on('room:create', (payload, ack) =>
-    ack(dispatch(conn, 'room:create', payload, transport)));
+    handleCommand(ack, () => dispatch(conn, 'room:create', payload, transport)));
   socket.on('room:join', (payload, ack) =>
-    ack(dispatch(conn, 'room:join', payload, transport)));
+    handleCommand(ack, () => dispatch(conn, 'room:join', payload, transport)));
   socket.on('room:leave', () => {
-    dispatch(conn, 'room:leave', undefined, transport);
+    handleCommand(undefined, () => dispatch(conn, 'room:leave', undefined, transport));
   });
   socket.on('room:request_full_state', (ack) =>
-    ack?.(dispatch(conn, 'room:request_full_state', undefined, transport)));
+    handleCommand(ack, () => dispatch(conn, 'room:request_full_state', undefined, transport)));
   socket.on('game:start', (ack) =>
-    ack(dispatch(conn, 'game:start', undefined, transport)));
+    handleCommand(ack, () => dispatch(conn, 'game:start', undefined, transport)));
   socket.on('game:next', (ack) =>
-    ack(dispatch(conn, 'game:next', undefined, transport)));
+    handleCommand(ack, () => dispatch(conn, 'game:next', undefined, transport)));
   socket.on('game:reset', (ack) =>
-    ack(dispatch(conn, 'game:reset', undefined, transport)));
+    handleCommand(ack, () => dispatch(conn, 'game:reset', undefined, transport)));
   socket.on('focal:answer', (payload, ack) =>
-    ack(dispatch(conn, 'focal:answer', payload, transport)));
+    handleCommand(ack, () => dispatch(conn, 'focal:answer', payload, transport)));
   socket.on('who:vote', (payload, ack) =>
-    ack(dispatch(conn, 'who:vote', payload, transport)));
+    handleCommand(ack, () => dispatch(conn, 'who:vote', payload, transport)));
   socket.on('pd:choose', (payload, ack) =>
-    ack(dispatch(conn, 'pd:choose', payload, transport)));
+    handleCommand(ack, () => dispatch(conn, 'pd:choose', payload, transport)));
   socket.on('fakeartist:draw', (payload, ack) =>
-    ack(dispatch(conn, 'fakeartist:draw', payload, transport)));
+    handleCommand(ack, () => dispatch(conn, 'fakeartist:draw', payload, transport)));
   socket.on('fakeartist:vote', (payload, ack) =>
-    ack(dispatch(conn, 'fakeartist:vote', payload, transport)));
+    handleCommand(ack, () => dispatch(conn, 'fakeartist:vote', payload, transport)));
   socket.on('profit:propose', (payload, ack) =>
-    ack(dispatch(conn, 'profit:propose', payload, transport)));
+    handleCommand(ack, () => dispatch(conn, 'profit:propose', payload, transport)));
   socket.on('profit:vote', (payload, ack) =>
-    ack(dispatch(conn, 'profit:vote', payload, transport)));
+    handleCommand(ack, () => dispatch(conn, 'profit:vote', payload, transport)));
   socket.on('auction:bid', (payload, ack) =>
-    ack(dispatch(conn, 'auction:bid', payload, transport)));
+    handleCommand(ack, () => dispatch(conn, 'auction:bid', payload, transport)));
   socket.on('tragedy:declare', (payload, ack) =>
-    ack(dispatch(conn, 'tragedy:declare', payload, transport)));
+    handleCommand(ack, () => dispatch(conn, 'tragedy:declare', payload, transport)));
   socket.on('tragedy:request', (payload, ack) =>
-    ack(dispatch(conn, 'tragedy:request', payload, transport)));
+    handleCommand(ack, () => dispatch(conn, 'tragedy:request', payload, transport)));
   socket.on('tragedy:peek', (payload, ack) =>
-    ack(dispatch(conn, 'tragedy:peek', payload, transport)));
+    handleCommand(ack, () => dispatch(conn, 'tragedy:peek', payload, transport)));
 
   socket.on('time:sync', (_clientTime, ack) => ack(Date.now()));
 
-  socket.on('disconnect', () => disconnect(conn, transport));
+  socket.on('disconnect', () => {
+    try {
+      disconnect(conn, transport);
+    } catch (err) {
+      console.error('socket disconnect failed:', err);
+    }
+  });
 });
 
 httpServer.listen(PORT, '0.0.0.0', () => {
