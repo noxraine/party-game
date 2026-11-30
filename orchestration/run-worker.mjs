@@ -84,22 +84,27 @@ function revertFiles(base, files) {
 
 // ---------- запуск qwen ----------
 function runQwen({ args, env, timeoutMs, runDir, n }) {
+  // stdout/stderr пишем прямо в файлы, а не в pipe: на 0.29.1 при выходе qwen большой
+  // JSON-вывод в pipe обрезался (~146 KB из сотен), и отчёт терялся.
+  const outPath = path.join(runDir, `qwen-${n}.json`);
+  const errPath = path.join(runDir, `qwen-${n}.stderr`);
+  const outFd = fs.openSync(outPath, 'w');
+  const errFd = fs.openSync(errPath, 'w');
   return new Promise((resolve) => {
     const started = Date.now();
-    const child = spawn(QWEN, args, { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = '';
-    let err = '';
-    child.stdout.on('data', (d) => (out += d));
-    child.stderr.on('data', (d) => (err += d));
+    const child = spawn(QWEN, args, { cwd: ROOT, env, stdio: ['ignore', outFd, errFd] });
     let killed = false;
     const t = setTimeout(() => { killed = true; child.kill('SIGTERM'); setTimeout(() => child.kill('SIGKILL'), 5000); }, timeoutMs);
-    child.on('close', (code, signal) => {
+    const done = (code, signal) => {
       clearTimeout(t);
-      fs.writeFileSync(path.join(runDir, `qwen-${n}.json`), out);
-      fs.writeFileSync(path.join(runDir, `qwen-${n}.stderr`), err);
+      fs.closeSync(outFd);
+      fs.closeSync(errFd);
+      const out = fs.readFileSync(outPath, 'utf8');
+      const err = fs.readFileSync(errPath, 'utf8');
       resolve({ code: code ?? (signal ? 128 : 1), signal, killed, out, err, ms: Date.now() - started });
-    });
-    child.on('error', (e) => { err += String(e); });
+    };
+    child.on('close', done);
+    child.on('error', (e) => { fs.appendFileSync(errPath, String(e)); });
   });
 }
 
@@ -121,6 +126,7 @@ function classifyQwen(r, parsed) {
   const text = `${r.err}\n${res?.result ?? ''}\n${res?.error ?? ''}`;
   if (r.killed) return { cls: 'transient', reason: 'wrapper watchdog killed qwen (wall-clock timeout)' };
   if (r.code === 0 && res && !res.is_error && res.structured_result) return { cls: 'ok' };
+  if (r.code === 0 && !res) return { cls: 'transient', reason: 'qwen exited 0 but stdout has no parsable result event (truncated output?)' };
   if (r.code === 55) {
     if (/wall/i.test(text)) return { cls: 'transient', reason: 'native --max-wall-time exceeded' };
     return { cls: 'correctable', reason: 'native --max-tool-calls budget exceeded: work in fewer, more targeted tool calls' };
@@ -267,6 +273,9 @@ async function main() {
   const writeGlobs = effectiveWrite(policy, task, role);
   const settingsPath = path.join(runDir, 'system-settings.json');
   fs.writeFileSync(settingsPath, JSON.stringify({
+    // Авто-память Qwen выключена: она подтягивала заметки из прошлых интерактивных сессий
+    // (например, «смоуки не запускай»), что противоречит контракту. Память — только в репо.
+    memory: { enableManagedAutoMemory: false, enableManagedAutoDream: false, enableAutoSkill: false },
     hooks: {
       PreToolUse: [{
         matcher: 'run_shell_command|write_file|edit|notebook_edit',
