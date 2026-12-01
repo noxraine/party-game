@@ -223,11 +223,11 @@
   "candidates": [
     {
       "id": "current",
-      "label": "30N + gap/2 (baseline)"
+      "label": "85·√N + gap/2 (production, t27u)"
     },
     {
-      "id": "sqrt85",
-      "label": "85·√N + gap/2 (sublinear)"
+      "id": "linear30",
+      "label": "30N + gap/2 (old linear baseline)"
     },
     {
       "id": "sqrt100",
@@ -247,12 +247,32 @@
     "expected": 0.913,
     "ok": true
   },
+  "sampledCurrentChecks": [
+    {
+      "key": "sampled/N=4",
+      "expected": 0.445,
+      "share": 0.445,
+      "ok": true
+    },
+    {
+      "key": "sampled/N=6",
+      "expected": 0.565,
+      "share": 0.565,
+      "ok": true
+    },
+    {
+      "key": "sampled/N=8",
+      "expected": 0.603,
+      "share": 0.603,
+      "ok": true
+    }
+  ],
   "currentRecomputeMismatches": 0,
   "summary": {
     "sampled/N=4": {
       "matches": 1000,
-      "currentExploded": 709,
-      "currentShare": 0.709,
+      "currentExploded": 445,
+      "currentShare": 0.445,
       "gapMean": 7.227,
       "gapMin": 0,
       "gapMax": 52,
@@ -261,12 +281,12 @@
       "totalMax": 400,
       "byCandidate": {
         "current": {
-          "exploded": 709,
-          "share": 0.709
-        },
-        "sqrt85": {
           "exploded": 445,
           "share": 0.445
+        },
+        "linear30": {
+          "exploded": 709,
+          "share": 0.709
         },
         "sqrt100": {
           "exploded": 316,
@@ -284,8 +304,8 @@
     },
     "sampled/N=6": {
       "matches": 1000,
-      "currentExploded": 625,
-      "currentShare": 0.625,
+      "currentExploded": 565,
+      "currentShare": 0.565,
       "gapMean": 7.61,
       "gapMin": 0,
       "gapMax": 44,
@@ -294,12 +314,12 @@
       "totalMax": 564,
       "byCandidate": {
         "current": {
-          "exploded": 625,
-          "share": 0.625
-        },
-        "sqrt85": {
           "exploded": 565,
           "share": 0.565
+        },
+        "linear30": {
+          "exploded": 625,
+          "share": 0.625
         },
         "sqrt100": {
           "exploded": 379,
@@ -330,7 +350,7 @@
           "exploded": 603,
           "share": 0.603
         },
-        "sqrt85": {
+        "linear30": {
           "exploded": 603,
           "share": 0.603
         },
@@ -363,7 +383,7 @@
           "exploded": 913,
           "share": 0.913
         },
-        "sqrt85": {
+        "linear30": {
           "exploded": 913,
           "share": 0.913
         },
@@ -383,5 +403,5 @@
     }
   },
   "matches": 4000,
-  "elapsedMs": 1204
+  "elapsedMs": 1112
 }

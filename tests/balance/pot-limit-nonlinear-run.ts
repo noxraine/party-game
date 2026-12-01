@@ -9,8 +9,11 @@
 // Играет настоящие матчи движком ./engine (виртуальные часы, server/games),
 // 5 opening'ов × 200 сидов на каждое N ∈ {4,6,8}. Стратегии сэмплируются из
 // пула 8 типов с возвращением (протокол един для всех N). Дополнительно
-// N=8 с фиксированным составом match-flow — калибровка (91.3%).
-// Взрыв пересчитывается для кандидатных формул БЕЗ правки продакшн-кода.
+// N=8 с фиксированным составом match-flow — калибровка (91.3%: L(8)≈240.4
+// у 85·√N почти совпадает с 240 у старой линейной 30N).
+// 'current' — продакшн-формула 85·√N + gap/2 (t27u); старая линейная 30N+gap/2
+// сохранена кандидатом linear30 для сравнения. Взрыв пересчитывается для
+// кандидатных формул БЕЗ правки продакшн-кода.
 // Артефакты: docs/balance/sim/pot-limit-nonlinear.csv / .json
 // (каталог можно переопределить env BALANCE_SIM_OUT_DIR, как в run.ts).
 import fs from 'node:fs';
@@ -66,8 +69,8 @@ interface Candidate {
   fn: (n: number, gap: number) => number;
 }
 const CANDIDATES: Candidate[] = [
-  { id: 'current', label: '30N + gap/2 (baseline)', fn: (n, g) => 30 * n + g / 2 },
-  { id: 'sqrt85', label: '85·√N + gap/2 (sublinear)', fn: (n, g) => 85 * Math.sqrt(n) + g / 2 },
+  { id: 'current', label: '85·√N + gap/2 (production, t27u)', fn: (n, g) => 85 * Math.sqrt(n) + g / 2 },
+  { id: 'linear30', label: '30N + gap/2 (old linear baseline)', fn: (n, g) => 30 * n + g / 2 },
   { id: 'sqrt100', label: '100·√N + gap/2 (sublinear)', fn: (n, g) => 100 * Math.sqrt(n) + g / 2 },
   { id: 'pow15_12', label: '12·N^1.5 + gap/2 (superlinear)', fn: (n, g) => 12 * Math.pow(n, 1.5) + g / 2 },
   { id: 'quad45', label: '4.5·N² + gap/2 (superlinear)', fn: (n, g) => 4.5 * n * n + g / 2 },
@@ -255,9 +258,23 @@ function main(): void {
     };
   }
 
-  // Калибровка: fixed N=8 current share ≈ 0.913.
+  // Калибровка: fixed N=8 current share ≈ 0.913 (L(8)≈240.4, как у линейной 240).
   const fixedShare = summary['fixed/N=8']?.currentShare ?? -1;
   const calibrationOk = Math.abs(fixedShare - 0.913) < 0.02;
+
+  // Ориентиры sampled current из исследования нелинейного лимита (доли бывшего
+  // кандидата sqrt85, ставшего продакшн-формулой): N=4/6/8 ≈ 44.5/56.5/60.3%.
+  // Сиды детерминированы, допуск — только на округление долей.
+  const SAMPLED_EXPECTED: Record<string, number> = {
+    'sampled/N=4': 0.445,
+    'sampled/N=6': 0.565,
+    'sampled/N=8': 0.603,
+  };
+  const sampledChecks = Object.entries(SAMPLED_EXPECTED).map(([key, expected]) => {
+    const actual = summary[key]?.currentShare ?? -1;
+    return { key, expected, share: actual, ok: Math.abs(actual - expected) < 0.02 };
+  });
+  const sampledOk = sampledChecks.every((c) => c.ok);
 
   // CSV.
   const headers = ['seed', 'n', 'opening', 'composition', 'strategies', 'gap', 'totalRequests', 'explodedCurrent',
@@ -282,6 +299,7 @@ function main(): void {
     pool: POOL,
     candidates: CANDIDATES.map((c) => ({ id: c.id, label: c.label })),
     calibration: { fixedN8CurrentShare: fixedShare, expected: 0.913, ok: calibrationOk },
+    sampledCurrentChecks: sampledChecks,
     currentRecomputeMismatches: recomputeMismatches.length,
     summary,
     matches: records.length,
@@ -290,6 +308,9 @@ function main(): void {
   fs.writeFileSync(path.join(OUT_DIR, 'pot-limit-nonlinear.json'), JSON.stringify(json, null, 2) + '\n');
 
   console.log(`\nCalibration fixed N=8: ${(fixedShare * 100).toFixed(1)}% (expected ~91.3%, ok=${calibrationOk})`);
+  for (const c of sampledChecks) {
+    console.log(`Sampled ${c.key} current: ${(c.share * 100).toFixed(1)}% (expected ~${(c.expected * 100).toFixed(1)}%, ok=${c.ok})`);
+  }
   for (const [key, ss] of Object.entries(summary)) {
     console.log(`\n${key} (${ss.matches} matches, gap mean=${ss.gapMean.toFixed(1)}, total mean=${ss.totalMean.toFixed(1)}):`);
     for (const c of CANDIDATES) {
@@ -304,6 +325,10 @@ function main(): void {
   }
   if (!calibrationOk) {
     console.error('CALIBRATION MISMATCH — investigate before trusting candidate results');
+    process.exit(1);
+  }
+  if (!sampledOk) {
+    console.error('SAMPLED CURRENT SHARE MISMATCH — детерминированные доли разошлись с исследованием');
     process.exit(1);
   }
   console.log('POT-LIMIT NONLINEAR RUN PASSED');
