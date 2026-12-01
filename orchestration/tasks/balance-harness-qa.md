@@ -4,6 +4,7 @@ role: qa-engineer
 allowed_paths:
   - tests/balance/**
   - tests/lib/**
+  - docs/balance/sim/**
 allow_shared: false
 allow_balance: false
 checks:

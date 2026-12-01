@@ -35,7 +35,7 @@
     },
     "qa-engineer": {
       "active": true,
-      "write": ["tests/**", "server/scripts/smoke*", "server/src/replay/**", "docs/replays/**"],
+      "write": ["tests/**", "server/scripts/smoke*", "server/src/replay/**", "docs/replays/**", "docs/balance/sim/**"],
       "shell": true,
       "maxWallTime": "15m",
       "maxToolCalls": 60,
