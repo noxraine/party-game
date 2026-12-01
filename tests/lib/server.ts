@@ -31,7 +31,12 @@ export interface TestServer {
   stop(): void;
 }
 
-export async function startSeededServer(seed: number): Promise<TestServer> {
+// extraEnv — дополнительные переменные сервера (например PLAYER_GRACE_MS);
+// существующие вызовы с одним сидом не меняются.
+export async function startSeededServer(
+  seed: number,
+  extraEnv?: Record<string, string>,
+): Promise<TestServer> {
   const port = await freePort();
   const replayDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gurt-seeded-'));
   const child = spawn(TSX, ['server/src/index.ts'], {
@@ -41,6 +46,7 @@ export async function startSeededServer(seed: number): Promise<TestServer> {
       PORT: String(port),
       SERVER_SEED: String(seed),
       REPLAY_RECORD_DIR: replayDir,
+      ...extraEnv,
     },
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
