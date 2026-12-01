@@ -6,6 +6,7 @@ import {
   FOCAL_REVEAL_DURATION_MS,
   INSIGHTS_MAJORITY,
   INSIGHTS_PARTICIPATION,
+  INSIGHTS_TIE,
   QUESTIONS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
@@ -214,12 +215,13 @@ function groupAnswers(roomAnswers: Map<string, string>): FocalGroup[] {
     }
   }
   const maxCount = Math.max(0, ...groups.map((g) => g.playerIds.length));
+  const leaderCount = groups.filter((g) => g.playerIds.length === maxCount).length;
   return groups
     .map((g) => ({
       canonical: g.canonical,
       playerIds: g.playerIds,
       count: g.playerIds.length,
-      majority: maxCount >= 2 && g.playerIds.length === maxCount,
+      majority: maxCount >= 2 && leaderCount === 1 && g.playerIds.length === maxCount,
     }))
     .sort((a, b) => b.count - a.count);
 }
@@ -230,9 +232,15 @@ function reveal(code: string): void {
   clearTimers(code);
 
   const groups = groupAnswers(answers.get(code) ?? new Map());
+  const maxCount = Math.max(0, ...groups.map((g) => g.count));
+  const tie = maxCount >= 2 && groups.filter((g) => g.count === maxCount).length > 1;
   const earned = new Map<string, number>();
   for (const group of groups) {
-    const points = group.majority ? INSIGHTS_MAJORITY : INSIGHTS_PARTICIPATION;
+    const points = group.majority
+      ? INSIGHTS_MAJORITY
+      : tie && group.count === maxCount
+        ? INSIGHTS_TIE
+        : INSIGHTS_PARTICIPATION;
     for (const playerId of group.playerIds) earned.set(playerId, points);
   }
 
@@ -261,7 +269,7 @@ export function resetToLobby(code: string): Room | undefined {
   answers.delete(code);
   return updateRoom(code, (r) => ({
     ...r,
-    players: r.players.map((p) => ({ ...p, score: 0 })),
+    players: r.players.map((p) => ({ ...p, score: 0, insights: 0, artifact: null })),
     game: {
       phase: 'lobby',
       round: 0,

@@ -134,6 +134,7 @@ export interface PdPlayerResult {
 export interface PdSubroundResult {
   readonly results: readonly PdPlayerResult[];
   readonly betrayerIds: readonly string[];
+  readonly betrayerCount: number;
 }
 
 export interface PdState {
@@ -241,6 +242,8 @@ export const FOCAL_REVEAL_DURATION_MS = 12_000;
 export const FOCAL_EARLY_REVEAL_DELAY_MS = 2_000;
 export const INSIGHTS_MAJORITY = 10;
 export const INSIGHTS_PARTICIPATION = 1;
+// черновик, ждёт утверждения владельца; стоят текущие значения
+export const INSIGHTS_TIE = 10;
 
 export const AUCTION_DURATION_MS = 20_000;
 export const AUCTION_REVEAL_DURATION_MS = 8_000;
@@ -250,6 +253,11 @@ export const TRAGEDY_REQUEST_DURATION_MS = 20_000;
 export const TRAGEDY_EARLY_DELAY_MS = 2_000;
 export const ARTIFACT_CAPITAL_VALUE = 15;
 export const RACCOON_SHARE_PERCENT = 20;
+// Лимит котла: BASE + PER_PLAYER * N + gap * GAP_FACTOR (gap = max−min инсайтов).
+// черновик, ждёт утверждения владельца; стоят текущие значения
+export const POT_LIMIT_BASE = 100;
+export const POT_LIMIT_PER_PLAYER = 0;
+export const POT_LIMIT_GAP_FACTOR = 0.5;
 
 export const WHO_VOTE_DURATION_MS = 20_000;
 export const WHO_REVEAL_DURATION_MS = 12_000;
@@ -258,12 +266,27 @@ export const WHO_PENALTY = 5;
 export const WHO_BONUS = 5;
 
 export const PD_CHOICE_DURATION_MS = 15_000;
-export const PD_INTERMISSION_DURATION_MS = 5_000;
+// Публичное обсуждение между подраундами (утверждённая длительность фазы).
+export const PD_INTERMISSION_DURATION_MS = 30_000;
 export const PD_REVEAL_DURATION_MS = 12_000;
 export const PD_EARLY_DELAY_MS = 2_000;
 export const PD_SECOND_MULTIPLIER = 1.5;
+// Полосы выплат по числу предателей k: k=0; k=1; k=2; 3≤k≤N−1; k=N.
+// черновик, ждёт утверждения владельца; стоят текущие значения
+export const PD_K0_ALL_COOPERATE = 5;
+export const PD_K1_BETRAYER = 15;
+export const PD_K1_COOPERATOR = -5;
+export const PD_K2_BETRAYER = 8;
+export const PD_K2_COOPERATOR = -8;
+export const PD_KMANY_BETRAYER = 8;
+export const PD_KMANY_COOPERATOR = -8;
+export const PD_KALL_BETRAY = -3;
 
 export const PROFIT_POOL = 30;
+// Порог принятия: acceptCount * DENOMINATOR >= participants * NUMERATOR.
+// черновик, ждёт утверждения владельца; стоят текущие значения
+export const PROFIT_ACCEPT_NUMERATOR = 1;
+export const PROFIT_ACCEPT_DENOMINATOR = 2;
 export const PROFIT_DICTATE_DURATION_MS = 30_000;
 export const PROFIT_PROPOSAL_DURATION_MS = 8_000;
 export const PROFIT_VOTE_DURATION_MS = 20_000;

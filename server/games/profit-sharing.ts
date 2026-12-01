@@ -1,5 +1,7 @@
 import type { ProfitShare, Room } from '@party-game/shared';
 import {
+  PROFIT_ACCEPT_DENOMINATOR,
+  PROFIT_ACCEPT_NUMERATOR,
   PROFIT_DICTATE_DURATION_MS,
   PROFIT_EARLY_DELAY_MS,
   PROFIT_POOL,
@@ -18,8 +20,8 @@ interface RoundData {
 }
 
 const rounds = new Map<string, RoundData>();
-// Ротация диктатора переживает game:reset в той же комнате; сбрасывается
-// только при закрытии комнаты (forgetRoom).
+// Указатель ротации диктатора живёт в рамках матча: game:reset и закрытие
+// комнаты вызывают forgetRoom, после чего первый диктатор выбирается заново.
 const nextDictators = new Map<string, string>();
 const dictateTimers = new Map<string, TimerHandle>();
 const proposalTimers = new Map<string, TimerHandle>();
@@ -57,7 +59,16 @@ export function getDictatorId(code: string): string | null {
 
 function pickDictator(code: string, room: Room, connected: readonly { id: string }[]): string {
   const next = nextDictators.get(code);
-  if (next && connected.some((p) => p.id === next)) return next;
+  if (next) {
+    if (connected.some((p) => p.id === next)) return next;
+    // Указатель есть, но игрок отключён/удалён: идём по кругу от него
+    // (включительно) до первого подключённого, без случайного перевыбора.
+    const start = Math.max(0, room.players.findIndex((p) => p.id === next));
+    for (let i = 0; i < room.players.length; i++) {
+      const candidate = room.players[(start + i) % room.players.length];
+      if (candidate.connected) return candidate.id;
+    }
+  }
   return connected[Math.floor(roomRandom(code) * connected.length)].id;
 }
 
@@ -156,9 +167,9 @@ export function submitProposal(
     }
     byId.set(share.playerId, share.amount);
   }
-  const playerIds = room.players.map((p) => p.id);
+  const playerIds = round.participantIds;
   if (byId.size !== playerIds.length || !playerIds.every((id) => byId.has(id))) {
-    return { ok: false, error: 'Учти всех игроков комнаты ровно один раз' };
+    return { ok: false, error: 'Учти всех подключённых участников ровно один раз' };
   }
   const total = [...byId.values()].reduce((sum, amount) => sum + amount, 0);
   if (total !== PROFIT_POOL) {
@@ -275,9 +286,11 @@ function endVoting(code: string): void {
   if (!room || room.game.phase !== 'profit_voting' || !room.game.profit) return;
   const round = rounds.get(code);
   if (!round || !round.proposal) return;
-  // Принято, если «за» не меньше половины участников; молчание — не «за».
+  // Принято, если «за» не меньше порога PROFIT_ACCEPT_*; молчание — не «за».
   const acceptCount = [...round.votes.values()].filter(Boolean).length;
-  const accepted = acceptCount * 2 >= round.participantIds.length;
+  const accepted =
+    acceptCount * PROFIT_ACCEPT_DENOMINATOR >=
+    round.participantIds.length * PROFIT_ACCEPT_NUMERATOR;
   finishRound(code, accepted);
 }
 

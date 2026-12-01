@@ -21,7 +21,8 @@ const states = [null, null, null];
 sockets.forEach((s, i) => s.on('room:state', (st) => (states[i] = st)));
 const names = ['Лиса', 'Ёж', 'Сова'];
 
-// Одна комната на весь тест: ротация диктатора должна пережить game:reset.
+// Одна комната на весь тест: game:reset обнуляет банки и указатель диктатора,
+// после сброса первый диктатор выбирается заново.
 const created = await emit(host, 'room:create', { duration: 30 });
 assert(created.ok, `комната ${created.code}`);
 const ids = [];
@@ -65,7 +66,6 @@ const left = hostState.game.timerEndsAt - hostState.game.serverTime;
 assert(left > 28000 && left <= 30000, `таймер диктатора 30с (${left}ms)`);
 const dictIdx = findDictator();
 const firstDictatorId = ids[dictIdx];
-const expectedNextId = ids[(dictIdx + 1) % 3];
 const dictSocket = sockets[dictIdx];
 const otherSocket = sockets[(dictIdx + 1) % 3];
 let before = ids.map(insightsOf);
@@ -124,16 +124,20 @@ assert(
 await emit(host, 'game:reset');
 await wait(150);
 assert(hostState.game.profit === null, 'сброс очищает profit');
+assert(
+  hostState.players.every((p) => p.insights === 0 && p.score === 0 && p.artifact === null),
+  'сброс обнуляет insights, score и артефакты',
+);
 
-// ===== Сценарий 2: ротация диктатора + все отклоняют, пул сгорает =====
+// ===== Сценарий 2: после сброса диктатор выбирается заново + все отклоняют, пул сгорает =====
 await waitForProfitRound();
 const dictIdx2 = findDictator();
-assert(
-  ids[dictIdx2] === expectedNextId,
-  `ротация: новый диктатор — следующий по кругу (${names[(dictIdx + 1) % 3]})`,
-);
 const dictSocket2 = sockets[dictIdx2];
 before = ids.map(insightsOf);
+assert(
+  before.every((v) => v === 10),
+  'банк нового матча = только фокальный раунд (10), прошлый матч не наследуется',
+);
 const greedy = ids.map((id) => ({
   playerId: id,
   amount: id === ids[dictIdx2] ? 30 : 0,
@@ -151,7 +155,7 @@ assert(hostState.game.phase === 'profit_results', 'результаты откл
 profit = hostState.game.profit;
 assert(profit.accepted === false, 'предложение отклонено');
 assert(profit.acceptCount === 0 && profit.rejectCount === 3, 'голоса 0:3');
-assert(profit.dictatorId === expectedNextId, 'диктатор раскрыт: ротация подтверждена');
+assert(profit.dictatorId === ids[dictIdx2], 'диктатор раскрыт верно');
 after = ids.map(insightsOf);
 assert(after.every((v, i) => v === before[i]), 'все Инсайты сгорели — никто ничего не получил');
 await wait(12500);
