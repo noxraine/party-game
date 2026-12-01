@@ -39,11 +39,11 @@
       "detail": "субраунд 1: 5/-3, субраунд 2 (×1.5): 8/-5; score = amount2"
     },
     {
-      "id": "reset-preserves-bank",
-      "kind": "design",
-      "status": "escalate",
-      "detail": "game:reset сохранил insights и артефакты в 20/20 прогонов — вопрос владельцу: банк должен обнуляться?"
+      "id": "reset-zeroes-bank-and-artifacts",
+      "kind": "code",
+      "status": "pass",
+      "detail": "game:reset обнулил insights/score/артефакты во всех 20 прогонах, второй раунд платит с нуля"
     }
   ],
-  "verdict": "escalate"
+  "verdict": "pass"
 }

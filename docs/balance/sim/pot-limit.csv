@@ -99,12 +99,13 @@ pot-limit,formula,8,15,10,107.5,107.5,,,,,
 pot-limit,formula,8,15,110,107.5,107.5,,,,,
 pot-limit,formula,4,0,0,100,100,,,,,
 pot-limit,formula,2,100,0,150,150,,,,,
-pot-limit,formula,0,0,,100,100,,,,,
+pot-limit,formula,0,0,,0,0,,,,,
 pot-limit,boundary,8,,,100,,8×12 gap0,96,false,,
 pot-limit,boundary,8,,,100,,8×13 gap0,104,true,,
 pot-limit,boundary,4,,,100,,total==limit,100,false,,
 pot-limit,boundary,2,,,102.5,,gap5 total 102 ≤ 102.5,102,false,,
 pot-limit,boundary,2,,,102.5,,gap5 total 103 > 102.5,103,true,,
+pot-limit,boundary,4,,,100,,нулевая сумма запросов,0,true,,
 pot-limit,bots,4,0,,100,,,100,false,20261201,fair
 pot-limit,bots,4,0,,100,,,100,false,20261202,fair
 pot-limit,bots,4,0,,100,,,100,false,20261203,fair

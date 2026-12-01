@@ -5,6 +5,7 @@ import { Server, type Socket } from 'socket.io';
 import type {
   Ack,
   ClientToServerEvents,
+  PdSubroundResult,
   Room,
   ServerToClientEvents,
 } from '@party-game/shared';
@@ -14,6 +15,7 @@ import { getClock } from './runtime';
 import { disconnect, dispatch, type Conn, type Transport } from './commands';
 import * as recorder from './replay/recorder';
 import * as fake from '../games/fake-artist';
+import * as pd from '../games/prisoners-dilemma';
 import * as profit from '../games/profit-sharing';
 
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, Conn>;
@@ -34,6 +36,23 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents, never, Conn>(
 
 const roomSeq = new Map<string, number>();
 
+// Имена предателей не раскрываются никому и никогда: хост видит только
+// betrayerCount, игрок — только свою строку результата и betrayerCount.
+function pdSubroundView(
+  sub: PdSubroundResult | null,
+  viewerId: string | undefined,
+): PdSubroundResult | null {
+  if (!sub) return null;
+  return {
+    ...sub,
+    betrayerIds: [],
+    results:
+      viewerId === undefined
+        ? []
+        : sub.results.filter((r) => r.playerId === viewerId),
+  };
+}
+
 function viewFor(room: Room, socket: GameSocket): Room {
   const viewerId = socket.data.playerId;
   const fakeId = fake.getFakeId(room.code);
@@ -44,15 +63,39 @@ function viewFor(room: Room, socket: GameSocket): Room {
   const seeWord =
     viewerId !== undefined &&
     (room.game.phase === 'fake_artist_results' || viewerId !== fakeId);
+  // Пока дилемма не завершена, чужие банки и score не должны выдавать
+  // предателей: показываем инсайты до начала мини-игры и score 0.
+  const hidePdBanks =
+    room.game.phase === 'pd_intermission' ||
+    room.game.phase === 'pd_subround2' ||
+    room.game.phase === 'pd_reveal';
+  const pdBase = hidePdBanks ? pd.getBaseInsights(room.code) : undefined;
+  const pdPaid = (playerId: string): number =>
+    (room.game.pd?.first?.results.find((r) => r.playerId === playerId)?.amount ?? 0) +
+    (room.game.pd?.second?.results.find((r) => r.playerId === playerId)?.amount ?? 0);
   return {
     ...room,
-    players: room.players.map((p) =>
-      p.id === viewerId ? p : { ...p, artifact: null },
-    ),
+    players: room.players.map((p) => {
+      if (p.id === viewerId) return p;
+      const other = { ...p, artifact: null };
+      if (!hidePdBanks) return other;
+      return {
+        ...other,
+        score: 0,
+        insights: pdBase?.get(p.id) ?? Math.max(0, p.insights - pdPaid(p.id)),
+      };
+    }),
     game: {
       ...room.game,
       fakeArtist: room.game.fakeArtist
         ? { ...room.game.fakeArtist, word: seeWord ? fakeWord : null }
+        : null,
+      pd: room.game.pd
+        ? {
+            ...room.game.pd,
+            first: pdSubroundView(room.game.pd.first, viewerId),
+            second: pdSubroundView(room.game.pd.second, viewerId),
+          }
         : null,
       profit:
         room.game.profit &&

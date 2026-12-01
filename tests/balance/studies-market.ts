@@ -1,6 +1,12 @@
 // Исследования рынка: auction, pot-limit, tragedy-collusion.
 // Лимит/победитель/сгорание считает код server/games; фикстуры — ручные.
-import { ARTIFACT_CAPITAL_VALUE, type Player } from '@party-game/shared';
+import {
+  ARTIFACT_CAPITAL_VALUE,
+  POT_LIMIT_BASE,
+  POT_LIMIT_GAP_FACTOR,
+  POT_LIMIT_PER_PLAYER,
+  type Player,
+} from '@party-game/shared';
 import { calculateAdaptiveLimit } from '../../server/games/tragedy-of-commons';
 import {
   BASE_SEED,
@@ -141,7 +147,10 @@ export function studyPotLimit(): StudyResult {
 
   function expectLimit(insights: number[], label: string): number {
     const gap = insights.length === 0 ? 0 : Math.max(...insights) - Math.min(...insights);
-    const expected = 100 + gap / 2;
+    // Формула из констант; пустой список игроков → лимит 0.
+    const expected = insights.length === 0
+      ? 0
+      : POT_LIMIT_BASE + POT_LIMIT_PER_PLAYER * insights.length + gap * POT_LIMIT_GAP_FACTOR;
     const actual = calculateAdaptiveLimit(fakePlayers(insights));
     if (actual !== expected) formulaMismatches.push(`${label}: ${actual} != ${expected}`);
     rows.push({ study: 'pot-limit', kind: 'formula', n: insights.length, gap, min: insights.length ? Math.min(...insights) : null, limit: actual, expected });
@@ -159,8 +168,10 @@ export function studyPotLimit(): StudyResult {
   expectLimit([0, 0, 0, 0], 'все 0');
   expectLimit([0, 100], 'один 0 и один 100');
   expectLimit([], 'пустой список');
-  addThreshold(thresholds, 'formula-100-plus-gap-half', 'code', formulaMismatches.length === 0,
-    formulaMismatches.length === 0 ? 'лимит = 100 + gap/2 на всех фикстурах, не зависит от N и сдвига банков' : formulaMismatches.slice(0, 5).join('; '));
+  addThreshold(thresholds, 'formula-from-constants', 'code', formulaMismatches.length === 0,
+    formulaMismatches.length === 0
+      ? `лимит = BASE + PER_PLAYER*N + gap*GAP_FACTOR (${POT_LIMIT_BASE}/${POT_LIMIT_PER_PLAYER}/${POT_LIMIT_GAP_FACTOR} → 100 + gap/2), пустой список → 0, не зависит от сдвига банков`
+      : formulaMismatches.slice(0, 5).join('; '));
 
   // Границы взрыва через настоящий resolve.
   let boundaryOk = true;
@@ -170,6 +181,7 @@ export function studyPotLimit(): StudyResult {
     { n: 4, insights: Array(4).fill(10), requests: Array(4).fill(25), exploded: false, label: 'total==limit' },
     { n: 2, insights: [10, 15], requests: [100, 2], exploded: false, label: 'gap5 total 102 ≤ 102.5' },
     { n: 2, insights: [10, 15], requests: [100, 3], exploded: true, label: 'gap5 total 103 > 102.5' },
+    { n: 4, insights: Array(4).fill(10), requests: Array(4).fill(0), exploded: true, label: 'нулевая сумма запросов' },
   ];
   for (const c of boundaryCases) {
     const r = makeRoom(BASE_SEED, c.n, { entryPhase: 'auction_reveal', seats: c.insights.map((v) => ({ insights: v })) });
@@ -177,13 +189,15 @@ export function studyPotLimit(): StudyResult {
       const state = playTragedy(r, c.requests, c.requests);
       const exploded = state.game.tragedy?.exploded;
       if (exploded !== c.exploded) boundaryOk = false;
+      // Сумма запросов 0 → взрыв без победителя (не мин. effectiveRequest).
+      if (c.requests.every((x) => x === 0) && state.game.tragedy?.winnerId !== null) boundaryOk = false;
       rows.push({ study: 'pot-limit', kind: 'boundary', label: c.label, n: c.n, limit: state.game.tragedy?.limit ?? null, total: state.game.tragedy?.totalRequests ?? null, exploded: exploded === true });
     } finally {
       destroySimRoom(r.code);
     }
   }
   addThreshold(thresholds, 'explode-boundaries', 'code', boundaryOk,
-    '8×12 не взрывает, 8×13 взрывает, total==limit не взрыв, нечётный gap (102.5) обработан');
+    '8×12 не взрывает, 8×13 взрывает, total==limit не взрыв, нечётный gap (102.5) обработан, сумма 0 → взрыв и winnerId null');
 
   // Боты: 200 сидов × N × профиль × gap.
   const seedList = seeds(200);
@@ -308,11 +322,15 @@ export function studyTragedyCollusion(): StudyResult {
       explodeByProfile.set(profileId, flags);
 
       // Инварианты победителя по коду.
+      const totalRequests = tragedy?.totalRequests ?? 0;
       if (!exploded) {
         // Капитал до переводов енота: переводы меняют insights уже после выбора победителя.
         const winnerIdx = winnerId ? r.ids.indexOf(winnerId) : -1;
         if (winnerIdx < 0 || capitals[winnerIdx] !== maxCapital) violations.push(`seed=${seed} ${profileId}: без взрыва победил не макс. капитал`);
         if (strictLeader) leaderWins.push(winnerId === r.ids[leaderIdx]);
+      } else if (totalRequests === 0) {
+        // Все промолчали: котёл взрывается, победителя нет (даже со щитом).
+        if (winnerId !== null) violations.push(`seed=${seed} ${profileId}: сумма запросов 0, но winnerId не null`);
       } else {
         const shielded = state.players.filter((p) => p.artifact === 'shield_chaos');
         const candidates = shielded.length > 0 ? shielded : state.players;
@@ -326,8 +344,7 @@ export function studyTragedyCollusion(): StudyResult {
       }
 
       if (profileId === 'all-zero' && !artifact) {
-        if (exploded) allZeroOk = false;
-        if (start === 'leader20' && winnerId !== r.ids[0]) allZeroOk = false;
+        if (!exploded || winnerId !== null) allZeroOk = false;
       }
       if (profileId === 'greedy' && !artifact && !exploded) greedyAlwaysExplodes = false;
       if (artifact === 'double_request') {
@@ -384,17 +401,15 @@ export function studyTragedyCollusion(): StudyResult {
     cheapTalkOk = outcomes[0] === outcomes[1];
   }
 
-  addThreshold(thresholds, 'all-zero-never-explodes-leader-wins', 'code', allZeroOk,
-    'all-zero: взрывов 0, при строгом лидерстве капитала лидер выигрывает 100%');
+  addThreshold(thresholds, 'all-zero-explodes-no-winner', 'code', allZeroOk,
+    'all-zero: сумма запросов 0 → взрыв и winnerId null во всех прогонах, включая строгого лидера капитала');
   addThreshold(thresholds, 'greedy-always-explodes-n4plus', 'code', greedyAlwaysExplodes,
     'все greedy при N≥4: взрыв 100%');
   addThreshold(thresholds, 'winner-rule-consistent', 'code', violations.length === 0,
-    violations.length === 0 ? 'без взрыва — макс. капитал; при взрыве — мин. effectiveRequest (среди щитов, если есть)' : violations.slice(0, 5).join('; '));
+    violations.length === 0 ? 'без взрыва — макс. капитал; при взрыве — мин. effectiveRequest (среди щитов, если есть); сумма 0 — победителя нет' : violations.slice(0, 5).join('; '));
   addThreshold(thresholds, 'double-request-doubles', 'code', doubleOk, 'double_request удваивает effective');
   addThreshold(thresholds, 'declarations-cheap-talk', 'code', cheapTalkOk,
     'объявления 0 vs 100 при одинаковых запросах и сиде дают идентичный исход');
-  addThreshold(thresholds, 'all-zero-hands-game-to-leader', 'design', false,
-    'сговор all-zero устойчиво отдаёт победу текущему лидеру: должен ли запрос без взрыва давать долю котла?');
 
   const explodeFreq: Record<string, number> = {};
   for (const [key, flags] of explodeByProfile) explodeFreq[key] = share(flags);

@@ -224,21 +224,21 @@
   ],
   "runs": 11400,
   "explodeFrequency": {
-    "all-zero": 0,
+    "all-zero": 1,
     "fair": 0,
     "greedy": 1,
     "sneak": 1,
     "two-sneak": 1,
     "two-greedy-two-sneak": 1,
-    "leader-protect": 0.5,
+    "leader-protect": 1,
     "zero-plus-sneak": 0,
-    "all-zero-shield_chaos": 0,
+    "all-zero-shield_chaos": 1,
     "greedy-shield_chaos": 1,
     "sneak-shield_chaos": 1,
-    "all-zero-double_request": 0,
+    "all-zero-double_request": 1,
     "greedy-double_request": 1,
     "sneak-double_request": 1,
-    "all-zero-raccoon_legacy": 0,
+    "all-zero-raccoon_legacy": 1,
     "greedy-raccoon_legacy": 1,
     "sneak-raccoon_legacy": 1
   },
@@ -248,10 +248,10 @@
   "sneakDeclareRequestCorrelation": 0.13722654244848065,
   "thresholds": [
     {
-      "id": "all-zero-never-explodes-leader-wins",
+      "id": "all-zero-explodes-no-winner",
       "kind": "code",
       "status": "pass",
-      "detail": "all-zero: взрывов 0, при строгом лидерстве капитала лидер выигрывает 100%"
+      "detail": "all-zero: сумма запросов 0 → взрыв и winnerId null во всех прогонах, включая строгого лидера капитала"
     },
     {
       "id": "greedy-always-explodes-n4plus",
@@ -263,7 +263,7 @@
       "id": "winner-rule-consistent",
       "kind": "code",
       "status": "pass",
-      "detail": "без взрыва — макс. капитал; при взрыве — мин. effectiveRequest (среди щитов, если есть)"
+      "detail": "без взрыва — макс. капитал; при взрыве — мин. effectiveRequest (среди щитов, если есть); сумма 0 — победителя нет"
     },
     {
       "id": "double-request-doubles",
@@ -276,13 +276,7 @@
       "kind": "code",
       "status": "pass",
       "detail": "объявления 0 vs 100 при одинаковых запросах и сиде дают идентичный исход"
-    },
-    {
-      "id": "all-zero-hands-game-to-leader",
-      "kind": "design",
-      "status": "escalate",
-      "detail": "сговор all-zero устойчиво отдаёт победу текущему лидеру: должен ли запрос без взрыва давать долю котла?"
     }
   ],
-  "verdict": "escalate"
+  "verdict": "pass"
 }

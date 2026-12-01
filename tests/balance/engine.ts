@@ -220,7 +220,9 @@ export function playProfitRound(
   profit.startRound(r.code);
   const dictatorId = profit.getDictatorId(r.code);
   if (!dictatorId) throw new Error('диктатор не выбран');
-  ok(profit.submitProposal(r.code, dictatorId, propose(dictatorId, r.ids)), 'profit:propose');
+  // Предложение собирается только по подключённым участникам (participantIds).
+  const participants = room(r.code).players.filter((p) => p.connected).map((p) => p.id);
+  ok(profit.submitProposal(r.code, dictatorId, propose(dictatorId, participants)), 'profit:propose');
   advanceToPhase(r.code, 'profit_voting');
   const proposal = room(r.code).game.profit?.proposal ?? [];
   const connected = room(r.code).players.filter((p) => p.connected);
@@ -233,14 +235,16 @@ export function playProfitRound(
   return { room: state, dictatorId, accepted: state.game.profit?.accepted === true };
 }
 
-// Точная копия последовательности game:reset из commands.ts (без forgetRoom):
-// указатель диктатора и банк переживают сброс.
+// Точная копия последовательности game:reset из commands.ts: банки и
+// артефакты обнуляются (focal.resetToLobby), указатель диктатора сбрасывается
+// (profit.forgetRoom) — следующий диктатор выбирается заново случайно.
 export function gameReset(code: string): void {
   focal.resetToLobby(code);
   who.cleanupRoom(code);
   pd.cleanupRoom(code);
   fake.cleanupRoom(code);
   profit.cleanupRoom(code);
+  profit.forgetRoom(code);
   auction.cleanupRoom(code);
   tragedy.cleanupRoom(code);
   match.cleanupRoom(code);
@@ -248,7 +252,6 @@ export function gameReset(code: string): void {
 
 export function destroySimRoom(code: string): void {
   gameReset(code);
-  profit.forgetRoom(code);
   closeRoom(code);
 }
 

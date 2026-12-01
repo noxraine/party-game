@@ -448,6 +448,7 @@ function dispatchValidated(
       pd.cleanupRoom(roomCode);
       fake.cleanupRoom(roomCode);
       profit.cleanupRoom(roomCode);
+      profit.forgetRoom(roomCode);
       auction.cleanupRoom(roomCode);
       tragedy.cleanupRoom(roomCode);
       match.cleanupRoom(roomCode);

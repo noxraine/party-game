@@ -218,13 +218,13 @@
       "id": "focal-partitions",
       "kind": "code",
       "status": "pass",
-      "detail": "векторы выплат совпали с правилом majority (maxCount>=2)"
+      "detail": "векторы выплат совпали: единственный лидер — majority, ничья лидеров — INSIGHTS_TIE"
     },
     {
       "id": "tie-22-pays-like-unanimity",
       "kind": "design",
       "status": "escalate",
-      "detail": "2–2 платит по 10 всем, как 4–0: при ничьей платить участие, делить 10 или не давать majority?"
+      "detail": "2–2 платит INSIGHTS_TIE=10 всем, как 4–0 (черновая константа): при ничьей платить участие, делить 10 или оставить 10?"
     },
     {
       "id": "auction-tie-max-only",

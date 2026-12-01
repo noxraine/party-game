@@ -7,6 +7,9 @@ import type {
 } from '@party-game/shared';
 import {
   ARTIFACT_CAPITAL_VALUE,
+  POT_LIMIT_BASE,
+  POT_LIMIT_GAP_FACTOR,
+  POT_LIMIT_PER_PLAYER,
   RACCOON_SHARE_PERCENT,
   TRAGEDY_DECLARE_DURATION_MS,
   TRAGEDY_EARLY_DELAY_MS,
@@ -43,10 +46,14 @@ export function cleanupRoom(code: string): void {
 }
 
 export function calculateAdaptiveLimit(players: readonly Player[]): number {
-  if (players.length === 0) return 100;
+  if (players.length === 0) return 0;
   const insights = players.map((p) => p.insights);
   const gap = Math.max(...insights) - Math.min(...insights);
-  return 100 + gap / 2;
+  return (
+    POT_LIMIT_BASE +
+    POT_LIMIT_PER_PLAYER * players.length +
+    gap * POT_LIMIT_GAP_FACTOR
+  );
 }
 
 function pickRandom<T>(code: string, items: readonly T[]): T {
@@ -60,6 +67,8 @@ export function determineWinner(
   limit: number,
 ): string | null {
   if (players.length === 0) return null;
+  // Все промолчали (сумма запросов 0) — котёл взрывается, победителя нет.
+  if (totalRequests === 0) return null;
   if (totalRequests <= limit) {
     const maxCapital = Math.max(...players.map((p) => p.capital));
     return pickRandom(code, players.filter((p) => p.capital === maxCapital)).id;
@@ -274,7 +283,7 @@ function resolve(code: string): void {
 
   const limit = calculateAdaptiveLimit(room.players);
   const totalRequests = finalePlayers.reduce((sum, p) => sum + p.effectiveRequest, 0);
-  const exploded = totalRequests > limit;
+  const exploded = totalRequests === 0 || totalRequests > limit;
   const winnerId = determineWinner(code, finalePlayers, totalRequests, limit);
 
   const transfers: LegacyTransfer[] = [];

@@ -14,7 +14,7 @@ export function PdChoiceScreen({
   const remaining = useRemainingMs(room.game.timerEndsAt, offset);
   const seconds = Math.ceil(remaining / 1000);
   if (!pd) return null;
-  const betrayers = pd.first?.betrayerIds ?? [];
+  const firstBetrayers = pd.first ? (pd.first.betrayerCount ?? pd.first.betrayerIds.length) : 0;
   return (
     <>
       <p className="font-display text-sm font-bold uppercase tracking-widest text-grass-light">
@@ -33,14 +33,9 @@ export function PdChoiceScreen({
           {seconds} ⏳
         </p>
       </div>
-      {pd.subround === 2 && betrayers.length > 0 && (
+      {pd.subround === 2 && pd.first && (
         <p className="text-center font-semibold text-cream/80">
-          В подраунде 1 предали:{' '}
-          {betrayers
-            .map((id) => room.players.find((p) => p.id === id))
-            .filter(Boolean)
-            .map((p) => `${p!.emoji} ${p!.name}`)
-            .join(', ')}
+          В подраунде 1 предали: {firstBetrayers} — ставки выше, месть или прощение?
         </p>
       )}
       <button
@@ -90,17 +85,40 @@ export function PdWaiting({ room, choice }: { room: Room; choice: PdChoice }) {
   );
 }
 
-export function PdIntermissionResult({ room, meId }: { room: Room; meId: string }) {
+export function PdIntermissionResult({
+  room,
+  meId,
+  offset,
+}: {
+  room: Room;
+  meId: string;
+  offset: number;
+}) {
   const pd = room.game.pd;
+  const remaining = useRemainingMs(room.game.timerEndsAt, offset);
+  const seconds = Math.ceil(remaining / 1000);
   if (!pd || !pd.first) return null;
   const mine = pd.first.results.find((r) => r.playerId === meId);
+  const betrayers = pd.first.betrayerCount ?? pd.first.betrayerIds.length;
   return (
     <>
       <h1 className="text-center font-display text-3xl font-black text-sunset drop-shadow-[3px_3px_0_#000]">
-        Кто предал? 👀
+        Обсуждение 🗣️
       </h1>
+      <p
+        className={`text-center font-display text-3xl font-black ${
+          seconds <= 5 ? 'text-sunset-dark' : 'text-sunset'
+        }`}
+      >
+        {seconds} ⏳
+      </p>
       <div className="card w-full p-5 text-center">
         <p className="font-semibold text-cream/70">Твой итог подраунда 1</p>
+        {mine && (
+          <p className="mt-1 font-semibold text-cream/85">
+            Ты выбрал: {mine.choice === 'betray' ? 'Предать 🔪' : 'Кооперировать 🤝'}
+          </p>
+        )}
         <p
           className={`font-display text-5xl font-black ${
             (mine?.amount ?? 0) >= 0 ? 'text-grass-light' : 'text-red-400'
@@ -109,27 +127,11 @@ export function PdIntermissionResult({ room, meId }: { room: Room; meId: string 
           {mine && mine.amount >= 0 ? `+${mine.amount}` : mine?.amount} ✨
         </p>
       </div>
-      <div className="flex w-full flex-col gap-2">
-        {pd.first.results.map((r) => {
-          const p = room.players.find((pl) => pl.id === r.playerId);
-          if (!p) return null;
-          return (
-            <div
-              key={r.playerId}
-              className={`flex items-center justify-between rounded-2xl border-3 border-black px-4 py-2 font-bold ${
-                r.choice === 'betray' ? 'bg-red-950/50' : 'bg-grass-dark/40'
-              }`}
-            >
-              <span className="truncate">
-                {p.emoji} {p.name}
-              </span>
-              <span className="ml-3 shrink-0 text-xl">{r.choice === 'betray' ? '🔪' : '🤝'}</span>
-            </div>
-          );
-        })}
-      </div>
+      <p className="text-center font-display text-xl font-bold text-cream/85">
+        Предали: {betrayers} из {pd.totalPlayers}
+      </p>
       <p className="text-center text-sm font-semibold text-cream/60">
-        Подраунд 2 через 5 секунд — месть или прощение? Выплаты ×1.5 🔥
+        Обсудите вслух — имён предателей на табло нет. Подраунд 2 скоро, ставки выше 🔥
       </p>
     </>
   );
@@ -142,6 +144,8 @@ export function PdFinalResult({ room, meId }: { room: Room; meId: string }) {
   const r1 = pd.first.results.find((r) => r.playerId === meId);
   const r2 = pd.second.results.find((r) => r.playerId === meId);
   const total = (r1?.amount ?? 0) + (r2?.amount ?? 0);
+  const betrayers1 = pd.first.betrayerCount ?? pd.first.betrayerIds.length;
+  const betrayers2 = pd.second.betrayerCount ?? pd.second.betrayerIds.length;
   return (
     <>
       <h1 className="text-center font-display text-3xl font-black text-sunset drop-shadow-[3px_3px_0_#000]">
@@ -162,6 +166,9 @@ export function PdFinalResult({ room, meId }: { room: Room; meId: string }) {
         </p>
         <p className="mt-2 font-display text-lg font-bold text-cream/85">
           Всего: {me.insights} Инсайтов
+        </p>
+        <p className="mt-2 text-sm font-semibold text-cream/60">
+          Предали: подраунд 1 — {betrayers1}, подраунд 2 — {betrayers2}
         </p>
       </div>
       <p className="text-center text-sm font-semibold text-cream/60">

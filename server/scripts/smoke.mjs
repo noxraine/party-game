@@ -130,6 +130,8 @@ async function playPd() {
   const left = hostState.game.timerEndsAt - hostState.game.serverTime;
   assert(left > 13000 && left <= 15000, `таймер подраунда 15с (${left}ms)`);
   const before = snapshot(ids);
+  const phones = () => [p1State, p2State, p3State];
+  const ownInsights = () => phones().map((s, i) => s.players.find((p) => p.id === ids[i]).insights);
   const bad = await emit(p1, 'pd:choose', { choice: 'invalid' });
   assert(!bad.ok, 'некорректный выбор отклоняется');
   await emit(p1, 'pd:choose', { choice: 'betray' });
@@ -138,29 +140,53 @@ async function playPd() {
   assert(hostState.game.pd.first === null, 'выборы тайные до раскрытия');
   await emit(p3, 'pd:choose', { choice: 'cooperate' });
   await wait(2600);
-  assert(hostState.game.phase === 'pd_intermission', 'итоги подраунда 1 (5с)');
+  assert(hostState.game.phase === 'pd_intermission', 'итоги подраунда 1');
   const first = hostState.game.pd.first;
-  assert(first.betrayerIds.length === 1 && first.betrayerIds[0] === k1.playerId, 'предатель раскрыт: Лиса');
-  const amounts1 = ids.map((id) => first.results.find((r) => r.playerId === id).amount);
-  assert(amounts1[0] === 15 && amounts1[1] === -5 && amounts1[2] === -5, 'матрица: 1 предатель → +15/−5/−5');
-  let after = snapshot(ids);
-  assert(after[0] === before[0] + 15 && after[1] === before[1] - 5 && after[2] === before[2] - 5, 'выплаты подраунда 1 начислены');
+  assert(first.betrayerCount === 1, 'ТВ видит число предателей: 1');
+  assert(first.betrayerIds.length === 0, 'ТВ не видит id предателей');
+  assert(first.results.length === 0, 'ТВ не видит выборы и суммы игроков');
+  const own1 = phones().map((s, i) => s.game.pd.first.results.find((r) => r.playerId === ids[i]));
+  assert(own1.every(Boolean), 'каждый игрок видит свой результат раунда 1');
+  assert(phones().every((s) => s.game.pd.first.results.length === 1), 'игрок видит только свою строку');
+  assert(phones().every((s) => s.game.pd.first.betrayerIds.length === 0), 'телефоны не видят id предателей');
+  assert(phones().every((s) => s.game.pd.first.betrayerCount === 1), 'телефоны видят число предателей');
+  assert(own1[0].amount === 15 && own1[1].amount === -5 && own1[2].amount === -5, 'матрица: 1 предатель → +15/−5/−5');
+  assert(own1[0].choice === 'betray' && own1[1].choice === 'cooperate' && own1[2].choice === 'cooperate', 'игрок видит только свой выбор');
+  let banks = ownInsights();
+  assert(banks[0] === before[0] + 15 && banks[1] === before[1] - 5 && banks[2] === before[2] - 5, 'выплаты подраунда 1 начислены (по телефонам)');
+  assert(snapshot(ids).every((v, i) => v === before[i]), 'ТВ во время PD видит банки без выплат дилеммы');
+  assert(hostState.players.every((p) => p.score === 0), 'score на ТВ обнулён во время PD');
+  assert(
+    p2State.players.find((p) => p.id === ids[0]).insights === before[0] &&
+      p2State.players.find((p) => p.id === ids[0]).score === 0,
+    'чужой банк на телефоне скрыт без выплат дилеммы',
+  );
   const interLeft = hostState.game.timerEndsAt - hostState.game.serverTime;
-  assert(interLeft > 3000 && interLeft <= 5000, `пауза между подраундами 5с (${interLeft}ms)`);
-  await wait(5500);
-  assert(hostState.game.phase === 'pd_subround2', 'подраунд 2 запустился без перерыва');
+  assert(interLeft > 28000 && interLeft <= 30000, `публичное обсуждение 30с (${interLeft}ms)`);
+  await wait(30500);
+  assert(hostState.game.phase === 'pd_subround2', 'подраунд 2 после обсуждения');
   assert(hostState.game.pd.subround === 2 && hostState.game.pd.choicesCount === 0, 'выборы обнулены');
-  const before2 = snapshot(ids);
+  assert(hostState.game.pd.first.betrayerCount === 1 && hostState.game.pd.first.results.length === 0, 'итоги раунда 1 на ТВ: только число предателей');
+  const before2 = ownInsights();
   await emit(p1, 'pd:choose', { choice: 'cooperate' });
   await emit(p2, 'pd:choose', { choice: 'cooperate' });
   await emit(p3, 'pd:choose', { choice: 'cooperate' });
   await wait(2600);
   assert(hostState.game.phase === 'pd_reveal', 'финальные выплаты');
   const second = hostState.game.pd.second;
-  assert(second.results.every((r) => r.amount === 8), 'все кооперируют ×1.5: +5×1.5=8 (округление)');
-  after = snapshot(ids);
-  assert(after.every((v, i) => v === before2[i] + 8), 'выплаты подраунда 2 начислены');
+  assert(second.betrayerCount === 0 && second.betrayerIds.length === 0 && second.results.length === 0, 'ТВ: предателей 0, имён и выборов нет');
+  const own2 = phones().map((s, i) => s.game.pd.second.results.find((r) => r.playerId === ids[i]));
+  assert(own2.every((r) => r && r.amount === 8), 'все кооперируют ×1.5: +5×1.5=8 (округление)');
+  assert(phones().every((s) => s.game.pd.second.results.length === 1), 'в раунде 2 игрок видит только свою строку');
+  banks = ownInsights();
+  assert(banks.every((v, i) => v === before2[i] + 8), 'выплаты подраунда 2 начислены (по телефонам)');
+  assert(snapshot(ids).every((v, i) => v === before[i]), 'ТВ в pd_reveal по-прежнему не видит PD-дельты');
   await wait(12500);
+  const after = snapshot(ids);
+  assert(
+    after[0] === before[0] + 23 && after[1] === before[1] + 3 && after[2] === before[2] + 3,
+    'после выхода из pd_reveal ТВ видит актуальные банки',
+  );
 }
 
 const PNG =

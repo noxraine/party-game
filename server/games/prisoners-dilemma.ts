@@ -3,6 +3,14 @@ import {
   PD_CHOICE_DURATION_MS,
   PD_EARLY_DELAY_MS,
   PD_INTERMISSION_DURATION_MS,
+  PD_K0_ALL_COOPERATE,
+  PD_K1_BETRAYER,
+  PD_K1_COOPERATOR,
+  PD_K2_BETRAYER,
+  PD_K2_COOPERATOR,
+  PD_KALL_BETRAY,
+  PD_KMANY_BETRAYER,
+  PD_KMANY_COOPERATOR,
   PD_REVEAL_DURATION_MS,
   PD_SECOND_MULTIPLIER,
 } from '@party-game/shared';
@@ -10,6 +18,9 @@ import { getRoom, updateRoom } from '../src/rooms';
 import { getClock, type TimerHandle } from '../src/runtime';
 
 const choices = new Map<string, Map<string, PdChoice>>();
+// Банки до начала дилеммы: viewFor показывает их чужим зрителям, чтобы
+// инсайты и score на табло не выдавали предателей до конца мини-игры.
+const baseInsights = new Map<string, Map<string, number>>();
 const choiceTimers = new Map<string, TimerHandle>();
 const intermissionTimers = new Map<string, TimerHandle>();
 const revealTimers = new Map<string, TimerHandle>();
@@ -31,25 +42,31 @@ function clearTimers(code: string): void {
 export function cleanupRoom(code: string): void {
   clearTimers(code);
   choices.delete(code);
+  baseInsights.delete(code);
 }
 
-// Матрица: все кооперируют +5; один предал +15/−5; двое и более (но не все)
-// предали +8/−8; все предали −3. Не выбравшие считаются кооператорами.
+export function getBaseInsights(code: string): ReadonlyMap<string, number> | undefined {
+  return baseInsights.get(code);
+}
+
+// Полосы по числу предателей k: k=0; k=1; k=2; 3≤k≤N−1; k=N.
+// Не выбравшие считаются кооператорами.
 export function calculatePayouts(
   playerIds: readonly string[],
   picks: ReadonlyMap<string, PdChoice>,
   multiplier: number,
 ): PdPlayerResult[] {
   const choiceOf = (id: string): PdChoice => picks.get(id) ?? 'cooperate';
-  const betrayers = playerIds.filter((id) => choiceOf(id) === 'betray');
-  const allBetray = betrayers.length === playerIds.length && playerIds.length > 0;
+  const k = playerIds.filter((id) => choiceOf(id) === 'betray').length;
   return playerIds.map((id) => {
     const choice = choiceOf(id);
+    const betray = choice === 'betray';
     let base: number;
-    if (betrayers.length === 0) base = 5;
-    else if (allBetray) base = -3;
-    else if (betrayers.length === 1) base = choice === 'betray' ? 15 : -5;
-    else base = choice === 'betray' ? 8 : -8;
+    if (k === 0) base = PD_K0_ALL_COOPERATE;
+    else if (k === playerIds.length) base = PD_KALL_BETRAY;
+    else if (k === 1) base = betray ? PD_K1_BETRAYER : PD_K1_COOPERATOR;
+    else if (k === 2) base = betray ? PD_K2_BETRAYER : PD_K2_COOPERATOR;
+    else base = betray ? PD_KMANY_BETRAYER : PD_KMANY_COOPERATOR;
     // Симметричное округление: Math.round(-7.5) = -7, для штрафов нужно -8.
     const scaled = base * multiplier;
     const amount = Math.sign(scaled) * Math.round(Math.abs(scaled));
@@ -77,6 +94,7 @@ export function startRound(code: string): Room | undefined {
 
   clearTimers(code);
   choices.set(code, new Map());
+  baseInsights.set(code, new Map(room.players.map((p) => [p.id, p.insights])));
   const now = getClock().now();
   choiceTimers.set(code, getClock().setTimer(code, () => resolveSubround(code), PD_CHOICE_DURATION_MS));
 
@@ -182,9 +200,11 @@ function resolveSubround(code: string): void {
   const playerIds = room.players.map((p) => p.id);
   const multiplier = isSecond ? PD_SECOND_MULTIPLIER : 1;
   const results = calculatePayouts(playerIds, choices.get(code) ?? new Map(), multiplier);
+  const betrayerIds = results.filter((r) => r.choice === 'betray').map((r) => r.playerId);
   const subroundResult: PdSubroundResult = {
     results,
-    betrayerIds: results.filter((r) => r.choice === 'betray').map((r) => r.playerId),
+    betrayerIds,
+    betrayerCount: betrayerIds.length,
   };
   const amountOf = new Map(results.map((r) => [r.playerId, r.amount]));
   const now = getClock().now();
