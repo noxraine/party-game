@@ -5,6 +5,14 @@ import type { Ack } from '@party-game/shared';
 
 export const URL = process.env.SMOKE_URL ?? 'http://localhost:3000';
 
+let baseUrl = URL;
+
+// Тесты с собственным сервером (tests/lib/server.ts) переопределяют адрес;
+// по умолчанию остаётся SMOKE_URL.
+export function setBaseUrl(url: string): void {
+  baseUrl = url;
+}
+
 export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function die(msg: string): never {
@@ -13,7 +21,7 @@ export function die(msg: string): never {
 }
 
 export async function connect(): Promise<Socket> {
-  const s = io(URL, { transports: ['websocket'] });
+  const s = io(baseUrl, { transports: ['websocket'] });
   await new Promise<void>((resolve, reject) => {
     s.on('connect', () => resolve());
     s.on('connect_error', reject);
@@ -31,7 +39,7 @@ export function emit(s: Socket, event: string, payload?: unknown): Promise<Ack> 
 
 export async function healthOk(): Promise<boolean> {
   try {
-    const r = await fetch(URL, { signal: AbortSignal.timeout(3000) });
+    const r = await fetch(baseUrl, { signal: AbortSignal.timeout(3000) });
     const body = (await r.json()) as { status?: string };
     return r.ok && body.status === 'ok';
   } catch {
