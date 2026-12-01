@@ -61,6 +61,9 @@ function attachHost(socket: Socket): HostLink {
     if (res.status === 'gap' || res.status === 'hash_mismatch') {
       die(`DESYNC: host ${res.status} (seq=${meta?.seq}, фаза ${s.game.phase})`);
     }
+    if (link.state?.game.phase !== s.game.phase) {
+      console.log(`ТВ phase ${link.state?.game.phase ?? '∅'} → ${s.game.phase} (seq=${meta?.seq})`);
+    }
     link.state = s;
     scanToken('host', s, meta);
     checkPrivacy({ name: 'host', role: 'host', playerId: '' }, s);
@@ -80,17 +83,27 @@ const SPECS: [string, Strategy][] = [
 async function main(): Promise<void> {
   const t0 = Date.now();
   // При редиректе в файл stdout буферизуется, и 20/20-лог врёт про момент падения.
+  const stamp = (args: unknown[]) =>
+    `t+${Date.now() - t0}ms ` + args.map((a) => (typeof a === 'string' ? a : String(a))).join(' ');
   console.log = (...args: unknown[]) => {
-    const msg = args.map((a) => (typeof a === 'string' ? a : String(a))).join(' ');
-    fs.writeSync(process.stdout.fd, `t+${Date.now() - t0}ms ${msg}\n`);
+    fs.writeSync(process.stdout.fd, stamp(args) + '\n');
   };
-  const server = await startSeededServer(SERVER_SEED, { PLAYER_GRACE_MS: String(PLAYER_GRACE_MS) });
+  const origErr = console.error;
+  console.error = (...args: unknown[]) => {
+    const msg = stamp(args);
+    fs.writeSync(process.stderr.fd, msg + '\n');
+    origErr.call(console, msg);
+  };
+  const server = await startSeededServer(SERVER_SEED, {
+    PLAYER_GRACE_MS: String(PLAYER_GRACE_MS),
+    DEBUG_TIMERS: '1',
+  });
   console.log('сервер поднят');
   const recordDir = server.replayDir;
   // Диагностика зависаний: при любом падении теста печатаем лог сервера
   // (ошибки таймеров, закрытия комнат), иначе причина не видна.
   process.on('exit', (code) => {
-    if (code !== 0) console.error(`--- seeded server log (tail) ---\n${server.log().slice(-4000)}`);
+    if (code !== 0) console.error(`--- seeded server log (tail) ---\n${server.log().slice(-12000)}`);
   });
 
   try {
@@ -256,6 +269,11 @@ async function main(): Promise<void> {
         leftReveal = true;
         break;
       }
+      const ends = host.state?.game.timerEndsAt;
+      if (ends != null && Date.now() - ends > 8_000) {
+        console.error(`--- seeded server log (tail) ---\n${server.log().slice(-12000)}`);
+        die(`FAIL: фаза зависла, timerEndsAt прошёл более 8с (${snap()})`);
+      }
       if ((Date.now() - waitStart) % 5000 < 150) {
         console.log(`ещё в фокальных/reveal: ${snap()}`);
       }
@@ -311,7 +329,43 @@ async function main(): Promise<void> {
       b.lastKey = '';
       if (b.state) b.act(b.state);
     }
-    await waitFor(() => host.state?.game.phase === 'results', 180000, 'results');
+    const snapMatch = () => {
+      const r = host.state;
+      const connected = r?.players.filter((p) => p.connected).length;
+      const overdue =
+        r?.game.timerEndsAt != null ? Date.now() - r.game.timerEndsAt : null;
+      return (
+        `phase=${r?.game.phase} timerEndsAt=${r?.game.timerEndsAt} ` +
+        `overdueMs=${overdue} serverTime=${r?.game.serverTime} now=${Date.now()} ` +
+        `hostConnected=${r?.hostConnected} hostSocket=${hostSocket.connected} ` +
+        `players=${connected}/${r?.players.length}`
+      );
+    };
+    console.log(`ждём results: ${snapMatch()}`);
+    const resultsStart = Date.now();
+    let reachedResults = false;
+    while (Date.now() - resultsStart < 180_000) {
+      if (!hostSocket.connected || host.state?.hostConnected === false) {
+        die(`FAIL: ТВ отключён во время ожидания results (${snapMatch()})`);
+      }
+      if (host.state?.game.phase === 'results') {
+        reachedResults = true;
+        break;
+      }
+      const ends = host.state?.game.timerEndsAt;
+      if (ends != null && Date.now() - ends > 8_000) {
+        console.error(`--- seeded server log (tail) ---\n${server.log().slice(-12000)}`);
+        die(`FAIL: фаза зависла, timerEndsAt прошёл более 8с (${snapMatch()})`);
+      }
+      if ((Date.now() - resultsStart) % 5000 < 150) {
+        console.log(`ещё не results: ${snapMatch()}`);
+      }
+      await wait(100);
+    }
+    if (!reachedResults) {
+      console.error(`--- seeded server log (tail) ---\n${server.log().slice(-12000)}`);
+      die(`FAIL: не дождались за 180000ms: results (${snapMatch()})`);
+    }
     matchOver = true;
     console.log('ok: матч дошёл до results после трёх обрывов игрока');
     assert(

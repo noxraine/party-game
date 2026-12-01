@@ -63,9 +63,19 @@ let frozenNow: number | null = null;
 const realTimers = new Map<string, Set<RealTimerHandle>>();
 const realPausedRooms = new Set<string>();
 
+function debugTimers(): boolean {
+  return process.env.DEBUG_TIMERS === '1';
+}
+
 function scheduleRealTimer(h: RealTimerHandle, ms: number): void {
   h.due = realClock.now() + ms;
+  if (debugTimers()) {
+    console.log(`timer set key=${h.key} ms=${ms} due=${h.due} now=${realClock.now()}`);
+  }
   h.timeout = setTimeout(() => {
+    if (debugTimers()) {
+      console.log(`timer fire key=${h.key} due=${h.due} now=${Date.now()}`);
+    }
     withFrozenNow(() => {
       realTimers.get(h.key)?.delete(h);
       timerFiredHook(h.key, realClock.now());
@@ -101,6 +111,9 @@ export const realClock: Clock = {
   },
   clearTimer(h) {
     if (!h || h.kind !== 'real') return;
+    if (debugTimers()) {
+      console.log(`timer clear key=${h.key} due=${h.due} now=${realClock.now()}`);
+    }
     if (h.timeout) {
       clearTimeout(h.timeout);
       h.timeout = null;
@@ -109,6 +122,9 @@ export const realClock: Clock = {
   },
   pauseRoom(roomCode) {
     if (realPausedRooms.has(roomCode)) return;
+    if (debugTimers()) {
+      console.log(`timer pause room=${roomCode} now=${realClock.now()}`);
+    }
     realPausedRooms.add(roomCode);
     const now = realClock.now();
     for (const h of realTimers.get(roomCode) ?? []) {
@@ -120,6 +136,9 @@ export const realClock: Clock = {
   },
   resumeRoom(roomCode) {
     if (!realPausedRooms.has(roomCode)) return;
+    if (debugTimers()) {
+      console.log(`timer resume room=${roomCode} now=${realClock.now()}`);
+    }
     realPausedRooms.delete(roomCode);
     for (const h of realTimers.get(roomCode) ?? []) {
       if (!h.timeout) scheduleRealTimer(h, h.remaining);
