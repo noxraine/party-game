@@ -61,7 +61,12 @@ function scheduleRealTimer(h: RealTimerHandle, ms: number): void {
     withFrozenNow(() => {
       realTimers.get(h.key)?.delete(h);
       timerFiredHook(h.key, realClock.now());
-      h.fn();
+      // Исключение в колбэке не должно ронять процесс и мешать другим таймерам.
+      try {
+        h.fn();
+      } catch (err) {
+        console.error(`timer callback failed (room ${h.key}):`, err);
+      }
     });
   }, ms);
 }
@@ -228,7 +233,12 @@ export function createVirtualClock(startMs: number): VirtualClock {
       // Как и realClock: хук до колбэка, чтобы in-process запись на
       // виртуальных часах фиксировала срабатывания так же, как live.
       timerFiredHook(handle.roomCode, current);
-      handle.fn();
+      // Как и realClock: падение колбэка не роняет процесс/replay.
+      try {
+        handle.fn();
+      } catch (err) {
+        console.error(`timer callback failed (room ${handle.roomCode}):`, err);
+      }
       return true;
     },
     pendingCount: () => queue.length,
