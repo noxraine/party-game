@@ -9,6 +9,11 @@ import {
 } from '@party-game/shared';
 import { socket } from './lib/socket';
 import { useRoomSync } from './lib/sync';
+import {
+  clearPlayerSession,
+  loadPlayerSession,
+  savePlayerSession,
+} from './lib/playerSession';
 import { haptic } from './lib/haptics';
 import { useServerOffset, useRemainingMs, HostAwayContext } from './lib/time';
 import { HostAwayOverlay } from './components/HostAwayOverlay';
@@ -90,7 +95,17 @@ export default function App() {
     }
   }, [phase]);
 
-  const resetSync = useRoomSync(setRoom);
+  const resetSync = useRoomSync(
+    setRoom,
+    (id) => {
+      setPlayerId(id);
+      setError(null);
+    },
+    () => {
+      setRoom(null);
+      setPlayerId(null);
+    },
+  );
 
   useEffect(() => {
     const onClosed = () => {
@@ -111,6 +126,7 @@ export default function App() {
 
   const leave = () => {
     socket.emit('room:leave');
+    clearPlayerSession();
     resetSync();
     setRoom(null);
     setPlayerId(null);
@@ -447,17 +463,22 @@ function JoinScreen({
   const codeComplete = /^\d{4}$/.test(code);
   const canJoin = codeComplete && name.trim().length > 0 && !busy;
 
-  const join = () => {
-    if (!codeComplete || !name.trim() || joiningRef.current) return;
-    joiningRef.current = true;
-    setBusy(true);
-    onError(null);
+  const joinAsNew = () => {
     socket.emit('room:join', { code, name }, (res) => {
       joiningRef.current = false;
       setBusy(false);
       if (res.ok && res.playerId) {
         localStorage.setItem('dvorik:code', code);
         localStorage.setItem('dvorik:name', name.trim());
+        // playerToken — секрет возврата игрока: только в storage, не в UI и не в логи.
+        if (res.playerToken) {
+          savePlayerSession({
+            code,
+            token: res.playerToken,
+            name: name.trim(),
+            playerId: res.playerId,
+          });
+        }
         onJoined(res.playerId);
       } else {
         onError(res.error ?? 'Не удалось войти');
@@ -466,8 +487,38 @@ function JoinScreen({
     });
   };
 
+  const join = () => {
+    if (!codeComplete || !name.trim() || joiningRef.current) return;
+    joiningRef.current = true;
+    setBusy(true);
+    onError(null);
+    const session = loadPlayerSession();
+    if (session && session.code === code) {
+      socket.emit(
+        'room:reclaim_player',
+        { code: session.code, token: session.token },
+        (res) => {
+          if (res.ok && res.playerId) {
+            joiningRef.current = false;
+            setBusy(false);
+            onJoined(res.playerId);
+            return;
+          }
+          clearPlayerSession();
+          joinAsNew();
+        },
+      );
+      return;
+    }
+    joinAsNew();
+  };
+
   useEffect(() => {
-    if (codeComplete && name.trim().length > 0 && !busy) join();
+    if (!codeComplete || !name.trim() || busy) return;
+    // Сохранённый токен для этого кода — возврат места делает useRoomSync (reclaim).
+    const session = loadPlayerSession();
+    if (session && session.code === code) return;
+    join();
   }, [code, name]);
 
   return (
@@ -542,7 +593,7 @@ function LobbyScreen({
         Ждём, пока ведущий начнёт игру… Смотри на телевизор 📺
       </p>
       <p className="font-display text-xl font-bold">
-        👥 {room.players.filter((p) => p.connected).length} во дворике
+        👥 {room.players.filter((p) => p.connected).length}/{room.players.length} во дворике
       </p>
       <TactileButton variant="sunset" onClick={onLeave}>
         Выйти
