@@ -3,14 +3,15 @@
   "code": "9236",
   "seed": 1430421160,
   "duration": 20,
-  "startedAt": 1796120476808,
-  "hostToken": "f8fa628a967a4a12bb9348de63efacc1",
+  "startedAt": 1796150165356,
+  "hostToken": "6b0f98a2ceac6dcef9160131132a5d1f",
   "hostGraceMs": 300000,
+  "playerGraceMs": 300000,
   "events": [
     {
-      "t": 1796120476808,
+      "t": 1796150165356,
       "kind": "input",
-      "conn": "6mrtujwX0ADdvZvEAAAA",
+      "conn": "hdpywb_7Gj1wHfIZAAAA",
       "playerId": null,
       "role": "host",
       "event": "room:create",
@@ -20,9 +21,9 @@
       "seq": 0
     },
     {
-      "t": 1796120476813,
+      "t": 1796150165363,
       "kind": "input",
-      "conn": "Ex-mdTAAdd19BxJOAAAB",
+      "conn": "kh0zsn21zUvAYws9AAAB",
       "playerId": null,
       "role": null,
       "event": "room:join",
@@ -33,9 +34,9 @@
       "seq": 1
     },
     {
-      "t": 1796120476817,
+      "t": 1796150165366,
       "kind": "input",
-      "conn": "dpTQQ1w_yIszc7EyAAAC",
+      "conn": "5uSpBkkb0Xf-TxyvAAAC",
       "playerId": null,
       "role": null,
       "event": "room:join",
@@ -46,9 +47,9 @@
       "seq": 3
     },
     {
-      "t": 1796120476820,
+      "t": 1796150165370,
       "kind": "input",
-      "conn": "HU2viYRuF5bDuTy2AAAD",
+      "conn": "Zcw-nMWD13K96YpxAAAD",
       "playerId": null,
       "role": null,
       "event": "room:join",
@@ -59,9 +60,9 @@
       "seq": 5
     },
     {
-      "t": 1796120476823,
+      "t": 1796150165373,
       "kind": "input",
-      "conn": "Ms-vdEerjYt6RFfMAAAE",
+      "conn": "D3tGuKlysEq__WLEAAAE",
       "playerId": null,
       "role": null,
       "event": "room:join",
@@ -72,9 +73,9 @@
       "seq": 7
     },
     {
-      "t": 1796120476825,
+      "t": 1796150165378,
       "kind": "input",
-      "conn": "ubvcL1GmEfm3ZKEnAAAF",
+      "conn": "xnB_-b3USgE8V1E-AAAF",
       "playerId": null,
       "role": null,
       "event": "room:join",
@@ -85,9 +86,9 @@
       "seq": 9
     },
     {
-      "t": 1796120476827,
+      "t": 1796150165381,
       "kind": "input",
-      "conn": "x2yR4n2MQ2nZZl3iAAAG",
+      "conn": "vgsp_mOETN4u2rDDAAAG",
       "playerId": null,
       "role": null,
       "event": "room:join",
@@ -98,9 +99,9 @@
       "seq": 11
     },
     {
-      "t": 1796120476830,
+      "t": 1796150165384,
       "kind": "input",
-      "conn": "Od01wigb7HXQleLAAAAH",
+      "conn": "bZ_nG18mdFXB0Yp3AAAH",
       "playerId": null,
       "role": null,
       "event": "room:join",
@@ -111,10 +112,10 @@
       "seq": 13
     },
     {
-      "t": 1796120476832,
+      "t": 1796150165385,
       "kind": "input",
-      "conn": "Od01wigb7HXQleLAAAAH",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "bZ_nG18mdFXB0Yp3AAAH",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -123,9 +124,9 @@
       "seq": 15
     },
     {
-      "t": 1796120476834,
+      "t": 1796150165389,
       "kind": "input",
-      "conn": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "NdnfL2C63B-ayC-HAAAI",
       "playerId": null,
       "role": null,
       "event": "room:join",
@@ -136,10 +137,10 @@
       "seq": 15
     },
     {
-      "t": 1796120476836,
+      "t": 1796150165390,
       "kind": "input",
-      "conn": "a4QLQTEcM6KkP4oPAAAI",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "NdnfL2C63B-ayC-HAAAI",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -148,9 +149,9 @@
       "seq": 17
     },
     {
-      "t": 1796120476836,
+      "t": 1796150165391,
       "kind": "input",
-      "conn": "6mrtujwX0ADdvZvEAAAA",
+      "conn": "hdpywb_7Gj1wHfIZAAAA",
       "playerId": null,
       "role": "host",
       "event": "game:start",
@@ -158,10 +159,10 @@
       "seq": 17
     },
     {
-      "t": 1796120476837,
+      "t": 1796150165392,
       "kind": "input",
-      "conn": "Ex-mdTAAdd19BxJOAAAB",
-      "playerId": "Ex-mdTAAdd19BxJOAAAB",
+      "conn": "kh0zsn21zUvAYws9AAAB",
+      "playerId": "kh0zsn21zUvAYws9AAAB",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -170,10 +171,10 @@
       "seq": 18
     },
     {
-      "t": 1796120476838,
+      "t": 1796150165393,
       "kind": "input",
-      "conn": "dpTQQ1w_yIszc7EyAAAC",
-      "playerId": "dpTQQ1w_yIszc7EyAAAC",
+      "conn": "5uSpBkkb0Xf-TxyvAAAC",
+      "playerId": "5uSpBkkb0Xf-TxyvAAAC",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -182,10 +183,10 @@
       "seq": 19
     },
     {
-      "t": 1796120476838,
+      "t": 1796150165393,
       "kind": "input",
-      "conn": "HU2viYRuF5bDuTy2AAAD",
-      "playerId": "HU2viYRuF5bDuTy2AAAD",
+      "conn": "Zcw-nMWD13K96YpxAAAD",
+      "playerId": "Zcw-nMWD13K96YpxAAAD",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -194,10 +195,10 @@
       "seq": 20
     },
     {
-      "t": 1796120476839,
+      "t": 1796150165394,
       "kind": "input",
-      "conn": "Ms-vdEerjYt6RFfMAAAE",
-      "playerId": "Ms-vdEerjYt6RFfMAAAE",
+      "conn": "D3tGuKlysEq__WLEAAAE",
+      "playerId": "D3tGuKlysEq__WLEAAAE",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -206,10 +207,10 @@
       "seq": 21
     },
     {
-      "t": 1796120476840,
+      "t": 1796150165395,
       "kind": "input",
-      "conn": "ubvcL1GmEfm3ZKEnAAAF",
-      "playerId": "ubvcL1GmEfm3ZKEnAAAF",
+      "conn": "xnB_-b3USgE8V1E-AAAF",
+      "playerId": "xnB_-b3USgE8V1E-AAAF",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -218,10 +219,10 @@
       "seq": 22
     },
     {
-      "t": 1796120476840,
+      "t": 1796150165395,
       "kind": "input",
-      "conn": "x2yR4n2MQ2nZZl3iAAAG",
-      "playerId": "x2yR4n2MQ2nZZl3iAAAG",
+      "conn": "vgsp_mOETN4u2rDDAAAG",
+      "playerId": "vgsp_mOETN4u2rDDAAAG",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -230,10 +231,10 @@
       "seq": 23
     },
     {
-      "t": 1796120476841,
+      "t": 1796150165396,
       "kind": "input",
-      "conn": "Od01wigb7HXQleLAAAAH",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "bZ_nG18mdFXB0Yp3AAAH",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -242,10 +243,10 @@
       "seq": 24
     },
     {
-      "t": 1796120476841,
+      "t": 1796150165397,
       "kind": "input",
-      "conn": "Od01wigb7HXQleLAAAAH",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "bZ_nG18mdFXB0Yp3AAAH",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -254,10 +255,10 @@
       "seq": 25
     },
     {
-      "t": 1796120476842,
+      "t": 1796150165397,
       "kind": "input",
-      "conn": "Od01wigb7HXQleLAAAAH",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "bZ_nG18mdFXB0Yp3AAAH",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "who:vote",
       "payload": {
@@ -266,10 +267,10 @@
       "seq": 26
     },
     {
-      "t": 1796120476842,
+      "t": 1796150165397,
       "kind": "input",
-      "conn": "Od01wigb7HXQleLAAAAH",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "bZ_nG18mdFXB0Yp3AAAH",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "fakeartist:draw",
       "payload": {
@@ -278,10 +279,10 @@
       "seq": 26
     },
     {
-      "t": 1796120476842,
+      "t": 1796150165398,
       "kind": "input",
-      "conn": "a4QLQTEcM6KkP4oPAAAI",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "NdnfL2C63B-ayC-HAAAI",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -290,10 +291,10 @@
       "seq": 26
     },
     {
-      "t": 1796120476843,
+      "t": 1796150165399,
       "kind": "input",
-      "conn": "a4QLQTEcM6KkP4oPAAAI",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "NdnfL2C63B-ayC-HAAAI",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -302,10 +303,10 @@
       "seq": 28
     },
     {
-      "t": 1796120476844,
+      "t": 1796150165400,
       "kind": "input",
-      "conn": "a4QLQTEcM6KkP4oPAAAI",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "NdnfL2C63B-ayC-HAAAI",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "pd:choose",
       "payload": {
@@ -314,72 +315,62 @@
       "seq": 29
     },
     {
-      "t": 1796120477439,
+      "t": 1796150165995,
       "kind": "disconnect",
-      "conn": "Od01wigb7HXQleLAAAAH",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "bZ_nG18mdFXB0Yp3AAAH",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "seq": 29
     },
     {
-      "t": 1796120477442,
+      "t": 1796150165998,
       "kind": "disconnect",
-      "conn": "a4QLQTEcM6KkP4oPAAAI",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "NdnfL2C63B-ayC-HAAAI",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "seq": 30
     },
     {
-      "t": 1796120477841,
+      "t": 1796150166398,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
       "playerId": null,
       "role": null,
-      "event": "room:join",
+      "event": "room:reclaim_player",
       "payload": {
         "code": "9236",
-        "name": "Chaos1"
+        "token": "7d3c344f32fd99c616262b879f6be246"
       },
       "seq": 31
     },
     {
-      "t": 1796120477842,
+      "t": 1796150166401,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
+      "role": "player",
+      "event": "room:request_full_state",
+      "payload": null,
+      "seq": 33
+    },
+    {
+      "t": 1796150166401,
+      "kind": "input",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
       "playerId": null,
       "role": null,
-      "event": "room:join",
+      "event": "room:reclaim_player",
       "payload": {
         "code": "9236",
-        "name": "Chaos2"
+        "token": "82a339cd9545b254b185745fc91f5a22"
       },
       "seq": 33
     },
     {
-      "t": 1796120477844,
+      "t": 1796150166403,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
-      "role": "player",
-      "event": "room:request_full_state",
-      "payload": null,
-      "seq": 35
-    },
-    {
-      "t": 1796120477844,
-      "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
-      "role": "player",
-      "event": "room:request_full_state",
-      "payload": null,
-      "seq": 35
-    },
-    {
-      "t": 1796120477844,
-      "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -388,10 +379,10 @@
       "seq": 35
     },
     {
-      "t": 1796120477844,
+      "t": 1796150166404,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -400,10 +391,10 @@
       "seq": 36
     },
     {
-      "t": 1796120477845,
+      "t": 1796150166405,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "fakeartist:draw",
       "payload": {
@@ -412,10 +403,20 @@
       "seq": 37
     },
     {
-      "t": 1796120477845,
+      "t": 1796150166405,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
+      "role": "player",
+      "event": "room:request_full_state",
+      "payload": null,
+      "seq": 37
+    },
+    {
+      "t": 1796150166406,
+      "kind": "input",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -424,10 +425,10 @@
       "seq": 37
     },
     {
-      "t": 1796120477845,
+      "t": 1796150166407,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -436,10 +437,10 @@
       "seq": 38
     },
     {
-      "t": 1796120477846,
+      "t": 1796150166408,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "fakeartist:draw",
       "payload": {
@@ -448,15 +449,15 @@
       "seq": 39
     },
     {
-      "t": 1796120478845,
+      "t": 1796150167401,
       "kind": "timer",
       "seq": 39
     },
     {
-      "t": 1796120478848,
+      "t": 1796150167403,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -465,10 +466,10 @@
       "seq": 40
     },
     {
-      "t": 1796120478848,
+      "t": 1796150167403,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "who:vote",
       "payload": {
@@ -477,10 +478,10 @@
       "seq": 40
     },
     {
-      "t": 1796120478849,
+      "t": 1796150167403,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -489,111 +490,111 @@
       "seq": 40
     },
     {
-      "t": 1796120490848,
+      "t": 1796150179408,
       "kind": "timer",
       "seq": 40
     },
     {
-      "t": 1796120490850,
+      "t": 1796150179410,
       "kind": "input",
-      "conn": "Ex-mdTAAdd19BxJOAAAB",
-      "playerId": "Ex-mdTAAdd19BxJOAAAB",
+      "conn": "kh0zsn21zUvAYws9AAAB",
+      "playerId": "kh0zsn21zUvAYws9AAAB",
       "role": "player",
       "event": "who:vote",
       "payload": {
-        "targetId": "dpTQQ1w_yIszc7EyAAAC"
+        "targetId": "5uSpBkkb0Xf-TxyvAAAC"
       },
       "seq": 41
     },
     {
-      "t": 1796120490851,
+      "t": 1796150179411,
       "kind": "input",
-      "conn": "dpTQQ1w_yIszc7EyAAAC",
-      "playerId": "dpTQQ1w_yIszc7EyAAAC",
+      "conn": "5uSpBkkb0Xf-TxyvAAAC",
+      "playerId": "5uSpBkkb0Xf-TxyvAAAC",
       "role": "player",
       "event": "who:vote",
       "payload": {
-        "targetId": "Ex-mdTAAdd19BxJOAAAB"
+        "targetId": "kh0zsn21zUvAYws9AAAB"
       },
       "seq": 42
     },
     {
-      "t": 1796120490852,
+      "t": 1796150179412,
       "kind": "input",
-      "conn": "HU2viYRuF5bDuTy2AAAD",
-      "playerId": "HU2viYRuF5bDuTy2AAAD",
+      "conn": "Zcw-nMWD13K96YpxAAAD",
+      "playerId": "Zcw-nMWD13K96YpxAAAD",
       "role": "player",
       "event": "who:vote",
       "payload": {
-        "targetId": "Ex-mdTAAdd19BxJOAAAB"
+        "targetId": "kh0zsn21zUvAYws9AAAB"
       },
       "seq": 43
     },
     {
-      "t": 1796120490853,
+      "t": 1796150179413,
       "kind": "input",
-      "conn": "Ms-vdEerjYt6RFfMAAAE",
-      "playerId": "Ms-vdEerjYt6RFfMAAAE",
+      "conn": "D3tGuKlysEq__WLEAAAE",
+      "playerId": "D3tGuKlysEq__WLEAAAE",
       "role": "player",
       "event": "who:vote",
       "payload": {
-        "targetId": "Ex-mdTAAdd19BxJOAAAB"
+        "targetId": "kh0zsn21zUvAYws9AAAB"
       },
       "seq": 44
     },
     {
-      "t": 1796120490853,
+      "t": 1796150179414,
       "kind": "input",
-      "conn": "ubvcL1GmEfm3ZKEnAAAF",
-      "playerId": "ubvcL1GmEfm3ZKEnAAAF",
+      "conn": "xnB_-b3USgE8V1E-AAAF",
+      "playerId": "xnB_-b3USgE8V1E-AAAF",
       "role": "player",
       "event": "who:vote",
       "payload": {
-        "targetId": "Ex-mdTAAdd19BxJOAAAB"
+        "targetId": "kh0zsn21zUvAYws9AAAB"
       },
       "seq": 45
     },
     {
-      "t": 1796120490854,
+      "t": 1796150179414,
       "kind": "input",
-      "conn": "x2yR4n2MQ2nZZl3iAAAG",
-      "playerId": "x2yR4n2MQ2nZZl3iAAAG",
+      "conn": "vgsp_mOETN4u2rDDAAAG",
+      "playerId": "vgsp_mOETN4u2rDDAAAG",
       "role": "player",
       "event": "who:vote",
       "payload": {
-        "targetId": "Ex-mdTAAdd19BxJOAAAB"
+        "targetId": "kh0zsn21zUvAYws9AAAB"
       },
       "seq": 46
     },
     {
-      "t": 1796120490855,
+      "t": 1796150179415,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "who:vote",
       "payload": {
-        "targetId": "Ex-mdTAAdd19BxJOAAAB"
+        "targetId": "kh0zsn21zUvAYws9AAAB"
       },
       "seq": 47
     },
     {
-      "t": 1796120490856,
+      "t": 1796150179416,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "who:vote",
       "payload": {
-        "targetId": "Ex-mdTAAdd19BxJOAAAB"
+        "targetId": "kh0zsn21zUvAYws9AAAB"
       },
       "seq": 48
     },
     {
-      "t": 1796120490856,
+      "t": 1796150179416,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "who:vote",
       "payload": {
@@ -602,34 +603,34 @@
       "seq": 49
     },
     {
-      "t": 1796120490856,
+      "t": 1796150179417,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "who:vote",
       "payload": {
-        "targetId": "Ex-mdTAAdd19BxJOAAAB"
+        "targetId": "kh0zsn21zUvAYws9AAAB"
       },
       "seq": 49
     },
     {
-      "t": 1796120490858,
+      "t": 1796150179418,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "who:vote",
       "payload": {
-        "targetId": "Ex-mdTAAdd19BxJOAAAB"
+        "targetId": "kh0zsn21zUvAYws9AAAB"
       },
       "seq": 51
     },
     {
-      "t": 1796120490858,
+      "t": 1796150179418,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "pd:choose",
       "payload": {
@@ -638,10 +639,10 @@
       "seq": 52
     },
     {
-      "t": 1796120490858,
+      "t": 1796150179418,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -650,15 +651,15 @@
       "seq": 52
     },
     {
-      "t": 1796120492858,
+      "t": 1796150181418,
       "kind": "timer",
       "seq": 52
     },
     {
-      "t": 1796120492860,
+      "t": 1796150181421,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "pd:choose",
       "payload": {
@@ -667,15 +668,15 @@
       "seq": 53
     },
     {
-      "t": 1796120504860,
+      "t": 1796150193421,
       "kind": "timer",
       "seq": 53
     },
     {
-      "t": 1796120504862,
+      "t": 1796150193423,
       "kind": "input",
-      "conn": "Ex-mdTAAdd19BxJOAAAB",
-      "playerId": "Ex-mdTAAdd19BxJOAAAB",
+      "conn": "kh0zsn21zUvAYws9AAAB",
+      "playerId": "kh0zsn21zUvAYws9AAAB",
       "role": "player",
       "event": "auction:bid",
       "payload": {
@@ -684,10 +685,10 @@
       "seq": 54
     },
     {
-      "t": 1796120504863,
+      "t": 1796150193425,
       "kind": "input",
-      "conn": "dpTQQ1w_yIszc7EyAAAC",
-      "playerId": "dpTQQ1w_yIszc7EyAAAC",
+      "conn": "5uSpBkkb0Xf-TxyvAAAC",
+      "playerId": "5uSpBkkb0Xf-TxyvAAAC",
       "role": "player",
       "event": "auction:bid",
       "payload": {
@@ -696,10 +697,10 @@
       "seq": 55
     },
     {
-      "t": 1796120504864,
+      "t": 1796150193426,
       "kind": "input",
-      "conn": "HU2viYRuF5bDuTy2AAAD",
-      "playerId": "HU2viYRuF5bDuTy2AAAD",
+      "conn": "Zcw-nMWD13K96YpxAAAD",
+      "playerId": "Zcw-nMWD13K96YpxAAAD",
       "role": "player",
       "event": "auction:bid",
       "payload": {
@@ -708,10 +709,10 @@
       "seq": 56
     },
     {
-      "t": 1796120504865,
+      "t": 1796150193427,
       "kind": "input",
-      "conn": "Ms-vdEerjYt6RFfMAAAE",
-      "playerId": "Ms-vdEerjYt6RFfMAAAE",
+      "conn": "D3tGuKlysEq__WLEAAAE",
+      "playerId": "D3tGuKlysEq__WLEAAAE",
       "role": "player",
       "event": "auction:bid",
       "payload": {
@@ -720,58 +721,58 @@
       "seq": 57
     },
     {
-      "t": 1796120504866,
+      "t": 1796150193429,
       "kind": "input",
-      "conn": "ubvcL1GmEfm3ZKEnAAAF",
-      "playerId": "ubvcL1GmEfm3ZKEnAAAF",
+      "conn": "xnB_-b3USgE8V1E-AAAF",
+      "playerId": "xnB_-b3USgE8V1E-AAAF",
+      "role": "player",
+      "event": "auction:bid",
+      "payload": {
+        "bid": 2
+      },
+      "seq": 58
+    },
+    {
+      "t": 1796150193430,
+      "kind": "input",
+      "conn": "vgsp_mOETN4u2rDDAAAG",
+      "playerId": "vgsp_mOETN4u2rDDAAAG",
+      "role": "player",
+      "event": "auction:bid",
+      "payload": {
+        "bid": 5
+      },
+      "seq": 59
+    },
+    {
+      "t": 1796150193431,
+      "kind": "input",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "auction:bid",
       "payload": {
         "bid": 4
       },
-      "seq": 58
-    },
-    {
-      "t": 1796120504867,
-      "kind": "input",
-      "conn": "x2yR4n2MQ2nZZl3iAAAG",
-      "playerId": "x2yR4n2MQ2nZZl3iAAAG",
-      "role": "player",
-      "event": "auction:bid",
-      "payload": {
-        "bid": 13
-      },
-      "seq": 59
-    },
-    {
-      "t": 1796120504868,
-      "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
-      "role": "player",
-      "event": "auction:bid",
-      "payload": {
-        "bid": 10
-      },
       "seq": 60
     },
     {
-      "t": 1796120504868,
+      "t": 1796150193432,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "auction:bid",
       "payload": {
-        "bid": 10
+        "bid": 4
       },
       "seq": 61
     },
     {
-      "t": 1796120504869,
+      "t": 1796150193433,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "who:vote",
       "payload": {
@@ -780,34 +781,34 @@
       "seq": 62
     },
     {
-      "t": 1796120504869,
+      "t": 1796150193434,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "auction:bid",
       "payload": {
-        "bid": 2
+        "bid": 1
       },
       "seq": 62
     },
     {
-      "t": 1796120504870,
+      "t": 1796150193434,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "auction:bid",
       "payload": {
-        "bid": 2
+        "bid": 1
       },
       "seq": 63
     },
     {
-      "t": 1796120504871,
+      "t": 1796150193435,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "fakeartist:draw",
       "payload": {
@@ -816,10 +817,10 @@
       "seq": 64
     },
     {
-      "t": 1796120504871,
+      "t": 1796150193435,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "fakeartist:draw",
       "payload": {
@@ -828,15 +829,15 @@
       "seq": 64
     },
     {
-      "t": 1796120524868,
+      "t": 1796150213429,
       "kind": "timer",
       "seq": 64
     },
     {
-      "t": 1796120524871,
+      "t": 1796150213431,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "fakeartist:draw",
       "payload": {
@@ -845,10 +846,10 @@
       "seq": 65
     },
     {
-      "t": 1796120524871,
+      "t": 1796150213432,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "who:vote",
       "payload": {
@@ -857,15 +858,15 @@
       "seq": 65
     },
     {
-      "t": 1796120532869,
+      "t": 1796150221435,
       "kind": "timer",
       "seq": 65
     },
     {
-      "t": 1796120532871,
+      "t": 1796150221437,
       "kind": "input",
-      "conn": "Ex-mdTAAdd19BxJOAAAB",
-      "playerId": "Ex-mdTAAdd19BxJOAAAB",
+      "conn": "kh0zsn21zUvAYws9AAAB",
+      "playerId": "kh0zsn21zUvAYws9AAAB",
       "role": "player",
       "event": "tragedy:declare",
       "payload": {
@@ -874,10 +875,10 @@
       "seq": 66
     },
     {
-      "t": 1796120532872,
+      "t": 1796150221438,
       "kind": "input",
-      "conn": "dpTQQ1w_yIszc7EyAAAC",
-      "playerId": "dpTQQ1w_yIszc7EyAAAC",
+      "conn": "5uSpBkkb0Xf-TxyvAAAC",
+      "playerId": "5uSpBkkb0Xf-TxyvAAAC",
       "role": "player",
       "event": "tragedy:declare",
       "payload": {
@@ -886,10 +887,10 @@
       "seq": 67
     },
     {
-      "t": 1796120532873,
+      "t": 1796150221439,
       "kind": "input",
-      "conn": "HU2viYRuF5bDuTy2AAAD",
-      "playerId": "HU2viYRuF5bDuTy2AAAD",
+      "conn": "Zcw-nMWD13K96YpxAAAD",
+      "playerId": "Zcw-nMWD13K96YpxAAAD",
       "role": "player",
       "event": "tragedy:declare",
       "payload": {
@@ -898,10 +899,10 @@
       "seq": 68
     },
     {
-      "t": 1796120532874,
+      "t": 1796150221441,
       "kind": "input",
-      "conn": "Ms-vdEerjYt6RFfMAAAE",
-      "playerId": "Ms-vdEerjYt6RFfMAAAE",
+      "conn": "D3tGuKlysEq__WLEAAAE",
+      "playerId": "D3tGuKlysEq__WLEAAAE",
       "role": "player",
       "event": "tragedy:declare",
       "payload": {
@@ -910,10 +911,10 @@
       "seq": 69
     },
     {
-      "t": 1796120532874,
+      "t": 1796150221441,
       "kind": "input",
-      "conn": "ubvcL1GmEfm3ZKEnAAAF",
-      "playerId": "ubvcL1GmEfm3ZKEnAAAF",
+      "conn": "xnB_-b3USgE8V1E-AAAF",
+      "playerId": "xnB_-b3USgE8V1E-AAAF",
       "role": "player",
       "event": "tragedy:declare",
       "payload": {
@@ -922,10 +923,10 @@
       "seq": 70
     },
     {
-      "t": 1796120532875,
+      "t": 1796150221442,
       "kind": "input",
-      "conn": "x2yR4n2MQ2nZZl3iAAAG",
-      "playerId": "x2yR4n2MQ2nZZl3iAAAG",
+      "conn": "vgsp_mOETN4u2rDDAAAG",
+      "playerId": "vgsp_mOETN4u2rDDAAAG",
       "role": "player",
       "event": "tragedy:declare",
       "payload": {
@@ -934,10 +935,10 @@
       "seq": 71
     },
     {
-      "t": 1796120532876,
+      "t": 1796150221443,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "tragedy:declare",
       "payload": {
@@ -946,10 +947,10 @@
       "seq": 72
     },
     {
-      "t": 1796120532877,
+      "t": 1796150221444,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "tragedy:declare",
       "payload": {
@@ -958,10 +959,10 @@
       "seq": 73
     },
     {
-      "t": 1796120532877,
+      "t": 1796150221444,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "fakeartist:draw",
       "payload": {
@@ -970,10 +971,10 @@
       "seq": 74
     },
     {
-      "t": 1796120532877,
+      "t": 1796150221444,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "fakeartist:draw",
       "payload": {
@@ -982,10 +983,10 @@
       "seq": 74
     },
     {
-      "t": 1796120532877,
+      "t": 1796150221445,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "tragedy:declare",
       "payload": {
@@ -994,10 +995,10 @@
       "seq": 74
     },
     {
-      "t": 1796120532879,
+      "t": 1796150221446,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "tragedy:declare",
       "payload": {
@@ -1006,10 +1007,10 @@
       "seq": 76
     },
     {
-      "t": 1796120532879,
+      "t": 1796150221446,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "who:vote",
       "payload": {
@@ -1018,15 +1019,15 @@
       "seq": 77
     },
     {
-      "t": 1796120534880,
+      "t": 1796150223447,
       "kind": "timer",
       "seq": 77
     },
     {
-      "t": 1796120534882,
+      "t": 1796150223449,
       "kind": "input",
-      "conn": "Ex-mdTAAdd19BxJOAAAB",
-      "playerId": "Ex-mdTAAdd19BxJOAAAB",
+      "conn": "kh0zsn21zUvAYws9AAAB",
+      "playerId": "kh0zsn21zUvAYws9AAAB",
       "role": "player",
       "event": "tragedy:request",
       "payload": {
@@ -1035,10 +1036,10 @@
       "seq": 78
     },
     {
-      "t": 1796120534883,
+      "t": 1796150223451,
       "kind": "input",
-      "conn": "dpTQQ1w_yIszc7EyAAAC",
-      "playerId": "dpTQQ1w_yIszc7EyAAAC",
+      "conn": "5uSpBkkb0Xf-TxyvAAAC",
+      "playerId": "5uSpBkkb0Xf-TxyvAAAC",
       "role": "player",
       "event": "tragedy:request",
       "payload": {
@@ -1047,10 +1048,10 @@
       "seq": 79
     },
     {
-      "t": 1796120534884,
+      "t": 1796150223451,
       "kind": "input",
-      "conn": "HU2viYRuF5bDuTy2AAAD",
-      "playerId": "HU2viYRuF5bDuTy2AAAD",
+      "conn": "Zcw-nMWD13K96YpxAAAD",
+      "playerId": "Zcw-nMWD13K96YpxAAAD",
       "role": "player",
       "event": "tragedy:request",
       "payload": {
@@ -1059,10 +1060,10 @@
       "seq": 80
     },
     {
-      "t": 1796120534884,
+      "t": 1796150223452,
       "kind": "input",
-      "conn": "Ms-vdEerjYt6RFfMAAAE",
-      "playerId": "Ms-vdEerjYt6RFfMAAAE",
+      "conn": "D3tGuKlysEq__WLEAAAE",
+      "playerId": "D3tGuKlysEq__WLEAAAE",
       "role": "player",
       "event": "tragedy:request",
       "payload": {
@@ -1071,10 +1072,10 @@
       "seq": 81
     },
     {
-      "t": 1796120534885,
+      "t": 1796150223453,
       "kind": "input",
-      "conn": "ubvcL1GmEfm3ZKEnAAAF",
-      "playerId": "ubvcL1GmEfm3ZKEnAAAF",
+      "conn": "xnB_-b3USgE8V1E-AAAF",
+      "playerId": "xnB_-b3USgE8V1E-AAAF",
       "role": "player",
       "event": "tragedy:request",
       "payload": {
@@ -1083,10 +1084,10 @@
       "seq": 82
     },
     {
-      "t": 1796120534886,
+      "t": 1796150223454,
       "kind": "input",
-      "conn": "x2yR4n2MQ2nZZl3iAAAG",
-      "playerId": "x2yR4n2MQ2nZZl3iAAAG",
+      "conn": "vgsp_mOETN4u2rDDAAAG",
+      "playerId": "vgsp_mOETN4u2rDDAAAG",
       "role": "player",
       "event": "tragedy:request",
       "payload": {
@@ -1095,22 +1096,10 @@
       "seq": 83
     },
     {
-      "t": 1796120534887,
+      "t": 1796150223455,
       "kind": "input",
-      "conn": "x2yR4n2MQ2nZZl3iAAAG",
-      "playerId": "x2yR4n2MQ2nZZl3iAAAG",
-      "role": "player",
-      "event": "tragedy:peek",
-      "payload": {
-        "targetId": "Ex-mdTAAdd19BxJOAAAB"
-      },
-      "seq": 84
-    },
-    {
-      "t": 1796120534887,
-      "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "tragedy:request",
       "payload": {
@@ -1119,10 +1108,10 @@
       "seq": 84
     },
     {
-      "t": 1796120534888,
+      "t": 1796150223457,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "tragedy:request",
       "payload": {
@@ -1131,10 +1120,10 @@
       "seq": 85
     },
     {
-      "t": 1796120534888,
+      "t": 1796150223458,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "fakeartist:draw",
       "payload": {
@@ -1143,10 +1132,10 @@
       "seq": 86
     },
     {
-      "t": 1796120534888,
+      "t": 1796150223458,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "tragedy:request",
       "payload": {
@@ -1155,10 +1144,10 @@
       "seq": 86
     },
     {
-      "t": 1796120534890,
+      "t": 1796150223460,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "tragedy:request",
       "payload": {
@@ -1167,15 +1156,15 @@
       "seq": 88
     },
     {
-      "t": 1796120536890,
+      "t": 1796150225460,
       "kind": "timer",
       "seq": 89
     },
     {
-      "t": 1796120536892,
+      "t": 1796150225463,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "fakeartist:draw",
       "payload": {
@@ -1184,10 +1173,10 @@
       "seq": 90
     },
     {
-      "t": 1796120536892,
+      "t": 1796150225463,
       "kind": "input",
-      "conn": "f2kpn0sJEkmCzAUCAAAJ",
-      "playerId": "Od01wigb7HXQleLAAAAH",
+      "conn": "csrJS1bz9jOpBnRtAAAJ",
+      "playerId": "bZ_nG18mdFXB0Yp3AAAH",
       "role": "player",
       "event": "focal:answer",
       "payload": {
@@ -1196,10 +1185,10 @@
       "seq": 90
     },
     {
-      "t": 1796120536892,
+      "t": 1796150225463,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "pd:choose",
       "payload": {
@@ -1208,10 +1197,10 @@
       "seq": 90
     },
     {
-      "t": 1796120536892,
+      "t": 1796150225463,
       "kind": "input",
-      "conn": "Jb4V2JaUZfjH3TeZAAAK",
-      "playerId": "a4QLQTEcM6KkP4oPAAAI",
+      "conn": "h2KellpoW4Gc7DfeAAAK",
+      "playerId": "NdnfL2C63B-ayC-HAAAI",
       "role": "player",
       "event": "who:vote",
       "payload": {
@@ -1220,10 +1209,20 @@
       "seq": 90
     }
   ],
+  "playerTokens": {
+    "kh0zsn21zUvAYws9AAAB": "a7009c8da7492860fa9698b231323902",
+    "5uSpBkkb0Xf-TxyvAAAC": "83f59552de0e8a723eedd9b951a710f8",
+    "Zcw-nMWD13K96YpxAAAD": "345741fed9912afae3e2056d0629659d",
+    "D3tGuKlysEq__WLEAAAE": "b5a4be2b1618f6b4f537929adeeceb9d",
+    "xnB_-b3USgE8V1E-AAAF": "57eef28a3a0a5835a9bb31cd242b8edc",
+    "vgsp_mOETN4u2rDDAAAG": "aa4c44de40661c0f7585a35fe98f0ba4",
+    "bZ_nG18mdFXB0Yp3AAAH": "7d3c344f32fd99c616262b879f6be246",
+    "NdnfL2C63B-ayC-HAAAI": "82a339cd9545b254b185745fc91f5a22"
+  },
   "final": {
-    "t": 1796120536972,
+    "t": 1796150225522,
     "seq": 90,
-    "stateHash": "22118421d4273e38",
+    "stateHash": "e436b258f35c5951",
     "phase": "results"
   }
 }

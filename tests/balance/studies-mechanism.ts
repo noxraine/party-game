@@ -5,6 +5,8 @@ import {
   INSIGHTS_MAJORITY,
   INSIGHTS_PARTICIPATION,
   INSIGHTS_TIE,
+  PD_K0_ALL_COOPERATE,
+  PD_KALL_BETRAY,
   PD_SECOND_MULTIPLIER,
   WHO_BONUS,
   WHO_PENALTY,
@@ -88,9 +90,10 @@ export function studyDoubleScaling(): StudyResult {
   }
 
   const pdFixture: Record<string, [number, number]> = {
-    // base субраунда 1 → ожидаемая выплата субраунда 2 (×1.5, симметричное округление)
-    coop: [5, 8],
-    betray: [-3, -5],
+    // base субраунда 1 → выплата субраунда 2 (×PD_SECOND_MULTIPLIER=2), из констант:
+    // все сотрудничают k=0: +5/+10; все предают k=N: −6/−12.
+    coop: [PD_K0_ALL_COOPERATE, PD_K0_ALL_COOPERATE * PD_SECOND_MULTIPLIER],
+    betray: [PD_KALL_BETRAY, PD_KALL_BETRAY * PD_SECOND_MULTIPLIER],
   };
   let pdMultiplierOk = true;
 
@@ -204,7 +207,7 @@ export function studyDoubleScaling(): StudyResult {
   addThreshold(thresholds, 'single-credit', 'code', mismatches.length === 0,
     mismatches.length === 0 ? 'каждое разрешение начисляет выплату ровно один раз' : mismatches.slice(0, 5).join('; '));
   addThreshold(thresholds, 'pd-multiplier-second-only', 'code', pdMultiplierOk,
-    `субраунд 1: 5/-3, субраунд 2 (×${PD_SECOND_MULTIPLIER}): 8/-5; score = amount2`);
+    `субраунд 1: ${PD_K0_ALL_COOPERATE}/${PD_KALL_BETRAY}, субраунд 2 (×${PD_SECOND_MULTIPLIER}): ${PD_K0_ALL_COOPERATE * PD_SECOND_MULTIPLIER}/${PD_KALL_BETRAY * PD_SECOND_MULTIPLIER}; score = amount2`);
   addThreshold(thresholds, 'reset-zeroes-bank-and-artifacts', 'code', resetMismatches.length === 0,
     resetMismatches.length === 0
       ? 'game:reset обнулил insights/score/артефакты во всех 20 прогонах, второй раунд платит с нуля'
@@ -223,15 +226,19 @@ export function studyDoubleScaling(): StudyResult {
 export function studyPdNPlayer(): StudyResult {
   const rows: Row[] = [];
   const thresholds: Threshold[] = [];
-  // Ручная фикстура документированной матрицы (prisoners-dilemma.ts:36-57).
+  // Ручная фикстура утверждённых полос t24u (calculatePayouts):
+  // k=0: +5; k=1: +15/−5; k=2: +8/−3; 3≤k≤N−1: −4/−2 (плоская); k=N: −6.
   const baseMatrix = (n: number, k: number, betray: boolean): number => {
     if (k === 0) return 5;
-    if (k === n) return -3;
+    if (k === n) return -6;
     if (k === 1) return betray ? 15 : -5;
-    return betray ? 8 : -8;
+    if (k === 2) return betray ? 8 : -3;
+    return betray ? -4 : -2;
   };
-  // ×1.5 с симметричным округлением, посчитано вручную.
-  const scaledFixture = new Map<number, number>([[5, 8], [15, 23], [-5, -8], [8, 12], [-8, -12], [-3, -5]]);
+  // ×2, посчитано вручную.
+  const scaledFixture = new Map<number, number>([
+    [5, 10], [15, 30], [-5, -10], [8, 16], [-3, -6], [-4, -8], [-2, -4], [-6, -12],
+  ]);
 
   const tableMismatches: string[] = [];
   for (let n = 2; n <= 8; n++) {
@@ -259,9 +266,11 @@ export function studyPdNPlayer(): StudyResult {
     }
   }
   addThreshold(thresholds, 'matrix-matches-code', 'code', tableMismatches.length === 0,
-    tableMismatches.length === 0 ? 'таблица (N=2..8, k=0..N, ×1/×1.5) совпала с calculatePayouts' : tableMismatches.slice(0, 5).join('; '));
+    tableMismatches.length === 0 ? `таблица (N=2..8, k=0..N, ×1/×${PD_SECOND_MULTIPLIER}) совпала с calculatePayouts` : tableMismatches.slice(0, 5).join('; '));
 
-  // Одностороннее отклонение от all-betray не должно быть выгодным.
+  // Утверждённые числа t24u: массовое предательство наказывается (k=N: −6),
+  // односторонний переход к сотрудничеству выгоден — all-betray больше не
+  // равновесие. Это принятое решение, фиксируем как code-факт с цифрами.
   let deviationOk = true;
   const deviationDetail: string[] = [];
   for (let n = 2; n <= 8; n++) {
@@ -271,23 +280,28 @@ export function studyPdNPlayer(): StudyResult {
     const devPicks = new Map(allBetray);
     devPicks.set(ids[0], 'cooperate');
     const deviate = calculatePayouts(ids, devPicks, 1)[0].amount;
-    if (deviate > stay) deviationOk = false;
+    if (deviate <= stay) deviationOk = false;
     deviationDetail.push(`n=${n}: stay=${stay} deviate=${deviate}`);
   }
-  addThreshold(thresholds, 'all-betray-no-profitable-deviation', 'code', deviationOk, deviationDetail.join('; '));
+  addThreshold(thresholds, 'all-betray-punished-deviation-profitable', 'code', deviationOk,
+    `одностороннее сотрудничество против all-betray выгодно при всех N=2..8 (−6 → −5/−3/−2): ${deviationDetail.join('; ')}`);
 
-  // Плоская полоса k=2..N-1 и выгодное отклонение от all-coop — дизайн.
-  const flatBand = [4, 8].every((n) => {
+  // Плоская полоса 3≤k≤N−1 (−4/−2) и отдельная полоса k=2 (+8/−3) — код.
+  let flatBandOk = true;
+  for (const n of [4, 5, 6, 7, 8]) {
     const ids = Array.from({ length: n }, (_, i) => `p${i}`);
-    const amounts = [];
     for (let k = 2; k <= n - 1; k++) {
       const picks = new Map<string, PdChoice>(ids.slice(0, k).map((id) => [id, 'betray']));
-      amounts.push(calculatePayouts(ids, picks, 1)[0].amount);
+      const results = calculatePayouts(ids, picks, 1);
+      const betrayAmount = results[0].amount;
+      const coopAmount = results[n - 1].amount;
+      const expectedBetray = k === 2 ? 8 : -4;
+      const expectedCoop = k === 2 ? -3 : -2;
+      if (betrayAmount !== expectedBetray || coopAmount !== expectedCoop) flatBandOk = false;
     }
-    return amounts.every((a) => a === 8);
-  });
-  addThreshold(thresholds, 'flat-band-k2-n1', 'design', !flatBand,
-    'предатели получают +8 при любом k=2..N-1: нет градиента «предать меньше»; нужен ли градиент и дефолт «молчание=кооперация»?');
+  }
+  addThreshold(thresholds, 'flat-band-k3-n1', 'code', flatBandOk,
+    'k=2 платит +8/−3, плоская полоса 3≤k≤N−1 платит −4/−2 при всех N=4..8 (утверждено t24u)');
 
   // Боты: 200 сидов × N × профиль, два субраунда через настоящий модуль.
   const seedList = seeds(200);
@@ -349,14 +363,14 @@ export function studyPdNPlayer(): StudyResult {
       const state = playPd(r, [null, null, null, null], () => [null, null, null, null]);
       const first = state.game.pd?.first?.results ?? [];
       const second = state.game.pd?.second?.results ?? [];
-      silentOk = first.every((x) => x.choice === 'cooperate' && x.amount === 5)
-        && second.every((x) => x.choice === 'cooperate' && x.amount === 8);
+      silentOk = first.every((x) => x.choice === 'cooperate' && x.amount === PD_K0_ALL_COOPERATE)
+        && second.every((x) => x.choice === 'cooperate' && x.amount === PD_K0_ALL_COOPERATE * PD_SECOND_MULTIPLIER);
     } finally {
       destroySimRoom(r.code);
     }
   }
   addThreshold(thresholds, 'silent-default-cooperate', 'code', silentOk,
-    'невыбравшие считаются кооператорами: +5 / +8');
+    `невыбравшие считаются кооператорами: +${PD_K0_ALL_COOPERATE} / +${PD_K0_ALL_COOPERATE * PD_SECOND_MULTIPLIER}`);
 
   const avgDeltaByStrategy: Record<string, number> = {};
   for (const [s, list] of deltaByStrategy) avgDeltaByStrategy[s] = mean(list);
@@ -497,15 +511,16 @@ export function studyTieRules(): StudyResult {
     [8, [4, 4]], [8, [3, 3, 2]], [8, [2, 2, 2, 2]],
   ];
   const mismatches: string[] = [];
-  let tie22PaysLikeUnanimity = false;
+  let tie22Vector: number[] | null = null;
+  let unanimity40Vector: number[] | null = null;
   for (const [n, parts] of partitions) {
     const r = makeRoom(BASE_SEED, n);
     try {
       const answers: string[] = [];
       const expected: number[] = [];
       const max = Math.max(...parts);
-      // Ничья лидеров (несколько групп максимального размера) платит INSIGHTS_TIE,
-      // единственный лидер — INSIGHTS_MAJORITY; пока обе константы = 10.
+      // Ничья лидеров (несколько групп максимального размера) платит
+      // INSIGHTS_TIE=1, единственный лидер — INSIGHTS_MAJORITY=10 (t24u).
       const tie = max >= 2 && parts.filter((s) => s === max).length > 1;
       parts.forEach((size, gi) => {
         for (let j = 0; j < size; j++) {
@@ -522,7 +537,8 @@ export function studyTieRules(): StudyResult {
       if (actual.join(',') !== expected.join(',')) {
         mismatches.push(`n=${n} [${parts}]: ${actual} != ${expected}`);
       }
-      if (n === 4 && parts.join(',') === '2,2') tie22PaysLikeUnanimity = actual.every((x) => x === INSIGHTS_MAJORITY);
+      if (n === 4 && parts.join(',') === '2,2') tie22Vector = actual;
+      if (n === 4 && parts.join(',') === '4') unanimity40Vector = actual;
       rows.push({
         study: 'tie-rules', kind: 'focal', n, partition: parts.join('-'),
         expected: expected.join(','), actual: actual.join(','),
@@ -533,8 +549,10 @@ export function studyTieRules(): StudyResult {
   }
   addThreshold(thresholds, 'focal-partitions', 'code', mismatches.length === 0,
     mismatches.length === 0 ? 'векторы выплат совпали: единственный лидер — majority, ничья лидеров — INSIGHTS_TIE' : mismatches.join('; '));
-  addThreshold(thresholds, 'tie-22-pays-like-unanimity', 'design', !tie22PaysLikeUnanimity,
-    `2–2 платит INSIGHTS_TIE=${INSIGHTS_TIE} всем, как 4–0 (черновая константа): при ничьей платить участие, делить 10 или оставить 10?`);
+  const tie22Ok = tie22Vector !== null && tie22Vector.every((x) => x === INSIGHTS_TIE);
+  const unanimity40Ok = unanimity40Vector !== null && unanimity40Vector.every((x) => x === INSIGHTS_MAJORITY);
+  addThreshold(thresholds, 'tie-pays-insights-tie-unanimity-majority', 'code', tie22Ok && unanimity40Ok,
+    `2–2 платит INSIGHTS_TIE=${INSIGHTS_TIE} (${tie22Vector?.join(',') ?? '—'}), 4–0 платит INSIGHTS_MAJORITY=${INSIGHTS_MAJORITY} (${unanimity40Vector?.join(',') ?? '—'}) — утверждено t24u`);
 
   const seedList = seeds(200);
   // Ничья аукциона: двое ставят одинаковый максимум.

@@ -11,10 +11,10 @@ import { checkPrivacy } from '../lib/privacy';
 
 const N = 3;
 const BETRAYER_IDX = 0;
-// Полосы k=1 из констант: субраунд 1 +15/−5, субраунд 2 (×1.5) +23/−8.
+// Полосы k=1 из констант: субраунд 1 +15/−5, субраунд 2 (×2) +30/−10.
 const AMOUNTS = {
   1: { betray: 15, cooperate: -5 },
-  2: { betray: 23, cooperate: -8 },
+  2: { betray: 30, cooperate: -10 },
 } as const;
 
 interface Viewer {

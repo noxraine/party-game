@@ -1,17 +1,25 @@
-// Исследования рынка: auction, pot-limit, tragedy-collusion.
+// Исследования рынка: auction (запечатанный бокс), pot-limit, tragedy-collusion.
 // Лимит/победитель/сгорание считает код server/games; фикстуры — ручные.
 import {
-  ARTIFACT_CAPITAL_VALUE,
+  ARTIFACTS,
+  GOLD_VEIN_INSIGHTS,
   POT_LIMIT_BASE,
   POT_LIMIT_GAP_FACTOR,
   POT_LIMIT_PER_PLAYER,
   type Player,
 } from '@party-game/shared';
-import { calculateAdaptiveLimit } from '../../server/games/tragedy-of-commons';
+import {
+  calculateAdaptiveLimit,
+  startTragedy,
+  submitDeclaration,
+  submitRequest,
+} from '../../server/games/tragedy-of-commons';
 import {
   BASE_SEED,
+  advanceToPhase,
   botRng,
   destroySimRoom,
+  fireUntil,
   makeRoom,
   playAuction,
   playTragedy,
@@ -21,9 +29,12 @@ import {
 import { auctionBid, tragedyDeclare, tragedyRequest, type BalanceStrategy } from './strategies';
 import { addThreshold, mean, share, type Row, type StudyResult, type Threshold } from './report';
 
+// Капитал в финале = insights (t24u), артефакты капитала не добавляют.
 function capital(p: Player): number {
-  return p.insights + (p.artifact ? ARTIFACT_CAPITAL_VALUE : 0);
+  return p.insights;
 }
+
+const BOX_POOL = ARTIFACTS.map((a) => a.id);
 
 // --- auction ---
 
@@ -40,13 +51,18 @@ export function studyAuction(): StudyResult {
   ];
   const bankSetups = ['flat20', 'uneven'] as const;
   const violations: string[] = [];
+  const sealedViolations: string[] = [];
+  const boxViolations: string[] = [];
+  const goldVeinViolations: string[] = [];
+  const shieldViolations: string[] = [];
   let zeroProfileOk = true;
   const afterByStrategy = new Map<string, number[]>();
   const winsByStrategy = new Map<string, boolean[]>();
   const artifactCounts = new Map<string, number>();
   let burnedSum = 0;
-  let overpayWins = 0;
-  let winsWithBankOver15 = 0;
+  let goldVeinWins = 0;
+  let shieldExplosionWins = 0;
+  let boxRuns = 0;
   let runs = 0;
 
   for (const n of [4, 8]) {
@@ -67,21 +83,58 @@ export function studyAuction(): StudyResult {
             burnedSum += burned;
             if (burned !== bids.reduce((s, b) => s + b, 0)) violations.push(`seed=${seed}: burnedTotal != sum(bids)`);
             if (maxBid === 0 && winnerId !== null) violations.push(`seed=${seed}: нулевые ставки, но есть победитель`);
+            let boxArtifact: string | null = null;
             if (winnerId !== null) {
               const wi = r.ids.indexOf(winnerId);
               if (bids[wi] !== maxBid) violations.push(`seed=${seed}: победил не максимальный бид`);
-              const artifact = state.players[wi].artifact;
-              if (!artifact) violations.push(`seed=${seed}: победитель без артефакта`);
-              else artifactCounts.set(artifact, (artifactCounts.get(artifact) ?? 0) + 1);
-              if (insights[wi] > 15) {
-                winsWithBankOver15++;
-                if (bids[wi] > ARTIFACT_CAPITAL_VALUE) overpayWins++;
+              // Запечатанный бокс: до startTragedy предмета нет ни у кого.
+              if (state.players.some((p) => p.artifact !== null)) {
+                sealedViolations.push(`seed=${seed}: предмет виден до вскрытия бокса`);
+              }
+              boxRuns++;
+              startTragedy(r.code);
+              const opened = room(r.code);
+              boxArtifact = opened.players[wi].artifact;
+              if (!boxArtifact || !BOX_POOL.includes(boxArtifact)) {
+                boxViolations.push(`seed=${seed}: бокс вне пула: ${boxArtifact}`);
+              } else {
+                artifactCounts.set(boxArtifact, (artifactCounts.get(boxArtifact) ?? 0) + 1);
+              }
+              if (opened.players.some((p, i) => i !== wi && p.artifact !== null)) {
+                boxViolations.push(`seed=${seed}: предмет не у победителя аукциона`);
+              }
+              // Влияние на капитал: только gold_vein меняет банк (+8 в начале финала).
+              const expectedCapital = insights[wi] - bids[wi] + (boxArtifact === 'gold_vein' ? GOLD_VEIN_INSIGHTS : 0);
+              if (opened.players[wi].insights !== expectedCapital) {
+                goldVeinViolations.push(`seed=${seed} ${boxArtifact}: капитал ${opened.players[wi].insights} != ${expectedCapital}`);
+              }
+              if (boxArtifact === 'gold_vein') goldVeinWins++;
+              // Взрыв: все запросы 100, сумма заведомо выше лимита (≤ 30N + gap/2).
+              r.ids.forEach((id) => {
+                const res = submitDeclaration(r.code, id, 100);
+                if (!res.ok) throw new Error(`tragedy:declare: ${res.error}`);
+              });
+              fireUntil(() => room(r.code).game.tragedy?.stage === 'request', 'стадии request');
+              r.ids.forEach((id) => {
+                const res = submitRequest(r.code, id, 100);
+                if (!res.ok) throw new Error(`tragedy:request: ${res.error}`);
+              });
+              advanceToPhase(r.code, 'results');
+              const fin = room(r.code);
+              if (fin.game.tragedy?.exploded !== true) {
+                shieldViolations.push(`seed=${seed}: запросы 100×${n} не взорвали котёл`);
+              }
+              if (boxArtifact === 'shield_chaos') {
+                if (fin.game.tragedy?.winnerId !== winnerId) {
+                  shieldViolations.push(`seed=${seed}: при взрыве победил не держатель щита`);
+                } else {
+                  shieldExplosionWins++;
+                }
               }
             }
             state.players.forEach((p, i) => {
               if (bids[i] > insights[i]) violations.push(`seed=${seed}: ставка выше банка`);
               if (p.insights !== insights[i] - bids[i]) violations.push(`seed=${seed} p${i}: списание != ставке`);
-              if (p.id !== winnerId && p.artifact !== null) violations.push(`seed=${seed} p${i}: артефакт не у победителя`);
               if (profile.id === 'all-zero' && (winnerId !== null || p.insights !== insights[i])) zeroProfileOk = false;
               const afterList = afterByStrategy.get(types[i]) ?? [];
               afterList.push(p.insights);
@@ -92,7 +145,7 @@ export function studyAuction(): StudyResult {
               rows.push({
                 study: 'auction', seed, n, profile: profile.id, banks, player: i,
                 strategy: types[i], bid: bids[i], before: insights[i], after: p.insights,
-                winner: p.id === winnerId, artifact: p.artifact,
+                winner: p.id === winnerId, artifact: p.id === winnerId ? boxArtifact : null,
               });
             });
           } finally {
@@ -106,9 +159,26 @@ export function studyAuction(): StudyResult {
   addThreshold(thresholds, 'zero-bids-no-winner', 'code', zeroProfileOk,
     'все ставки 0 → winnerId null, insights не меняются');
   addThreshold(thresholds, 'auction-invariants', 'code', violations.length === 0,
-    violations.length === 0 ? 'max-bid-wins, burn=sum(bids), ставка ≤ банка, артефакт ровно один' : violations.slice(0, 5).join('; '));
-  addThreshold(thresholds, 'all-pay-overpay', 'design', false,
-    `сгорают все ставки; победитель ставил >${ARTIFACT_CAPITAL_VALUE} при банке >${ARTIFACT_CAPITAL_VALUE} в ${overpayWins}/${winsWithBankOver15} случаев — нужен ли потолок ставки около 15 и стоит ли оставлять all-pay?`);
+    violations.length === 0
+      ? 'all-pay (утверждено): burn=sum(bids), max-bid-wins, ставка ≤ банка, списание=ставке; компенсация — запечатанный бокс'
+      : violations.slice(0, 5).join('; '));
+  addThreshold(thresholds, 'box-sealed-until-tragedy', 'code', sealedViolations.length === 0,
+    sealedViolations.length === 0
+      ? `на auction_reveal предмет запечатан: artifact=null у всех во всех ${boxRuns} прогонах с победителем`
+      : sealedViolations.slice(0, 5).join('; '));
+  const allFiveObserved = BOX_POOL.every((id) => (artifactCounts.get(id) ?? 0) > 0);
+  addThreshold(thresholds, 'box-pool-five-items', 'code', boxViolations.length === 0 && allFiveObserved,
+    boxViolations.length === 0 && allFiveObserved
+      ? `бокс только из пула ${BOX_POOL.join('|')} (double_request вне пула), предмет ровно у победителя; наблюдались все 5: ${BOX_POOL.map((id) => `${id}=${artifactCounts.get(id) ?? 0}`).join(', ')}`
+      : boxViolations.slice(0, 5).join('; ') || 'не все 5 предметов пула наблюдались');
+  addThreshold(thresholds, 'gold-vein-plus-eight-at-finale', 'code', goldVeinViolations.length === 0,
+    goldVeinViolations.length === 0
+      ? `gold_vein даёт +${GOLD_VEIN_INSIGHTS} к капиталу в начале финала (${goldVeinWins} случаев), остальные предметы банк не меняют`
+      : goldVeinViolations.slice(0, 5).join('; '));
+  addThreshold(thresholds, 'shield-wins-explosion', 'code', shieldViolations.length === 0,
+    shieldViolations.length === 0
+      ? `запросы 100×N взрывают котёл; единственный держатель щита из бокса побеждает при взрыве (${shieldExplosionWins} случаев)`
+      : shieldViolations.slice(0, 5).join('; '));
 
   const avgAfter: Record<string, number> = {};
   const winRate: Record<string, number> = {};
@@ -125,8 +195,10 @@ export function studyAuction(): StudyResult {
       avgInsightsAfterByStrategy: avgAfter,
       winRateByStrategy: winRate,
       meanBurn: burnedSum / runs,
+      boxRuns,
       artifactDistribution: Object.fromEntries(artifactCounts),
-      overpayShare: winsWithBankOver15 === 0 ? 0 : overpayWins / winsWithBankOver15,
+      goldVeinWins,
+      shieldExplosionWins,
     },
   };
 }
@@ -168,19 +240,31 @@ export function studyPotLimit(): StudyResult {
   expectLimit([0, 0, 0, 0], 'все 0');
   expectLimit([0, 100], 'один 0 и один 100');
   expectLimit([], 'пустой список');
+  // Отключённый с экстремальным банком не двигает ни N, ни gap.
+  {
+    const players = fakePlayers([10, 10, 10, 10, 1000]).map((p, i) =>
+      i === 4 ? { ...p, connected: false } : p,
+    );
+    const expected = POT_LIMIT_BASE + POT_LIMIT_PER_PLAYER * 4;
+    const actual = calculateAdaptiveLimit(players);
+    if (actual !== expected) {
+      formulaMismatches.push(`отключённый с банком 1000: ${actual} != ${expected}`);
+    }
+    rows.push({ study: 'pot-limit', kind: 'formula', n: 4, gap: 0, min: 10, limit: actual, expected, label: 'disconnected-1000' });
+  }
   addThreshold(thresholds, 'formula-from-constants', 'code', formulaMismatches.length === 0,
     formulaMismatches.length === 0
-      ? `лимит = BASE + PER_PLAYER*N + gap*GAP_FACTOR (${POT_LIMIT_BASE}/${POT_LIMIT_PER_PLAYER}/${POT_LIMIT_GAP_FACTOR} → 100 + gap/2), пустой список → 0, не зависит от сдвига банков`
+      ? `лимит = BASE + PER_PLAYER*N + gap*GAP_FACTOR (${POT_LIMIT_BASE}/${POT_LIMIT_PER_PLAYER}/${POT_LIMIT_GAP_FACTOR} → 30N + gap/2) по подключённым, пустой список → 0, не зависит от сдвига банков; отключённый с банком 1000 не двигает N и gap`
       : formulaMismatches.slice(0, 5).join('; '));
 
   // Границы взрыва через настоящий resolve.
   let boundaryOk = true;
   const boundaryCases: { n: number; insights: number[]; requests: number[]; exploded: boolean; label: string }[] = [
-    { n: 8, insights: Array(8).fill(10), requests: Array(8).fill(12), exploded: false, label: '8×12 gap0' },
-    { n: 8, insights: Array(8).fill(10), requests: Array(8).fill(13), exploded: true, label: '8×13 gap0' },
-    { n: 4, insights: Array(4).fill(10), requests: Array(4).fill(25), exploded: false, label: 'total==limit' },
-    { n: 2, insights: [10, 15], requests: [100, 2], exploded: false, label: 'gap5 total 102 ≤ 102.5' },
-    { n: 2, insights: [10, 15], requests: [100, 3], exploded: true, label: 'gap5 total 103 > 102.5' },
+    { n: 8, insights: Array(8).fill(10), requests: Array(8).fill(30), exploded: false, label: '8×30 total==limit 240' },
+    { n: 8, insights: Array(8).fill(10), requests: Array(8).fill(31), exploded: true, label: '8×31 gap0' },
+    { n: 4, insights: Array(4).fill(10), requests: Array(4).fill(30), exploded: false, label: 'total==limit 120' },
+    { n: 2, insights: [10, 15], requests: [60, 2], exploded: false, label: 'gap5 total 62 ≤ 62.5' },
+    { n: 2, insights: [10, 15], requests: [60, 3], exploded: true, label: 'gap5 total 63 > 62.5' },
     { n: 4, insights: Array(4).fill(10), requests: Array(4).fill(0), exploded: true, label: 'нулевая сумма запросов' },
   ];
   for (const c of boundaryCases) {
@@ -196,8 +280,31 @@ export function studyPotLimit(): StudyResult {
       destroySimRoom(r.code);
     }
   }
-  addThreshold(thresholds, 'explode-boundaries', 'code', boundaryOk,
-    '8×12 не взрывает, 8×13 взрывает, total==limit не взрыв, нечётный gap (102.5) обработан, сумма 0 → взрыв и winnerId null');
+  // Живой отключённый: экстремальный банк не двигает лимит через настоящий resolve.
+  let disconnectedLiveOk = true;
+  const expectedDisconnectedLimit = POT_LIMIT_BASE + POT_LIMIT_PER_PLAYER * 4;
+  for (const c of [
+    { requests: [30, 30, 30, 30, 0], exploded: false, label: 'disconnected: total 120 == limit' },
+    { requests: [31, 31, 31, 31, 0], exploded: true, label: 'disconnected: total 124 > limit' },
+  ]) {
+    const r = makeRoom(BASE_SEED, 5, {
+      entryPhase: 'auction_reveal',
+      seats: [
+        { insights: 10 }, { insights: 10 }, { insights: 10 }, { insights: 10 },
+        { insights: 1000, connected: false },
+      ],
+    });
+    try {
+      const state = playTragedy(r, c.requests, c.requests);
+      if (state.game.tragedy?.exploded !== c.exploded) disconnectedLiveOk = false;
+      if (state.game.tragedy?.limit !== expectedDisconnectedLimit) disconnectedLiveOk = false;
+      rows.push({ study: 'pot-limit', kind: 'boundary', label: c.label, n: 5, limit: state.game.tragedy?.limit ?? null, total: state.game.tragedy?.totalRequests ?? null, exploded: state.game.tragedy?.exploded === true });
+    } finally {
+      destroySimRoom(r.code);
+    }
+  }
+  addThreshold(thresholds, 'explode-boundaries', 'code', boundaryOk && disconnectedLiveOk,
+    '8×30 не взрывает (total==limit 240), 8×31 взрывает, total==limit не взрыв, нечётный gap (62.5) обработан, сумма 0 → взрыв и winnerId null; отключённый с банком 1000 не двигает лимит (120)');
 
   // Боты: 200 сидов × N × профиль × gap.
   const seedList = seeds(200);
@@ -246,9 +353,7 @@ export function studyPotLimit(): StudyResult {
     }
   }
   addThreshold(thresholds, 'double-request-effective', 'code', doubleEffectiveOk,
-    'double_request удваивает вклад в totalRequests');
-  addThreshold(thresholds, 'limit-not-scaled-by-n', 'design', false,
-    'лимит не растёт с N (8 игрокам теснее, чем 3) и растёт с неравенством: делать ли базу c*N, должен ли разрыв сужать котёл?');
+    'double_request удваивает вклад в totalRequests (предмет вне пула бокса, эффект сохранён в коде)');
 
   const explodeFreq: Record<string, number> = {};
   for (const [key, flags] of explodeFlags) explodeFreq[key] = share(flags);

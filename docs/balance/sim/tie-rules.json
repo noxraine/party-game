@@ -221,10 +221,10 @@
       "detail": "векторы выплат совпали: единственный лидер — majority, ничья лидеров — INSIGHTS_TIE"
     },
     {
-      "id": "tie-22-pays-like-unanimity",
-      "kind": "design",
-      "status": "escalate",
-      "detail": "2–2 платит INSIGHTS_TIE=10 всем, как 4–0 (черновая константа): при ничьей платить участие, делить 10 или оставить 10?"
+      "id": "tie-pays-insights-tie-unanimity-majority",
+      "kind": "code",
+      "status": "pass",
+      "detail": "2–2 платит INSIGHTS_TIE=1 (1,1,1,1), 4–0 платит INSIGHTS_MAJORITY=10 (10,10,10,10) — утверждено t24u"
     },
     {
       "id": "auction-tie-max-only",
@@ -251,5 +251,5 @@
       "detail": "p0=89 p1=111, chi2=2.420 (крит 3.841)"
     }
   ],
-  "verdict": "escalate"
+  "verdict": "pass"
 }

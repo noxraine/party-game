@@ -1,7 +1,7 @@
 // Стратегии ботов для симуляций баланса. Поведение greedy/cooperator/random
 // повторяет tests/lib/bot.ts; новые (tit-for-tat, fair-share, sneak, all-zero,
 // leader-protect, value-bid, sniper) живут только здесь и не трогают Bot.
-import { ARTIFACT_CAPITAL_VALUE, PROFIT_POOL, type PdChoice } from '@party-game/shared';
+import { GOLD_VEIN_INSIGHTS, PROFIT_POOL, type PdChoice } from '@party-game/shared';
 
 export type BalanceStrategy =
   | 'greedy'
@@ -38,7 +38,9 @@ export function pdChoice(
 export function auctionBid(s: BalanceStrategy, rng: () => number, insights: number): number {
   if (s === 'greedy') return insights;
   if (s === 'random') return Math.floor(rng() * (insights + 1));
-  if (s === 'value-bid') return Math.min(insights, ARTIFACT_CAPITAL_VALUE);
+  // Эвристика симуляции, не правило игры: бокс запечатан, бот оценивает его
+  // по гарантированной выгоде «Золотой жилы» (+8 инсайтов).
+  if (s === 'value-bid') return Math.min(insights, GOLD_VEIN_INSIGHTS);
   if (s === 'sniper') return insights >= 1 ? 1 : 0;
   return 0;
 }

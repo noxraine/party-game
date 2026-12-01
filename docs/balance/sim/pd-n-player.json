@@ -218,10 +218,10 @@
   ],
   "botRuns": 3600,
   "avgInsightsDeltaByStrategy": {
-    "cooperator": -3.6666666666666665,
-    "greedy": 2.869565217391304,
-    "random": 1.8314285714285714,
-    "tit-for-tat": 13
+    "cooperator": -0.8181818181818182,
+    "greedy": -2.4782608695652173,
+    "random": -3.5892857142857144,
+    "tit-for-tat": 15
   },
   "outcomeShares": {
     "allCoop": 0.35388888888888886,
@@ -233,26 +233,26 @@
       "id": "matrix-matches-code",
       "kind": "code",
       "status": "pass",
-      "detail": "таблица (N=2..8, k=0..N, ×1/×1.5) совпала с calculatePayouts"
+      "detail": "таблица (N=2..8, k=0..N, ×1/×2) совпала с calculatePayouts"
     },
     {
-      "id": "all-betray-no-profitable-deviation",
+      "id": "all-betray-punished-deviation-profitable",
       "kind": "code",
       "status": "pass",
-      "detail": "n=2: stay=-3 deviate=-5; n=3: stay=-3 deviate=-8; n=4: stay=-3 deviate=-8; n=5: stay=-3 deviate=-8; n=6: stay=-3 deviate=-8; n=7: stay=-3 deviate=-8; n=8: stay=-3 deviate=-8"
+      "detail": "одностороннее сотрудничество против all-betray выгодно при всех N=2..8 (−6 → −5/−3/−2): n=2: stay=-6 deviate=-5; n=3: stay=-6 deviate=-3; n=4: stay=-6 deviate=-2; n=5: stay=-6 deviate=-2; n=6: stay=-6 deviate=-2; n=7: stay=-6 deviate=-2; n=8: stay=-6 deviate=-2"
     },
     {
-      "id": "flat-band-k2-n1",
-      "kind": "design",
-      "status": "escalate",
-      "detail": "предатели получают +8 при любом k=2..N-1: нет градиента «предать меньше»; нужен ли градиент и дефолт «молчание=кооперация»?"
+      "id": "flat-band-k3-n1",
+      "kind": "code",
+      "status": "pass",
+      "detail": "k=2 платит +8/−3, плоская полоса 3≤k≤N−1 платит −4/−2 при всех N=4..8 (утверждено t24u)"
     },
     {
       "id": "silent-default-cooperate",
       "kind": "code",
       "status": "pass",
-      "detail": "невыбравшие считаются кооператорами: +5 / +8"
+      "detail": "невыбравшие считаются кооператорами: +5 / +10"
     }
   ],
-  "verdict": "escalate"
+  "verdict": "pass"
 }

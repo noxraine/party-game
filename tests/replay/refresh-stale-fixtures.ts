@@ -4,8 +4,9 @@
 // Идемпотентен: фикстуры, чей replay сходится, не трогает. Сценарий не
 // меняется: bot-match-seed<N> переснимается тем же генератором на том же
 // SERVER_SEED, bot-match-8bots — тем же бот-матчем (ТВ + 8 ботов, duration 10).
-// host-drop/player-drop здесь не переснимаются: их снимают собственные тесты
-// (tests/host-reconnect, tests/player-reconnect) — расхождение = баг.
+// host-drop/player-drop переснимаются их собственными сценариями
+// (tests/host-reconnect, tests/player-reconnect) через SAVE_FIXTURE: сценарий
+// и SERVER_SEED не меняются, обновляется только записанный лог.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,6 +37,12 @@ function rerecord(fixture: string): void {
   } else if (fixture === 'bot-match-8bots.json') {
     script = 'tests/bots/bot-match.ts';
     env = { SAVE_FIXTURE: path.join('docs', 'replays', 'bot-match-8bots.json') };
+  } else if (fixture === 'host-drop.json') {
+    script = 'tests/host-reconnect/host-drop.ts';
+    env = { SAVE_FIXTURE: path.join('docs', 'replays', 'host-drop.json') };
+  } else if (fixture === 'player-drop.json') {
+    script = 'tests/player-reconnect/player-drop.ts';
+    env = { SAVE_FIXTURE: path.join('docs', 'replays', 'player-drop.json') };
   } else {
     console.error(`FAIL: ${fixture} разошёлся, но сценарий не переснимается этим инструментом`);
     process.exit(1);

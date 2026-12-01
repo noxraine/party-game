@@ -2,7 +2,6 @@
 // profit.startRound в одной комнате) и match-flow — слой B: настоящая
 // связка мини-игра (все пять, включая PD и дележ прибыли) → аукцион → трагедия
 // через match.advance.
-import { ARTIFACT_CAPITAL_VALUE } from '@party-game/shared';
 import * as auction from '../../server/games/auction';
 import * as tragedy from '../../server/games/tragedy-of-commons';
 import {
@@ -339,7 +338,8 @@ export function studyMatchFlow(): StudyResult {
           });
           fireUntil(() => room(r.code).game.phase === 'act3_tragedy', 'трагедии после аукциона');
           const beforeTragedy = room(r.code).players;
-          const capitals = beforeTragedy.map((p) => p.insights + (p.artifact ? ARTIFACT_CAPITAL_VALUE : 0));
+          // Капитал в финале = insights (t24u).
+          const capitals = beforeTragedy.map((p) => p.insights);
           const maxCapital = Math.max(...capitals);
           types.forEach((t, i) => {
             const res = tragedy.submitDeclaration(r.code, r.ids[i], tragedyDeclare(t, botRng(seed, i), n));
