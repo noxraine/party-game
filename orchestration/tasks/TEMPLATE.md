@@ -1,7 +1,7 @@
 ---
 # Машиночитаемая часть контракта задачи (читает run-worker.mjs).
 id: short-kebab-id
-role: backend-engineer          # backend-engineer | frontend-engineer | qa-engineer
+role: backend-engineer          # backend-engineer | frontend-engineer | qa-engineer | game-theory-analyst | content-writer-ru
 allowed_paths:                  # подмножество белого списка роли; пусто = весь список роли
   - server/src/**
 allow_shared: false             # true = можно менять shared/src/** (включает protocol gate)

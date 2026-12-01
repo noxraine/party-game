@@ -42,11 +42,11 @@
       "checks": ["typecheck", "build"]
     },
     "game-theory-analyst": {
-      "active": false,
+      "active": true,
       "write": ["docs/balance/**"],
-      "shell": false,
-      "maxWallTime": "20m",
-      "maxToolCalls": 60,
+      "shell": true,
+      "maxWallTime": "25m",
+      "maxToolCalls": 80,
       "checks": []
     },
     "content-writer-ru": {

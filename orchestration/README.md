@@ -31,7 +31,7 @@ node orchestration/run-worker.mjs <role> orchestration/tasks/<task>.md [--dry-ru
 | backend-engineer | active | `server/src/**`, `server/games/**`, `server/scripts/**` | check.mjs, read-only git |
 | frontend-engineer | active | `client-host/src/**`, `client-player/src/**` | check.mjs, read-only git |
 | qa-engineer | active | `tests/**`, `server/scripts/smoke*`, `server/src/replay/**`, `docs/replays/**` | check.mjs, read-only git |
-| game-theory-analyst | inactive | `docs/balance/**` | нет |
+| game-theory-analyst | active | `docs/balance/**` (отчёты; код игр не трогает) | check.mjs (`tests/balance/run.ts`), read-only git |
 | content-writer-ru | inactive | `shared/content/**` | нет |
 
 `shared/src/**` (протокол) — ни одной роли по умолчанию; открывается флагом задачи `allow_shared: true`
