@@ -132,7 +132,7 @@ player-drop (6 ботов).
 
 | Файл | duration | SERVER_SEED | Код / сид комнаты | Игры | Сценарий |
 | --- | --- | --- | --- | --- | --- |
-| `bot-match-8bots.json` | 10 | — (сервер обёртки) | `5626` / `1927880784` | focal-points | полный матч до results + переподключения chaotic |
+| `bot-match-8bots.json` | 10 | — (сервер обёртки) | `7926` / `1935976946` | focal-points | полный матч до results + переподключения chaotic |
 | `host-drop.json` | 20 | 6 | `9638` / `1916765064` | focal-points → fake-artist | два обрыва ТВ (фокальные точки, рисование ФХ) и reclaim по токену |
 | `bot-match-seed4.json` | 20 | 4 | `9236` / `1430421160` | focal-points → who-in-room | полный матч до results + переподключения chaotic |
 | `bot-match-seed0.json` | 20 | 0 | `2664` / `1416247` | focal-points → prisoners-dilemma | полный матч до results + переподключения chaotic |
@@ -169,3 +169,12 @@ player-drop (6 ботов).
    ```
    Тест прогоняет CLI по каждому `docs/replays/*.json` и требует совпадения
    хеша. Пока фикстур нет, он печатает `no fixtures yet` и проходит.
+3. Если `stateHash` разошёлся из-за правки механики (новое поле в
+   `room:state`, например `betrayerCount`), пересними бот-матчи инструментом:
+   ```bash
+   node orchestration/lib/check.mjs tests/replay/refresh-stale-fixtures.ts
+   ```
+   Он идемпотентен: переснимает только фикстуры, чей replay не сходится
+   (`bot-match-seed<N>` — тем же генератором на том же SERVER_SEED,
+   `bot-match-8bots` — тем же бот-матчем). `host-drop`/`player-drop` не
+   трогает: их расхождение — баг, а не устаревшая фикстура.

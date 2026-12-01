@@ -8,6 +8,7 @@ import * as tragedy from '../../server/games/tragedy-of-commons';
 import {
   BASE_SEED,
   addPlayer,
+  applySeats,
   botRng,
   destroySimRoom,
   fireUntil,
@@ -23,6 +24,7 @@ import {
   setConnected,
   setFlow,
 } from './engine';
+import { createRng } from '../../server/src/runtime';
 import {
   auctionBid,
   dictatorProposal,
@@ -57,8 +59,10 @@ export function studyDictatorRotation(): StudyResult {
   ): string {
     const outcome = playProfitRound(
       r,
+      // ids здесь — только подключённые участники (participantIds); тип и rng
+      // берём по индексу в полном списке r.ids.
       (dictatorId, ids) =>
-        dictatorProposal(types[ids.indexOf(dictatorId)] ?? 'greedy', botRng(seed, ids.indexOf(dictatorId)), ids, dictatorId),
+        dictatorProposal(types[r.ids.indexOf(dictatorId)] ?? 'greedy', botRng(seed, r.ids.indexOf(dictatorId)), ids, dictatorId),
       (voterId, myShare) =>
         dictatorVote(types[r.ids.indexOf(voterId)] ?? 'greedy', botRng(seed, r.ids.indexOf(voterId)), myShare),
     );
@@ -84,7 +88,9 @@ export function studyDictatorRotation(): StudyResult {
     }
   }
 
-  // A: все подключены, 2N раундов, типы чередуются.
+  // A: все подключены, 2N раундов внутри одного матча, типы чередуются.
+  // Указатель ротации живёт в рамках матча: между раундами только смена
+  // фазы на intermission, без game:reset (он сбрасывает указатель).
   for (const n of [4, 8]) {
     for (const seed of seeds(50)) {
       const r = makeRoom(seed, n);
@@ -92,7 +98,7 @@ export function studyDictatorRotation(): StudyResult {
       try {
         const sequence: string[] = [];
         for (let round = 0; round < 2 * n; round++) {
-          if (round > 0) gameReset(r.code);
+          if (round > 0) applySeats(r.code, [], 'intermission');
           sequence.push(playRound(r, seed, types, 'all-connected', round, n));
         }
         checkCycle(sequence, r.ids, `A seed=${seed} n=${n}`, cycleViolations);
@@ -110,6 +116,8 @@ export function studyDictatorRotation(): StudyResult {
   }
 
   // B: после первого раунда p1 отключается на оставшиеся 2N-1 раундов.
+  // Отключённый пропускается по кругу без случайного перевыбора: цикл
+  // продолжается по подключённым.
   for (const n of [4, 8]) {
     for (const seed of seeds(50)) {
       const r = makeRoom(seed, n);
@@ -119,12 +127,27 @@ export function studyDictatorRotation(): StudyResult {
         sequence.push(playRound(r, seed, types, 'disconnect', 0, n));
         setConnected(r.code, r.ids[1], false);
         for (let round = 1; round < 2 * n; round++) {
-          gameReset(r.code);
+          applySeats(r.code, [], 'intermission');
           sequence.push(playRound(r, seed, types, 'disconnect', round, n));
         }
         disconnectRuns++;
         const local: string[] = [];
-        checkCycle(sequence, r.ids, `B seed=${seed} n=${n}`, local);
+        const connectedIds = r.ids.filter((id) => id !== r.ids[1]);
+        checkCycle(sequence, connectedIds, `B seed=${seed} n=${n}`, local);
+        for (let t = 1; t < sequence.length; t++) {
+          const prevIdx = r.ids.indexOf(sequence[t - 1]);
+          let expectedNext = '';
+          for (let k = 1; k <= n; k++) {
+            const candidate = r.ids[(prevIdx + k) % n];
+            if (candidate !== r.ids[1]) {
+              expectedNext = candidate;
+              break;
+            }
+          }
+          if (sequence[t] !== expectedNext) {
+            local.push(`B seed=${seed} n=${n} раунд ${t}: ${r.ids.indexOf(sequence[t])} != следующий подключённый ${r.ids.indexOf(expectedNext)}`);
+          }
+        }
         if (local.length > 0) {
           disconnectBroken++;
           if (disconnectExamples.length < 3) disconnectExamples.push(local[0]);
@@ -135,8 +158,10 @@ export function studyDictatorRotation(): StudyResult {
     }
   }
 
-  // C: после первого раунда в конец players добавляется новый игрок.
+  // C: после первого раунда в конец players добавляется новый игрок
+  // (вход возможен в intermission). Он вступает в ротацию по индексу массива.
   const lateJoinSequences: string[] = [];
+  const lateJoinViolations: string[] = [];
   for (const seed of seeds(20)) {
     const n = 4;
     const r = makeRoom(seed, n);
@@ -144,13 +169,16 @@ export function studyDictatorRotation(): StudyResult {
     try {
       const sequence: string[] = [];
       sequence.push(playRound(r, seed, types, 'late-join', 0, n));
-      gameReset(r.code);
+      applySeats(r.code, [], 'intermission');
       const newId = addPlayer(r.code, 'Late');
       r.ids.push(newId);
       types.push('greedy');
       for (let round = 1; round < 2 * n; round++) {
-        if (round > 1) gameReset(r.code);
+        if (round > 1) applySeats(r.code, [], 'intermission');
         sequence.push(playRound(r, seed, types, 'late-join', round, r.ids.length));
+      }
+      if (!sequence.slice(1).includes(newId)) {
+        lateJoinViolations.push(`C seed=${seed}: новый игрок не стал диктатором за ${2 * n - 1} раундов`);
       }
       lateJoinSequences.push(sequence.map((id) => r.ids.indexOf(id)).join(','));
     } finally {
@@ -158,20 +186,40 @@ export function studyDictatorRotation(): StudyResult {
     }
   }
 
-  // D: N раундов, game:reset, ещё N раундов — указатель продолжился.
-  let resetContinues = true;
+  // D: N раундов внутри матча — сосед по кругу; game:reset сбрасывает
+  // указатель (profit.forgetRoom), и первый диктатор нового матча выбирается
+  // заново случайно — предсказуемо по сиду комнаты (createRng).
+  let rotationOk = true;
+  let resetRerollOk = true;
+  const resetExamples: string[] = [];
   for (const seed of seeds(20)) {
     const n = 4;
     const r = makeRoom(seed, n);
     const types: BalanceStrategy[] = Array.from({ length: n }, (_, i) => (i % 2 === 0 ? 'greedy' : 'cooperator'));
     try {
+      const rng = createRng(seed);
+      const firstRandom = r.ids[Math.floor(rng() * n)];
+      const afterResetRandom = r.ids[Math.floor(rng() * n)];
       let prev = '';
       for (let round = 0; round < 2 * n; round++) {
-        if (round > 0) gameReset(r.code);
+        if (round === n) {
+          gameReset(r.code);
+          prev = '';
+        } else if (round > 0) {
+          applySeats(r.code, [], 'intermission');
+        }
         const dictator = playRound(r, seed, types, 'reset', round, n);
+        if (round === 0 && dictator !== firstRandom) {
+          resetRerollOk = false;
+          resetExamples.push(`D seed=${seed}: первый диктатор ${r.ids.indexOf(dictator)} != случайный ${r.ids.indexOf(firstRandom)}`);
+        }
+        if (round === n && dictator !== afterResetRandom) {
+          resetRerollOk = false;
+          resetExamples.push(`D seed=${seed}: после reset диктатор ${r.ids.indexOf(dictator)} != свежий случайный ${r.ids.indexOf(afterResetRandom)}`);
+        }
         if (prev) {
           const expected = r.ids[(r.ids.indexOf(prev) + 1) % n];
-          if (dictator !== expected) resetContinues = false;
+          if (dictator !== expected) rotationOk = false;
         }
         prev = dictator;
       }
@@ -182,14 +230,22 @@ export function studyDictatorRotation(): StudyResult {
 
   addThreshold(thresholds, 'cycle-all-connected', 'code', cycleViolations.length === 0,
     cycleViolations.length === 0 ? 'в любых N подряд раундах каждый игрок — диктатор ровно один раз' : cycleViolations.slice(0, 3).join('; '));
-  addThreshold(thresholds, 'reset-continues-pointer', 'code', resetContinues && boundaryViolations.length === 0,
-    resetContinues && boundaryViolations.length === 0
-      ? 'после game:reset следующий диктатор — сосед по кругу, указатель переживает сброс'
+  addThreshold(thresholds, 'rotation-neighbor-within-match', 'code', rotationOk && boundaryViolations.length === 0,
+    rotationOk && boundaryViolations.length === 0
+      ? 'внутри матча следующий диктатор — сосед по кругу (первый — случайный по сиду)'
       : boundaryViolations.slice(0, 3).join('; '));
-  addThreshold(thresholds, 'disconnect-breaks-cycle', 'design', disconnectBroken === 0,
-    `при отключении цикл ломается на random в ${disconnectBroken}/${disconnectRuns} прогонов; пример: ${disconnectExamples[0] ?? '—'} — пропускать ли отключённого без реролла?`);
-  addThreshold(thresholds, 'late-join-by-index', 'design', false,
-    `новый игрок вклинивается по индексу массива players (пример последовательности: ${lateJoinSequences[0] ?? '—'}); предложение обязано включать и отключённых`);
+  addThreshold(thresholds, 'reset-rerolls-dictator', 'code', resetRerollOk,
+    resetRerollOk
+      ? 'game:reset сбрасывает указатель: первый диктатор нового матча — свежий случайный выбор по сиду'
+      : resetExamples.slice(0, 3).join('; '));
+  addThreshold(thresholds, 'disconnect-skips-without-reroll', 'code', disconnectBroken === 0,
+    disconnectBroken === 0
+      ? `отключённый пропускается по кругу без random: цикл по подключённым цел во всех ${disconnectRuns} прогонах`
+      : `цикл по подключённым сломан в ${disconnectBroken}/${disconnectRuns} прогонах; пример: ${disconnectExamples[0] ?? '—'}`);
+  addThreshold(thresholds, 'late-join-enters-rotation', 'code', lateJoinViolations.length === 0,
+    lateJoinViolations.length === 0
+      ? `новый игрок вступает в ротацию по индексу массива (пример: ${lateJoinSequences[0] ?? '—'}); предложение — только подключённые участники`
+      : lateJoinViolations.slice(0, 3).join('; '));
 
   return {
     study: 'dictator-rotation',

@@ -28,7 +28,7 @@
     "nonMerge": 15
   },
   "chainPartitions": 3,
-  "botMajorityFrequency": 1,
+  "botMajorityFrequency": 0.3,
   "thresholds": [
     {
       "id": "fixture-pairs",

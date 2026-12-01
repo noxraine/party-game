@@ -4,6 +4,7 @@
 import {
   INSIGHTS_MAJORITY,
   INSIGHTS_PARTICIPATION,
+  INSIGHTS_TIE,
   PD_SECOND_MULTIPLIER,
   WHO_BONUS,
   WHO_PENALTY,
@@ -168,8 +169,9 @@ export function studyDoubleScaling(): StudyResult {
     }, (i) => (seed % 2 === 1 && i === 3 ? { artifact: 'raccoon_legacy' } : {}));
   }
 
-  // game:reset: банк и артефакт переживают сброс (дизайн-вопрос, не баг начисления).
-  let resetKeptBank = 0;
+  // game:reset обнуляет банки и артефакты (focal.resetToLobby в commands.ts):
+  // после сброса второй раунд платит с нуля, а не поверх старого банка.
+  const resetMismatches: string[] = [];
   for (const seed of seedList) {
     const r = makeRoom(seed, n, { seats: Array.from({ length: n }, () => ({ insights: 50 })) });
     try {
@@ -177,16 +179,22 @@ export function studyDoubleScaling(): StudyResult {
       applySeats(r.code, [{ artifact: 'shield_chaos' }]);
       const bankAfterFirst = room(r.code).players[0].insights;
       gameReset(r.code);
-      const afterReset = room(r.code).players[0];
+      const afterReset = room(r.code).players;
+      afterReset.forEach((p, i) => {
+        if (p.insights !== 0 || p.score !== 0 || p.artifact !== null) {
+          resetMismatches.push(`reset seed=${seed} p${i}: insights=${p.insights} score=${p.score} artifact=${p.artifact}`);
+        }
+      });
       playFocal(r, r.ids.map(() => 'кот'));
       const bankAfterSecond = room(r.code).players[0].insights;
-      const kept = afterReset.insights === bankAfterFirst && afterReset.artifact === 'shield_chaos';
-      if (kept) resetKeptBank++;
+      if (bankAfterSecond !== INSIGHTS_MAJORITY) {
+        resetMismatches.push(`reset seed=${seed}: банк после второго раунда ${bankAfterSecond} != ${INSIGHTS_MAJORITY}`);
+      }
       rows.push({
         study: 'double-scaling', seed, game: 'reset', player: 0,
-        before: bankAfterFirst, after: bankAfterSecond,
-        delta: bankAfterSecond - bankAfterFirst, expected: INSIGHTS_MAJORITY,
-        score: afterReset.score,
+        before: afterReset[0].insights, after: bankAfterSecond,
+        delta: bankAfterSecond - afterReset[0].insights, expected: INSIGHTS_MAJORITY,
+        score: afterReset[0].score, bankBeforeReset: bankAfterFirst,
       });
     } finally {
       destroySimRoom(r.code);
@@ -197,8 +205,10 @@ export function studyDoubleScaling(): StudyResult {
     mismatches.length === 0 ? 'каждое разрешение начисляет выплату ровно один раз' : mismatches.slice(0, 5).join('; '));
   addThreshold(thresholds, 'pd-multiplier-second-only', 'code', pdMultiplierOk,
     `субраунд 1: 5/-3, субраунд 2 (×${PD_SECOND_MULTIPLIER}): 8/-5; score = amount2`);
-  addThreshold(thresholds, 'reset-preserves-bank', 'design', resetKeptBank === 0,
-    `game:reset сохранил insights и артефакты в ${resetKeptBank}/20 прогонов — вопрос владельцу: банк должен обнуляться?`);
+  addThreshold(thresholds, 'reset-zeroes-bank-and-artifacts', 'code', resetMismatches.length === 0,
+    resetMismatches.length === 0
+      ? 'game:reset обнулил insights/score/артефакты во всех 20 прогонах, второй раунд платит с нуля'
+      : resetMismatches.slice(0, 5).join('; '));
 
   return {
     study: 'double-scaling',
@@ -494,10 +504,17 @@ export function studyTieRules(): StudyResult {
       const answers: string[] = [];
       const expected: number[] = [];
       const max = Math.max(...parts);
+      // Ничья лидеров (несколько групп максимального размера) платит INSIGHTS_TIE,
+      // единственный лидер — INSIGHTS_MAJORITY; пока обе константы = 10.
+      const tie = max >= 2 && parts.filter((s) => s === max).length > 1;
       parts.forEach((size, gi) => {
         for (let j = 0; j < size; j++) {
           answers.push(TIE_WORDS[gi]);
-          expected.push(max >= 2 && size === max ? INSIGHTS_MAJORITY : INSIGHTS_PARTICIPATION);
+          expected.push(
+            max >= 2 && size === max
+              ? (tie ? INSIGHTS_TIE : INSIGHTS_MAJORITY)
+              : INSIGHTS_PARTICIPATION,
+          );
         }
       });
       const state = playFocal(r, answers);
@@ -515,9 +532,9 @@ export function studyTieRules(): StudyResult {
     }
   }
   addThreshold(thresholds, 'focal-partitions', 'code', mismatches.length === 0,
-    mismatches.length === 0 ? 'векторы выплат совпали с правилом majority (maxCount>=2)' : mismatches.join('; '));
+    mismatches.length === 0 ? 'векторы выплат совпали: единственный лидер — majority, ничья лидеров — INSIGHTS_TIE' : mismatches.join('; '));
   addThreshold(thresholds, 'tie-22-pays-like-unanimity', 'design', !tie22PaysLikeUnanimity,
-    '2–2 платит по 10 всем, как 4–0: при ничьей платить участие, делить 10 или не давать majority?');
+    `2–2 платит INSIGHTS_TIE=${INSIGHTS_TIE} всем, как 4–0 (черновая константа): при ничьей платить участие, делить 10 или оставить 10?`);
 
   const seedList = seeds(200);
   // Ничья аукциона: двое ставят одинаковый максимум.
@@ -543,6 +560,7 @@ export function studyTieRules(): StudyResult {
   });
 
   // Ничья капитала в трагедии: котёл не взорван, двое с равным капиталом.
+  // Запросы ненулевые: сумма 0 теперь взрывает котёл по правилу.
   let t0 = 0, t1 = 0, tragedyTieOk = true;
   for (const seed of seedList) {
     const r = makeRoom(seed, 4, {
@@ -550,7 +568,7 @@ export function studyTieRules(): StudyResult {
       seats: [{ insights: 20 }, { insights: 20 }, { insights: 10 }, { insights: 10 }],
     });
     try {
-      const state = playTragedy(r, [0, 0, 0, 0], [0, 0, 0, 0]);
+      const state = playTragedy(r, [0, 0, 0, 0], [1, 1, 1, 1]);
       const winner = state.game.tragedy?.winnerId;
       if (state.game.tragedy?.exploded) tragedyTieOk = false;
       if (winner === r.ids[0]) t0++;

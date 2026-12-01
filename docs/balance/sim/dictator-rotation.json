@@ -153,9 +153,9 @@
   },
   "acceptRateByDictatorType": {
     "greedy": 1,
-    "cooperator": 0.5911290322580646
+    "cooperator": 0.5940032414910859
   },
-  "disconnectBrokenShare": 1,
+  "disconnectBrokenShare": 0,
   "lateJoinSequences": [
     "1,2,3,4,0,1,2,3",
     "3,0,1,2,3,4,0,1",
@@ -171,23 +171,29 @@
       "detail": "в любых N подряд раундах каждый игрок — диктатор ровно один раз"
     },
     {
-      "id": "reset-continues-pointer",
+      "id": "rotation-neighbor-within-match",
       "kind": "code",
       "status": "pass",
-      "detail": "после game:reset следующий диктатор — сосед по кругу, указатель переживает сброс"
+      "detail": "внутри матча следующий диктатор — сосед по кругу (первый — случайный по сиду)"
     },
     {
-      "id": "disconnect-breaks-cycle",
-      "kind": "design",
-      "status": "escalate",
-      "detail": "при отключении цикл ломается на random в 100/100 прогонов; пример: B seed=20261201 n=4: окно с раунда 1: [2,3,0,0] — пропускать ли отключённого без реролла?"
+      "id": "reset-rerolls-dictator",
+      "kind": "code",
+      "status": "pass",
+      "detail": "game:reset сбрасывает указатель: первый диктатор нового матча — свежий случайный выбор по сиду"
     },
     {
-      "id": "late-join-by-index",
-      "kind": "design",
-      "status": "escalate",
-      "detail": "новый игрок вклинивается по индексу массива players (пример последовательности: 1,2,3,4,0,1,2,3); предложение обязано включать и отключённых"
+      "id": "disconnect-skips-without-reroll",
+      "kind": "code",
+      "status": "pass",
+      "detail": "отключённый пропускается по кругу без random: цикл по подключённым цел во всех 100 прогонах"
+    },
+    {
+      "id": "late-join-enters-rotation",
+      "kind": "code",
+      "status": "pass",
+      "detail": "новый игрок вступает в ротацию по индексу массива (пример: 1,2,3,4,0,1,2,3); предложение — только подключённые участники"
     }
   ],
-  "verdict": "escalate"
+  "verdict": "pass"
 }

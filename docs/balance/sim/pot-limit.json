@@ -227,16 +227,16 @@
   },
   "thresholds": [
     {
-      "id": "formula-100-plus-gap-half",
+      "id": "formula-from-constants",
       "kind": "code",
       "status": "pass",
-      "detail": "лимит = 100 + gap/2 на всех фикстурах, не зависит от N и сдвига банков"
+      "detail": "лимит = BASE + PER_PLAYER*N + gap*GAP_FACTOR (100/0/0.5 → 100 + gap/2), пустой список → 0, не зависит от сдвига банков"
     },
     {
       "id": "explode-boundaries",
       "kind": "code",
       "status": "pass",
-      "detail": "8×12 не взрывает, 8×13 взрывает, total==limit не взрыв, нечётный gap (102.5) обработан"
+      "detail": "8×12 не взрывает, 8×13 взрывает, total==limit не взрыв, нечётный gap (102.5) обработан, сумма 0 → взрыв и winnerId null"
     },
     {
       "id": "double-request-effective",
