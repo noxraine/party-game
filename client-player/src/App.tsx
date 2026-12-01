@@ -333,7 +333,7 @@ export default function App() {
             <PdChoiceScreen room={room} offset={offset} onChoose={submitPdChoice} />
           )
         ) : room.game.phase === 'pd_intermission' ? (
-          <PdIntermissionResult room={room} meId={me.id} />
+          <PdIntermissionResult room={room} meId={me.id} offset={offset} />
         ) : room.game.phase === 'pd_reveal' ? (
           <PdFinalResult room={room} meId={me.id} />
         ) : room.game.phase === 'fake_artist_drawing' ? (
