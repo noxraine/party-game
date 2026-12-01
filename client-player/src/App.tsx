@@ -3,7 +3,6 @@ import type { ArtifactId, PdChoice, Player, Room } from '@party-game/shared';
 import {
   ANSWER_MAX_LENGTH,
   ARTIFACTS,
-  ARTIFACT_CAPITAL_VALUE,
   PLAYER_NAME_MAX_LENGTH,
   ROOM_CODE_LENGTH,
 } from '@party-game/shared';
@@ -399,19 +398,25 @@ export default function App() {
             ) : (
               <DeclareScreen
                 room={room}
+                me={me}
                 error={error}
                 offset={offset}
                 onSubmit={submitDeclaration}
               />
             )
           ) : requestedRound === room.game.round ? (
-            <ShareWaitingScreen
-              title="Запрос отправлен! 🤫"
-              emoji="🍲"
-              detail={`Твой тайный запрос: ${myRequest}%`}
-              progress={`Котел наполняется… ${room.game.tragedy?.requestsCount ?? 0} из ${room.game.tragedy?.totalPlayers ?? 0}`}
-              hint="Переполните котел — победит самый скромный 💥"
-            />
+            <>
+              <ShareWaitingScreen
+                title="Запрос отправлен! 🤫"
+                emoji="🍲"
+                detail={`Твой тайный запрос: ${myRequest}%`}
+                progress={`Котел наполняется… ${room.game.tragedy?.requestsCount ?? 0} из ${room.game.tragedy?.totalPlayers ?? 0}`}
+                hint="Переполните котел — победит самый скромный 💥"
+              />
+              {me.artifact === 'pot_pulse' && room.game.tragedy?.requestSum !== undefined && (
+                <PotPulseCard sum={room.game.tragedy.requestSum} />
+              )}
+            </>
           ) : (
             <RequestScreen
               room={room}
@@ -880,7 +885,7 @@ function AuctionWaitingScreen({ room, myBid }: { room: Room; myBid: number }) {
         </p>
       )}
       <p className="text-center text-sm font-semibold text-cream/50">
-        Победитель получит секретный артефакт 🎁
+        Победитель получит запечатанный бокс 📦
       </p>
     </>
   );
@@ -899,21 +904,22 @@ function AuctionResultScreen({
   if (!auction) return null;
   const winner = room.players.find((p) => p.id === auction.winnerId) ?? null;
   const iWon = winner?.id === me.id;
-  const artifact = me.artifact ? ARTIFACTS.find((a) => a.id === me.artifact) : null;
   return (
     <>
       <h1 className="text-center font-display text-3xl font-black text-sunset drop-shadow-[3px_3px_0_#000]">
-        {iWon ? 'Артефакт твой! 🏆' : 'Аукцион завершён 🔨'}
+        {iWon ? 'Бокс твой! 🏆' : 'Аукцион завершён 🔨'}
       </h1>
-      {iWon && artifact ? (
+      {iWon ? (
         <div className="card w-full bg-grass-dark/50 p-6 text-center">
           <span className="text-7xl" aria-hidden>
-            {artifact.emoji}
+            📦
           </span>
           <p className="mt-2 font-display text-2xl font-black text-sunset">
-            {artifact.name}
+            Бокс запечатан
           </p>
-          <p className="mt-2 font-semibold text-cream/85">{artifact.description}</p>
+          <p className="mt-2 font-semibold text-cream/85">
+            Что внутри — узнаешь в начале финала
+          </p>
           <p className="mt-3 text-sm font-bold text-grass-light">
             Никому не показывай 🤫
           </p>
@@ -922,12 +928,12 @@ function AuctionResultScreen({
         <div className="card w-full p-6 text-center">
           {winner ? (
             <p className="font-semibold text-cream/80">
-              Артефакт достался: {winner.emoji}{' '}
-              <span className="font-display font-bold">{winner.name}</span> 🎁
+              Бокс достался: {winner.emoji}{' '}
+              <span className="font-display font-bold">{winner.name}</span> 📦
             </p>
           ) : (
             <p className="font-semibold text-cream/80">
-              Никто не рискнул — артефакт остался в тайнике 🌫️
+              Никто не рискнул — бокс остался в тайнике 🌫️
             </p>
           )}
           <p className="mt-3 font-display text-3xl font-black text-sunset-dark">
@@ -944,11 +950,13 @@ function AuctionResultScreen({
 
 function DeclareScreen({
   room,
+  me,
   error,
   offset,
   onSubmit,
 }: {
   room: Room;
+  me: Player;
   error: string | null;
   offset: number;
   onSubmit: (share: number) => void;
@@ -961,6 +969,7 @@ function DeclareScreen({
       <p className="font-display text-sm font-bold uppercase tracking-widest text-grass-light">
         Акт 3 · Трагедия общин 🍲
       </p>
+      {me.artifact && <ArtifactChip artifact={me.artifact} />}
       <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-5 text-center">
         <h1 className="font-display text-xl font-bold leading-snug">
           Какую долю ты хочешь? Объяви публично 📣
@@ -1038,6 +1047,7 @@ function RequestScreen({
       <p className="font-display text-sm font-bold uppercase tracking-widest text-grass-light">
         Акт 3 · Тайный запрос 🤫
       </p>
+      {me.artifact && <ArtifactChip artifact={me.artifact} />}
       <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-5 text-center">
         <h1 className="font-display text-lg font-bold leading-snug">
           Ты объявил {myDeclaration}%. Сколько запросишь на самом деле?
@@ -1073,6 +1083,9 @@ function RequestScreen({
           Никто не увидит твой запрос до раскрытия 🔒
         </p>
       </div>
+      {me.artifact === 'pot_pulse' && room.game.tragedy?.requestSum !== undefined && (
+        <PotPulseCard sum={room.game.tragedy.requestSum} />
+      )}
       {me.artifact === 'soul_gaze' && (
         <div className="card w-full bg-wood-dark p-4">
           <p className="font-display text-sm font-bold text-sunset-light">
@@ -1107,6 +1120,19 @@ function RequestScreen({
         Запросить тайно 🤫
       </TactileButton>
     </>
+  );
+}
+
+function PotPulseCard({ sum }: { sum: number }) {
+  return (
+    <div className="card w-full bg-wood-dark p-4 text-center">
+      <p className="font-display text-sm font-bold text-sunset-light">
+        💓 Пульс котла — только тебе 🤫
+      </p>
+      <p className="mt-1 font-display text-2xl font-black text-grass-light">
+        Сумма поданных запросов: {sum}%
+      </p>
+    </div>
   );
 }
 
@@ -1156,7 +1182,7 @@ function TragedyResultScreen({
   const tragedy = room.game.tragedy;
   if (!tragedy || tragedy.exploded === null) return null;
   const iWon = tragedy.winnerId === me.id;
-  const capital = me.insights + (me.artifact ? ARTIFACT_CAPITAL_VALUE : 0);
+  const capital = me.insights;
   const myTransfer = tragedy.legacyTransfers?.find((t) => t.toId === me.id);
   const limitLabel = Math.round((tragedy.limit ?? 100) * 10) / 10;
   return (
