@@ -277,8 +277,11 @@ function dispatchValidated(
       if (!roomCode || role !== 'host') {
         return { ok: false, error: 'Только ведущий может начать игру' };
       }
-      const room = match.startMatch(roomCode);
-      if (!room) {
+      const room = getRoom(roomCode);
+      if (!room || (room.game.phase !== 'lobby' && room.game.phase !== 'intermission')) {
+        return { ok: false, error: 'Сейчас нельзя начать игру' };
+      }
+      if (!match.startMatch(roomCode)) {
         return { ok: false, error: 'Нужен хотя бы один подключённый игрок' };
       }
       return { ok: true };
@@ -288,9 +291,12 @@ function dispatchValidated(
       if (!roomCode || role !== 'host') {
         return { ok: false, error: 'Только ведущий может продолжить' };
       }
-      const room = match.startMatch(roomCode);
-      if (!room) {
+      const room = getRoom(roomCode);
+      if (!room || (room.game.phase !== 'lobby' && room.game.phase !== 'intermission')) {
         return { ok: false, error: 'Сейчас нельзя начать следующий раунд' };
+      }
+      if (!match.startMatch(roomCode)) {
+        return { ok: false, error: 'Нужен хотя бы один подключённый игрок' };
       }
       return { ok: true };
     }

@@ -22,10 +22,22 @@ export function startMatch(code: string): Room | undefined {
   const room = getRoom(code);
   if (!room) return;
   if (room.game.phase !== 'lobby' && room.game.phase !== 'intermission') return;
+  // До selectRounds: неудачная попытка не должна потреблять ГПСЧ комнаты.
+  if (!room.players.some((p) => p.connected)) return;
   const rounds = selectRounds(code, room.duration, []);
   plans.set(code, { rounds, index: 0 });
+  const before = room.game.phase;
   startGame(code, rounds[0]);
-  return getRoom(code);
+  const started = getRoom(code);
+  if (!started || started.game.phase === before) {
+    plans.delete(code);
+    return;
+  }
+  return started;
+}
+
+export function hasPlan(code: string): boolean {
+  return plans.has(code);
 }
 
 export function advance(code: string): void {
