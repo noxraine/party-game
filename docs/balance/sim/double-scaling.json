@@ -1,0 +1,49 @@
+{
+  "study": "double-scaling",
+  "baseSeed": 20261201,
+  "seeds": [
+    20261201,
+    20261202,
+    20261203,
+    20261204,
+    20261205,
+    20261206,
+    20261207,
+    20261208,
+    20261209,
+    20261210,
+    20261211,
+    20261212,
+    20261213,
+    20261214,
+    20261215,
+    20261216,
+    20261217,
+    20261218,
+    20261219,
+    20261220
+  ],
+  "runs": 180,
+  "players": 4,
+  "thresholds": [
+    {
+      "id": "single-credit",
+      "kind": "code",
+      "status": "pass",
+      "detail": "каждое разрешение начисляет выплату ровно один раз"
+    },
+    {
+      "id": "pd-multiplier-second-only",
+      "kind": "code",
+      "status": "pass",
+      "detail": "субраунд 1: 5/-3, субраунд 2 (×1.5): 8/-5; score = amount2"
+    },
+    {
+      "id": "reset-preserves-bank",
+      "kind": "design",
+      "status": "escalate",
+      "detail": "game:reset сохранил insights и артефакты в 20/20 прогонов — вопрос владельцу: банк должен обнуляться?"
+    }
+  ],
+  "verdict": "escalate"
+}

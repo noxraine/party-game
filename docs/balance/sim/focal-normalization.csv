@@ -1,0 +1,80 @@
+study,kind,a,b,expectedMerge,actualMerge,groups,partition,seed,n,maxCount,majority
+focal-normalization,pair,Кот,кот,true,true,1,,,,,
+focal-normalization,pair,кот,кот.,true,true,1,,,,,
+focal-normalization,pair,  кот  ,кот,true,true,1,,,,,
+focal-normalization,pair,ёж,еж,true,true,1,,,,,
+focal-normalization,pair,москва,масква,true,true,1,,,,,
+focal-normalization,pair,ёлка,елка,true,true,1,,,,,
+focal-normalization,pair,кот  кот,кот кот,true,true,1,,,,,
+focal-normalization,pair,"река,",река,true,true,1,,,,,
+focal-normalization,pair,ЛУНА,луна,true,true,1,,,,,
+focal-normalization,pair,ежик,ёжик,true,true,1,,,,,
+focal-normalization,pair,кот,коты,true,true,1,,,,,
+focal-normalization,pair,кока-кола,кокакола,true,true,1,,,,,
+focal-normalization,pair,кока-кола,кока кола,true,true,1,,,,,
+focal-normalization,pair,москва,москво,true,true,1,,,,,
+focal-normalization,pair,солнце,сонце,true,true,1,,,,,
+focal-normalization,pair,абвгдеж,абвгдежз,true,true,1,,,,,
+focal-normalization,pair,зима!,зима,true,true,1,,,,,
+focal-normalization,pair,река,речка,true,true,1,,,,,
+focal-normalization,pair,кот,кит,false,false,2,,,,,
+focal-normalization,pair,дом,луна,false,false,2,,,,,
+focal-normalization,pair,окно,окнище,false,false,2,,,,,
+focal-normalization,pair,москва,столица,false,false,2,,,,,
+focal-normalization,pair,кот,кошка,false,false,2,,,,,
+focal-normalization,pair,солнце,месяц,false,false,2,,,,,
+focal-normalization,pair,дом,домик,false,false,2,,,,,
+focal-normalization,pair,а,б,false,false,2,,,,,
+focal-normalization,pair,лес,лис,false,false,2,,,,,
+focal-normalization,pair,гора,города,false,false,2,,,,,
+focal-normalization,pair,абвг,абвгде,false,false,2,,,,,
+focal-normalization,pair,да,нет,false,false,2,,,,,
+focal-normalization,pair,стол,окно,false,false,2,,,,,
+focal-normalization,pair,зима,лето,false,false,2,,,,,
+focal-normalization,pair,ночь,день,false,false,2,,,,,
+focal-normalization,order,абвг → абвгд → абвгде,,,,2,0+1|2,,,,
+focal-normalization,order,абвг → абвгде → абвгд,,,,2,0+2|1,,,,
+focal-normalization,order,абвгд → абвг → абвгде,,,,1,0+1+2,,,,
+focal-normalization,order,абвгд → абвгде → абвг,,,,1,0+1+2,,,,
+focal-normalization,order,абвгде → абвг → абвгд,,,,2,0+2|1,,,,
+focal-normalization,order,абвгде → абвгд → абвг,,,,2,0+1|2,,,,
+focal-normalization,bots,,,,,2,,20261201,4,2,true
+focal-normalization,bots,,,,,2,,20261202,4,2,true
+focal-normalization,bots,,,,,2,,20261203,4,2,true
+focal-normalization,bots,,,,,2,,20261204,4,2,true
+focal-normalization,bots,,,,,2,,20261205,4,2,true
+focal-normalization,bots,,,,,2,,20261206,4,2,true
+focal-normalization,bots,,,,,2,,20261207,4,2,true
+focal-normalization,bots,,,,,2,,20261208,4,2,true
+focal-normalization,bots,,,,,2,,20261209,4,2,true
+focal-normalization,bots,,,,,2,,20261210,4,2,true
+focal-normalization,bots,,,,,2,,20261211,4,2,true
+focal-normalization,bots,,,,,2,,20261212,4,2,true
+focal-normalization,bots,,,,,2,,20261213,4,2,true
+focal-normalization,bots,,,,,2,,20261214,4,2,true
+focal-normalization,bots,,,,,2,,20261215,4,2,true
+focal-normalization,bots,,,,,2,,20261216,4,2,true
+focal-normalization,bots,,,,,2,,20261217,4,2,true
+focal-normalization,bots,,,,,2,,20261218,4,2,true
+focal-normalization,bots,,,,,2,,20261219,4,2,true
+focal-normalization,bots,,,,,2,,20261220,4,2,true
+focal-normalization,bots,,,,,4,,20261201,8,3,true
+focal-normalization,bots,,,,,5,,20261202,8,2,true
+focal-normalization,bots,,,,,4,,20261203,8,3,true
+focal-normalization,bots,,,,,5,,20261204,8,2,true
+focal-normalization,bots,,,,,4,,20261205,8,4,true
+focal-normalization,bots,,,,,5,,20261206,8,2,true
+focal-normalization,bots,,,,,5,,20261207,8,2,true
+focal-normalization,bots,,,,,4,,20261208,8,3,true
+focal-normalization,bots,,,,,4,,20261209,8,3,true
+focal-normalization,bots,,,,,4,,20261210,8,3,true
+focal-normalization,bots,,,,,3,,20261211,8,3,true
+focal-normalization,bots,,,,,3,,20261212,8,4,true
+focal-normalization,bots,,,,,5,,20261213,8,3,true
+focal-normalization,bots,,,,,4,,20261214,8,2,true
+focal-normalization,bots,,,,,4,,20261215,8,3,true
+focal-normalization,bots,,,,,5,,20261216,8,2,true
+focal-normalization,bots,,,,,4,,20261217,8,4,true
+focal-normalization,bots,,,,,4,,20261218,8,3,true
+focal-normalization,bots,,,,,4,,20261219,8,3,true
+focal-normalization,bots,,,,,5,,20261220,8,2,true
