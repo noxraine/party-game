@@ -1,8 +1,10 @@
 // In-process проверки механики balance-rules (виртуальные часы, без сокетов):
 // ничья фокальных, сброс банков/указателя диктатора, ротация диктатора по кругу,
 // предложение только среди подключённых, взрыв котла при сумме запросов 0,
-// полосы PD из констант. Числа — текущие черновые значения, не финальный баланс.
+// полосы PD из констант, запечатанный бокс аукциона. Числа утверждены владельцем (t24u).
 import {
+  ARTIFACTS,
+  GOLD_VEIN_INSIGHTS,
   INSIGHTS_TIE,
   PD_INTERMISSION_DURATION_MS,
   PD_SECOND_MULTIPLIER,
@@ -17,6 +19,7 @@ import { dispatch } from '../src/commands';
 import * as focal from '../games/focal-points';
 import * as pd from '../games/prisoners-dilemma';
 import * as profit from '../games/profit-sharing';
+import * as auction from '../games/auction';
 import * as tragedy from '../games/tragedy-of-commons';
 
 const assert = (cond, msg) => {
@@ -62,11 +65,16 @@ const insightsOf = (code, id) => players(code).find((p) => p.id === id).insights
 const setPhase = (code, phase) =>
   updateRoom(code, (r) => ({ ...r, game: { ...r.game, phase } }));
 
-// ===== Константы: текущие черновые значения на месте =====
-assert(INSIGHTS_TIE === 10, 'INSIGHTS_TIE = 10 (черновик)');
-assert(POT_LIMIT_BASE === 100 && POT_LIMIT_PER_PLAYER === 0 && POT_LIMIT_GAP_FACTOR === 0.5, 'константы лимита котла = 100/0/0.5');
-assert(PROFIT_POOL === 30 && PD_SECOND_MULTIPLIER === 1.5, 'PROFIT_POOL = 30, PD_SECOND_MULTIPLIER = 1.5');
+// ===== Константы: утверждённые значения (t24u) =====
+assert(INSIGHTS_TIE === 1, 'INSIGHTS_TIE = 1');
+assert(POT_LIMIT_BASE === 0 && POT_LIMIT_PER_PLAYER === 30 && POT_LIMIT_GAP_FACTOR === 0.5, 'константы лимита котла = 0/30/0.5');
+assert(PROFIT_POOL === 30 && PD_SECOND_MULTIPLIER === 2, 'PROFIT_POOL = 30, PD_SECOND_MULTIPLIER = 2');
 assert(PD_INTERMISSION_DURATION_MS === 30_000, 'интермиссия PD = 30с');
+assert(GOLD_VEIN_INSIGHTS === 8, 'GOLD_VEIN_INSIGHTS = 8');
+assert(
+  ARTIFACTS.length === 5 && !ARTIFACTS.some((a) => a.id === 'double_request'),
+  'пул бокса: ровно 5 предметов, double_request выведен',
+);
 
 // ===== Фокальные: ничья 2–2 структурно отделена, платит как большинство =====
 {
@@ -194,7 +202,7 @@ assert(PD_INTERMISSION_DURATION_MS === 30_000, 'интермиссия PD = 30с
   const t = getRoom(r.code).game.tragedy;
   assert(getRoom(r.code).game.phase === 'results', 'трагедия раскрыта');
   assert(t.totalRequests === 0 && t.exploded === true && t.winnerId === null, 'сумма запросов 0 → взрыв, winnerId null');
-  assert(t.limit === 100 + 10 / 2, 'лимит численно прежний: 100 + gap/2');
+  assert(t.limit === 90 + 10 / 2, 'лимит: 30·3 + gap/2 = 95');
 }
 {
   const r = makeRoom(106, 3);
@@ -222,15 +230,21 @@ assert(PD_INTERMISSION_DURATION_MS === 30_000, 'интермиссия PD = 30с
       const insights = Array.from({ length: n }, (_, i) => (i === 0 ? 10 + gap : 10));
       const expected = POT_LIMIT_BASE + POT_LIMIT_PER_PLAYER * n + gap * POT_LIMIT_GAP_FACTOR;
       assert(
-        tragedy.calculateAdaptiveLimit(fake(insights)) === expected && expected === 100 + gap / 2,
-        `лимит n=${n} gap=${gap}: формула из констант = 100 + gap/2`,
+        tragedy.calculateAdaptiveLimit(fake(insights)) === expected && expected === 30 * n + gap / 2,
+        `лимит n=${n} gap=${gap}: формула из констант = 30·n + gap/2`,
       );
     }
   }
+  const offline = { ...fake([100])[0], id: 'off', connected: false };
+  assert(
+    tragedy.calculateAdaptiveLimit([...fake([10, 12]), offline]) === 61,
+    'отключённый не входит ни в N, ни в gap: 30·2 + 2/2',
+  );
+  assert(tragedy.calculateAdaptiveLimit([offline]) === 0, 'нет подключённых → лимит 0');
   assert(tragedy.determineWinner('X', [], 0, 100) === null, 'determineWinner: пустой список → null');
 }
 
-// ===== PD: полосы из констант, молчание = сотрудничество, округление ×1.5 =====
+// ===== PD: полосы из констант, молчание = сотрудничество, множитель ×2 =====
 {
   const ids = ['a', 'b', 'c', 'd'];
   const picks = (k) => new Map(ids.slice(0, k).map((id) => [id, 'betray']));
@@ -238,12 +252,12 @@ assert(PD_INTERMISSION_DURATION_MS === 30_000, 'интермиссия PD = 30с
     pd.calculatePayouts(ids, picks(k), mult).map((r) => r.amount);
   assert(JSON.stringify(amounts(0)) === JSON.stringify([5, 5, 5, 5]), 'k=0: все +5');
   assert(JSON.stringify(amounts(1)) === JSON.stringify([15, -5, -5, -5]), 'k=1: +15/−5');
-  assert(JSON.stringify(amounts(2)) === JSON.stringify([8, 8, -8, -8]), 'k=2: +8/−8');
-  assert(JSON.stringify(amounts(3)) === JSON.stringify([8, 8, 8, -8]), '3≤k≤N−1: +8/−8');
-  assert(JSON.stringify(amounts(4)) === JSON.stringify([-3, -3, -3, -3]), 'k=N: все −3');
-  assert(JSON.stringify(amounts(0, 1.5)) === JSON.stringify([8, 8, 8, 8]), '×1.5: 5→8');
-  assert(JSON.stringify(amounts(1, 1.5)) === JSON.stringify([23, -8, -8, -8]), '×1.5: 15→23, −5→−8 (симметричное округление)');
-  assert(JSON.stringify(amounts(4, 1.5)) === JSON.stringify([-5, -5, -5, -5]), '×1.5: −3→−5');
+  assert(JSON.stringify(amounts(2)) === JSON.stringify([8, 8, -3, -3]), 'k=2: +8/−3');
+  assert(JSON.stringify(amounts(3)) === JSON.stringify([-4, -4, -4, -2]), '3≤k≤N−1 плоская: −4/−2');
+  assert(JSON.stringify(amounts(4)) === JSON.stringify([-6, -6, -6, -6]), 'k=N: все −6');
+  assert(JSON.stringify(amounts(0, 2)) === JSON.stringify([10, 10, 10, 10]), '×2: 5→10');
+  assert(JSON.stringify(amounts(1, 2)) === JSON.stringify([30, -10, -10, -10]), '×2: 15→30, −5→−10');
+  assert(JSON.stringify(amounts(4, 2)) === JSON.stringify([-12, -12, -12, -12]), '×2: −6→−12');
   assert(
     pd.calculatePayouts(ids, new Map(), 1).every((r) => r.choice === 'cooperate' && r.amount === 5),
     'молчание = сотрудничество',
@@ -264,6 +278,93 @@ assert(PD_INTERMISSION_DURATION_MS === 30_000, 'интермиссия PD = 30с
   assert(game.pd.first.betrayerCount === 1, 'betrayerCount = 1 в состоянии раунда');
   fire(r.code);
   assert(getRoom(r.code).game.phase === 'pd_subround2', 'PD: раунд 2 после обсуждения');
+}
+
+// ===== Аукционный бокс: запечатан до финала, вскрытие + золотая жила =====
+{
+  // Сид фиксирует предмет: rng#1 — tie-break победителя, rng#2 — выбор из пула.
+  const goldIdx = ARTIFACTS.findIndex((a) => a.id === 'gold_vein');
+  let seed = 1;
+  for (;;) {
+    const rng = createRng(seed);
+    rng();
+    if (Math.floor(rng() * ARTIFACTS.length) === goldIdx) break;
+    seed++;
+  }
+  const r = makeRoom(seed, 3);
+  updateRoom(r.code, (room) => ({
+    ...room,
+    players: room.players.map((p, i) => ({ ...p, insights: 10 + i })),
+    game: { ...room.game, phase: 'reveal' },
+  }));
+  auction.startAuction(r.code);
+  auction.placeBid(r.code, r.ids[0], 4);
+  fire(r.code); // auction → auction_reveal
+  const revealed = getRoom(r.code);
+  assert(
+    revealed.game.phase === 'auction_reveal' && revealed.game.auction.winnerId === r.ids[0],
+    'бокс достался победителю аукциона',
+  );
+  assert(revealed.players.every((p) => p.artifact === null), 'до финала артефакт не записан игроку');
+  assert(!JSON.stringify(revealed).includes('gold_vein'), 'выбранный предмет не в публичном состоянии');
+  assert(insightsOf(r.code, r.ids[0]) === 6, 'ставка сгорела у победителя');
+  fire(r.code); // auction_reveal → startTragedy (вскрытие бокса)
+  assert(
+    players(r.code).find((p) => p.id === r.ids[0]).artifact === 'gold_vein',
+    'бокс вскрыт в начале финала: золотая жила',
+  );
+  assert(
+    insightsOf(r.code, r.ids[0]) === 6 + GOLD_VEIN_INSIGHTS,
+    'золотая жила: +8 в банк один раз, до расчёта лимита',
+  );
+  fire(r.code); // declare → request (молчание)
+  fire(r.code); // request → resolve (взрыв)
+  const t = getRoom(r.code).game.tragedy;
+  assert(t.limit === 90 + 3 / 2, 'лимит после вскрытия: банки 14/11/12 → 30·3 + 3/2');
+}
+
+// ===== Капитал = insights: артефакт не добавляет 15 =====
+{
+  const r = makeRoom(108, 2);
+  updateRoom(r.code, (room) => ({
+    ...room,
+    players: room.players.map((p, i) => ({
+      ...p,
+      insights: i === 0 ? 5 : 7,
+      artifact: i === 0 ? 'shield_chaos' : null,
+    })),
+    game: { ...room.game, phase: 'auction_reveal' },
+  }));
+  tragedy.startTragedy(r.code);
+  r.conns.forEach((c) => tragedy.submitDeclaration(r.code, c.playerId, 50));
+  fire(r.code);
+  r.conns.forEach((c) => tragedy.submitRequest(r.code, c.playerId, 10));
+  fire(r.code);
+  const t = getRoom(r.code).game.tragedy;
+  assert(t.limit === 60 + 2 / 2, 'лимит 30·2 + gap/2 = 61');
+  assert(t.exploded === false && t.winnerId === r.ids[1], 'побеждает банк 7, а не 5+15 за артефакт');
+}
+
+// ===== Пульс котла: агрегат только из поданных запросов =====
+{
+  const r = makeRoom(109, 3);
+  updateRoom(r.code, (room) => ({
+    ...room,
+    players: room.players.map((p) => ({ ...p, insights: 10 })),
+    game: { ...room.game, phase: 'auction_reveal' },
+  }));
+  tragedy.startTragedy(r.code);
+  fire(r.code); // declare → request
+  assert(tragedy.getRequestSum(r.code) === 0, 'до запросов сумма 0');
+  tragedy.submitRequest(r.code, r.ids[0], 7);
+  assert(tragedy.getRequestSum(r.code) === 7, 'сумма = поданные запросы');
+  tragedy.submitRequest(r.code, r.ids[1], 5);
+  assert(tragedy.getRequestSum(r.code) === 12, 'агрегат растёт с каждым запросом');
+  assert(
+    getRoom(r.code).game.tragedy.requestSum === undefined,
+    'в общем состоянии поля нет: только в view держателя',
+  );
+  fire(r.code); // request → resolve
 }
 
 console.log('\nBALANCE MECHANICS TEST PASSED ✅');

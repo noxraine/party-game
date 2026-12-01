@@ -6,7 +6,7 @@ import type {
   TragedyRequest,
 } from '@party-game/shared';
 import {
-  ARTIFACT_CAPITAL_VALUE,
+  GOLD_VEIN_INSIGHTS,
   POT_LIMIT_BASE,
   POT_LIMIT_GAP_FACTOR,
   POT_LIMIT_PER_PLAYER,
@@ -17,6 +17,7 @@ import {
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
 import { getClock, roomRandom, type TimerHandle } from '../src/runtime';
+import { takeSealedBox } from './auction';
 
 export interface FinalePlayer {
   readonly id: string;
@@ -46,12 +47,13 @@ export function cleanupRoom(code: string): void {
 }
 
 export function calculateAdaptiveLimit(players: readonly Player[]): number {
-  if (players.length === 0) return 0;
-  const insights = players.map((p) => p.insights);
+  const connected = players.filter((p) => p.connected);
+  if (connected.length === 0) return 0;
+  const insights = connected.map((p) => p.insights);
   const gap = Math.max(...insights) - Math.min(...insights);
   return (
     POT_LIMIT_BASE +
-    POT_LIMIT_PER_PLAYER * players.length +
+    POT_LIMIT_PER_PLAYER * connected.length +
     gap * POT_LIMIT_GAP_FACTOR
   );
 }
@@ -99,11 +101,27 @@ export function startTragedy(code: string): Room | undefined {
   declarations.set(code, new Map());
   requests.set(code, new Map());
   peekUsed.delete(code);
+  // Вскрытие бокса: предмет достаётся победителю аукциона, «Золотая жила»
+  // сразу и перманентно начисляет инсайты — до расчёта капитала и лимита.
+  const box = takeSealedBox(code);
   const now = getClock().now();
   stageTimers.set(code, getClock().setTimer(code, () => beginRequestStage(code), TRAGEDY_DECLARE_DURATION_MS));
 
   return updateRoom(code, (r) => ({
     ...r,
+    players: box
+      ? r.players.map((p) =>
+          p.id === box.winnerId
+            ? {
+                ...p,
+                artifact: box.artifact,
+                insights:
+                  p.insights +
+                  (box.artifact === 'gold_vein' ? GOLD_VEIN_INSIGHTS : 0),
+              }
+            : p,
+        )
+      : r.players,
     game: {
       ...r.game,
       phase: 'act3_tragedy',
@@ -240,6 +258,16 @@ function maybeEarlyAdvance(code: string): void {
   }));
 }
 
+// Агрегат для «Пульса котла»: сумма уже поданных запросов, без значений
+// отдельных игроков. viewFor отдаёт его только держателю.
+export function getRequestSum(code: string): number {
+  const roomRequests = requests.get(code);
+  if (!roomRequests) return 0;
+  let sum = 0;
+  for (const value of roomRequests.values()) sum += value;
+  return sum;
+}
+
 export type PeekResult =
   | { ok: true; request: number | null }
   | { ok: false; error: string };
@@ -275,7 +303,7 @@ function resolve(code: string): void {
       id: p.id,
       artifact: p.artifact,
       insights: p.insights,
-      capital: p.insights + (p.artifact ? ARTIFACT_CAPITAL_VALUE : 0),
+      capital: p.insights,
       request,
       effectiveRequest: p.artifact === 'double_request' ? request * 2 : request,
     };
