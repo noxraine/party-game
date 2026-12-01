@@ -38,3 +38,14 @@ export function savePlayerSession(session: PlayerSession): void {
 export function clearPlayerSession(): void {
   localStorage.removeItem(STORAGE_KEY);
 }
+
+const CODE_KEY = 'dvorik:code';
+const NAME_KEY = 'dvorik:name';
+
+// Явный «Выйти»: забыть токен и черновик кода/имени, иначе JoinScreen
+// подставит их из localStorage и сам зайдёт в ту же комнату новым игроком.
+export function clearSavedJoin(): void {
+  clearPlayerSession();
+  localStorage.removeItem(CODE_KEY);
+  localStorage.removeItem(NAME_KEY);
+}

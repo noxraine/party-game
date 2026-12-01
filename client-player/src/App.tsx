@@ -11,6 +11,7 @@ import { socket } from './lib/socket';
 import { useRoomSync } from './lib/sync';
 import {
   clearPlayerSession,
+  clearSavedJoin,
   loadPlayerSession,
   savePlayerSession,
 } from './lib/playerSession';
@@ -126,7 +127,8 @@ export default function App() {
 
   const leave = () => {
     socket.emit('room:leave');
-    clearPlayerSession();
+    // До unmount JoinScreen: иначе форма снова прочитает dvorik:code/name.
+    clearSavedJoin();
     resetSync();
     setRoom(null);
     setPlayerId(null);
