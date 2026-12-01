@@ -10,7 +10,8 @@
 // → typecheck / build / smoke → классификация сбоя → retry / итерация / эскалация.
 //
 // Exit codes (см. orchestration/README.md):
-//   0  done, все проверки прошли           10 done, но сработал protocol gate (нужно ревью Grok)
+//   0  done, все проверки прошли (включая flaky-pass: упал, затем прошёл изолированный повтор)
+//  10  done + protocol gate (ревью Grok); это успех, воркер не уходит на повтор
 //   20 воркер вернул blocked               30 correctable-сбои не устранены за maxIterations
 //   40 transient-сбои исчерпали ретраи     50 critical — стоп, карточка в orchestration/escalations/
 //   2  ошибка использования/конфига         3  предусловие (грязное дерево, ветка main, роль неактивна)
@@ -20,11 +21,11 @@ import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validate } from './lib/validate.mjs';
 import { matchesAny } from './lib/paths.mjs';
-import { runChecks } from './lib/check.mjs';
+import { runChecks, formatCheckLog } from './lib/check.mjs';
+import { EXIT, evaluateChecks, decideFinish } from './lib/outcome.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORCH = path.join(ROOT, 'orchestration');
-const EXIT = { done: 0, protocol: 10, blocked: 20, correctable: 30, transient: 40, critical: 50, usage: 2, precondition: 3 };
 const QWEN = process.env.QWEN_BIN || 'qwen';
 
 // ---------- утилиты ----------
@@ -39,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tail = (s, n = 4000) => (s.length > n ? '…' + s.slice(-n) : s);
 
 // Мини-YAML для фронтматтера: scalar, [a, b], и списки "- x".
-export function parseFrontmatter(text) {
+function parseFrontmatter(text) {
   const m = text.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
   if (!m) return { meta: {}, body: text };
   const meta = {};
@@ -429,34 +430,36 @@ async function main() {
       const t0 = Date.now();
       const results = await runChecks(checks, { quiet: true });
       it.checks_ms = Date.now() - t0;
-      it.checks = results.map((x) => ({ name: x.name, ok: x.ok, ms: x.ms, ...(x.flaky ? { flaky: true } : {}) }));
-      fs.writeFileSync(path.join(runDir, `checks-${iter}.log`), results.map((x) => `=== ${x.name} ${x.ok ? 'PASS' : 'FAIL'} ${x.ms}ms\n${x.out}`).join('\n\n'));
-      const critRe = new RegExp(policy.global.criticalOutputRe, 'm');
-      const crit = results.filter((x) => critRe.test(x.out));
-      if (crit.length) {
-        const items = crit.map((x) => ({ category: /DESYNC/.test(x.out.match(critRe)[0]) ? 'desync' : 'privacy', reason: `${x.name}: ${x.out.split('\n').find((l) => critRe.test(l))}` }));
+      const ev = evaluateChecks(results, {
+        expectFail: Array.isArray(task.expect_fail_if_confirmed) ? task.expect_fail_if_confirmed : [],
+        verdict: report.verdict,
+        criticalOutputRe: policy.global.criticalOutputRe,
+      });
+      it.checks = ev.checks;
+      if (ev.flaky.length) it.flaky_checks = ev.flaky;
+      if (ev.warnings.length) it.warnings = [...(it.warnings ?? []), ...ev.warnings];
+      fs.writeFileSync(path.join(runDir, `checks-${iter}.log`), results.map(formatCheckLog).join('\n\n'));
+      if (ev.critical.length) {
+        const items = ev.critical;
         const card = writeEscalation({ role, taskFile, runDir, base, files, items, report });
         log(`CRITICAL marker in checks → escalation ${card}`);
         return finish('critical', EXIT.critical, { escalation: card, reasons: items, report });
       }
-      // Расследование: QA подтверждает баг падающим тестом из task.expect_fail_if_confirmed.
-      const expectFail = Array.isArray(task.expect_fail_if_confirmed) ? task.expect_fail_if_confirmed : [];
-      for (const x of results) {
-        const isRepro = expectFail.includes(x.name);
-        if (isRepro && report.verdict === 'confirmed') {
-          if (x.ok) feedback.push(`verdict is "confirmed" but reproduction test ${x.name} PASSES on current code — the test does not reproduce the bug, or the verdict is wrong`);
-          else it.repro_confirmed = true;
-        } else if (!x.ok) feedback.push(`check ${x.name} FAILED:\n${tail(x.out, 2500)}`);
-      }
-      if (expectFail.length && !['confirmed', 'not_reproduced'].includes(report.verdict)) feedback.push('investigation task: report.verdict must be "confirmed" or "not_reproduced"');
+      if (ev.repro_confirmed) it.repro_confirmed = true;
+      feedback.push(...ev.feedback);
       log(`iteration ${iter}: checks ${it.checks.map((c) => `${c.name}=${c.ok ? (c.flaky ? 'pass(flaky)' : 'pass') : 'FAIL'}`).join(' ')} (${Math.round(it.checks_ms / 1000)}s)`);
     }
 
-    if (!feedback.length && report) {
-      if (report.status === 'blocked') return finish('blocked', EXIT.blocked, { report });
-      if (rc.protocolGate) return finish('done_protocol_gate', EXIT.protocol, { report, protocol_files: rc.protocolFiles, note: 'shared/src changed: typecheck/build across all workspaces passed; Grok must review the protocol diff before commit' });
-      return finish('done', EXIT.done, { report, files_changed: files, warnings: rc.warnings });
-    }
+    const decision = decideFinish({
+      report,
+      feedback,
+      protocolGate: rc.protocolGate,
+      protocolFiles: rc.protocolFiles,
+      files,
+      warnings: it.warnings ?? rc.warnings ?? [],
+      flaky: it.flaky_checks ?? [],
+    });
+    if (!decision.continue) return finish(decision.outcome, decision.exit_code, decision.extra);
     if (it.denials_note) feedback.push(`these tool calls were denied by policy, do not retry them: ${it.denials_note}`);
     it.feedback = feedback;
     log(`iteration ${iter}: correctable → ${feedback.length} issue(s): ${feedback.map((f) => f.split('\n')[0]).join(' | ')}`);
@@ -471,4 +474,9 @@ function parseDuration(s) {
   return Number(m[1]) * ({ s: 1000, m: 60_000, h: 3_600_000 }[m[2] ?? 's']);
 }
 
-main().then((code) => process.exit(code), (e) => { console.error(e); process.exit(EXIT.usage); });
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  main().then((code) => process.exit(code), (e) => { console.error(e); process.exit(EXIT.usage); });
+}
+
+export { main, EXIT, parseFrontmatter };

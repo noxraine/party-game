@@ -16,6 +16,7 @@
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "worker": "node orchestration/run-worker.mjs",
-    "check": "node orchestration/lib/check.mjs"
+    "check": "node orchestration/lib/check.mjs",
+    "test:orchestration": "node orchestration/lib/pipeline.test.mjs"
   }
 }

@@ -17,7 +17,9 @@ node orchestration/run-worker.mjs <role> orchestration/tasks/<task>.md [--dry-ru
 | `orchestration/roles.json` | Политика обёртки: белые списки записи, бюджеты, обязательные проверки, запрещённые пути, regex для баланса/секретов |
 | `orchestration/report.schema.json` | Схема финального отчёта воркера |
 | `orchestration/tasks/TEMPLATE.md` | Шаблон контракта задачи |
-| `orchestration/lib/check.mjs` | typecheck / build / smoke / tests — серверные проверки поднимают свой сервер на свободном порту |
+| `orchestration/lib/check.mjs` | typecheck / build / smoke / tests — серверные проверки поднимают свой сервер на свободном порту; упавшая серверная проверка один раз перезапускается отдельно и при успехе помечается как flaky |
+| `orchestration/lib/outcome.mjs` | Коды выхода обёртки и решение «успех / повтор / эскалация». Flaky-pass — успех, не correctable. |
+| `orchestration/lib/pipeline.test.mjs` | Самотест: pass, flaky-pass, hard-fail, protocol gate (`npm run test:orchestration`) |
 | `orchestration/lib/shell-guard.mjs` | PreToolUse-хук: точный allowlist shell и путей записи |
 | `orchestration/runs/` | Логи запусков (gitignored): промпты, сырой вывод qwen, guard.jsonl, checks, summary.json |
 | `orchestration/escalations/` | Карточки эскалаций (gitignored), JSON |
@@ -67,15 +69,23 @@ node orchestration/run-worker.mjs <role> orchestration/tasks/<task>.md [--dry-ru
 
 ## Exit codes
 
-| Код | Исход |
-| --- | --- |
-| 0 | done, все проверки прошли |
-| 10 | done, но менялся `shared/src/**` — нужно ревью протокола Grok перед коммитом |
-| 20 | воркер вернул `blocked` |
-| 30 | correctable не устранены за 3 итерации |
-| 40 | transient-ретраи исчерпаны |
-| 50 | critical — карточка эскалации |
-| 2 / 3 | ошибка использования / предусловие (грязное дерево, `main`, неактивная роль) |
+Источник правды — `orchestration/lib/outcome.mjs` (`EXIT`, `isSuccessExit`).
+0 и 10 — **успех**: воркер не уходит на повтор правок, оркестратор не классифицирует запуск как failed/correctable.
+20–50, 2 и 3 — не успех.
+
+| Код | Исход | Успех? |
+| --- | --- | --- |
+| 0 | `done` — все проверки прошли, включая flaky-pass (проверка упала, затем прошла на изолированном повторе). Flaky-проверки пишутся в `summary.flaky_checks` / `checks[].flaky`, но код выхода не меняют. | да |
+| 10 | `done_protocol_gate` — как 0, но менялся `shared/src/**`. Нужно ревью протокола Grok перед коммитом. Это не ошибка и не повод запускать воркера снова. | да |
+| 20 | воркер вернул `blocked` (задача требует другого слоя) | нет |
+| 30 | correctable не устранены за 3 итерации (в том числе устойчиво упавшие проверки) | нет |
+| 40 | transient-ретраи исчерпаны | нет |
+| 50 | critical — карточка эскалации | нет |
+| 2 / 3 | ошибка использования / предусловие (грязное дерево, `main`, неактивная роль) | нет |
+
+`orchestration/lib/check.mjs` сам по себе: 0 — все проверки прошли (включая flaky-pass), 1 — есть hard-fail, 2 — ошибка использования. Обёртка не пробрасывает код 1 наружу: hard-fail даёт correctable-фидбек и при исчерпании итераций — exit 30.
+
+Flaky-pass: в `out` попадает только успешный повтор. Маркер `DESYNC:` / `PRIVACY_VIOLATION:` в *первой* упавшей попытке не эскалирует запуск (exit 50) и не делает его correctable; пишется warning. Тот же маркер на неудачном повторе или на устойчивом падении — по-прежнему critical.
 
 ## Расследования (QA)
 

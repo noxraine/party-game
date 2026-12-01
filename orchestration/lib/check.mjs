@@ -126,31 +126,49 @@ export async function runCheck(name, { quiet = false } = {}) {
 // (1 = строго последовательно; по умолчанию — все сразу).
 // Упавшая серверная проверка один раз перезапускается отдельно (без нагрузки
 // соседей): PASS со второй попытки помечается как flaky, а не как падение.
-export async function runChecks(names, opts) {
+// У flaky-pass поле `out` — вывод успешного повтора, `firstOut` — первой попытки.
+// opts.runOne / opts.resolve — подмена для самотеста (не используется в проде).
+export async function runChecks(names, opts = {}) {
+  const runOne = opts.runOne ?? runCheck;
+  const resolve = opts.resolve ?? resolveCheck;
   const results = [];
-  const serial = names.filter((n) => !resolveCheck(n)?.server);
-  const withServer = names.filter((n) => resolveCheck(n)?.server);
-  for (const n of serial) results.push(await runCheck(n, opts));
+  const serial = names.filter((n) => !resolve(n)?.server);
+  const withServer = names.filter((n) => resolve(n)?.server);
+  for (const n of serial) results.push(await runOne(n, opts));
   const limit = Math.max(1, Number(process.env.CHECK_CONCURRENCY) || withServer.length || 1);
   const out = new Array(withServer.length);
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(limit, withServer.length) }, async () => {
     while (next < withServer.length) {
       const i = next++;
-      out[i] = await runCheck(withServer[i], opts);
+      out[i] = await runOne(withServer[i], opts);
     }
   }));
+  const noRetry = Boolean(opts.noRetry ?? process.env.CHECK_NO_RETRY);
   for (let i = 0; i < out.length; i++) {
-    if (out[i].ok || process.env.CHECK_NO_RETRY) continue;
-    const retry = await runCheck(withServer[i], opts);
+    if (out[i].ok || noRetry) continue;
+    const first = out[i];
+    const retry = await runOne(withServer[i], opts);
     if (retry.ok) {
-      out[i] = { ...retry, flaky: true, out: `FLAKY: first attempt failed, retry passed\n--- first attempt (tail) ---\n${out[i].out.slice(-1500)}\n--- retry ---\n${retry.out}` };
+      out[i] = { ...retry, flaky: true, firstOut: first.out, firstMs: first.ms };
     } else {
-      out[i] = { ...retry, out: `${retry.out}\n--- first attempt (tail) ---\n${out[i].out.slice(-1500)}` };
+      out[i] = { ...retry, firstOut: first.out, firstMs: first.ms };
     }
   }
   results.push(...out);
   return results;
+}
+
+export function formatCheckLog(x) {
+  const mark = x.ok ? (x.flaky ? 'PASS (flaky)' : 'PASS') : 'FAIL';
+  let body = `=== ${x.name} ${mark} ${x.ms}ms\n`;
+  if (x.firstOut != null) {
+    const retryLabel = x.ok && x.flaky ? 'retry (passed)' : 'retry';
+    body += `--- first attempt (${x.firstMs ?? '?'}ms) ---\n${x.firstOut}\n--- ${retryLabel} ---\n${x.out ?? ''}`;
+  } else {
+    body += x.out ?? '';
+  }
+  return body;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -161,6 +179,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   const results = await runChecks(names);
   for (const r of results) console.log(`CHECK ${r.name} ${r.ok ? 'PASS' : 'FAIL'}${r.flaky ? ' (flaky)' : ''} ${r.ms}ms`);
-  for (const r of results.filter((x) => !x.ok)) console.log(`\n--- ${r.name} FAILED (tail) ---\n${r.out.slice(-3000)}`);
+  for (const r of results.filter((x) => !x.ok)) console.log(`\n--- ${r.name} FAILED (tail) ---\n${(r.out ?? '').slice(-3000)}`);
+  // 0 = все проверки прошли (включая flaky-pass); 1 = есть hard-fail. См. README, Exit codes.
   process.exit(results.every((r) => r.ok) ? 0 : 1);
 }
