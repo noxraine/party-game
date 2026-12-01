@@ -210,6 +210,9 @@ export interface Room {
   readonly players: readonly Player[];
   readonly game: GameState;
   readonly createdAt: number;
+  // Отсутствие поля = ведущий на месте (совместимость со старыми записями replay).
+  readonly hostConnected?: boolean;
+  readonly hostGraceEndsAt?: number | null;
 }
 
 export interface Question {

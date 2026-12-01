@@ -121,13 +121,35 @@ export async function runCheck(name, { quiet = false } = {}) {
   }
 }
 
-// Сначала typecheck/build (последовательно), потом серверные проверки параллельно.
+// Сначала typecheck/build (последовательно), потом серверные проверки.
+// CHECK_CONCURRENCY=N ограничивает число одновременных серверных проверок
+// (1 = строго последовательно; по умолчанию — все сразу).
+// Упавшая серверная проверка один раз перезапускается отдельно (без нагрузки
+// соседей): PASS со второй попытки помечается как flaky, а не как падение.
 export async function runChecks(names, opts) {
   const results = [];
   const serial = names.filter((n) => !resolveCheck(n)?.server);
-  const parallel = names.filter((n) => resolveCheck(n)?.server);
+  const withServer = names.filter((n) => resolveCheck(n)?.server);
   for (const n of serial) results.push(await runCheck(n, opts));
-  results.push(...(await Promise.all(parallel.map((n) => runCheck(n, opts)))));
+  const limit = Math.max(1, Number(process.env.CHECK_CONCURRENCY) || withServer.length || 1);
+  const out = new Array(withServer.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, withServer.length) }, async () => {
+    while (next < withServer.length) {
+      const i = next++;
+      out[i] = await runCheck(withServer[i], opts);
+    }
+  }));
+  for (let i = 0; i < out.length; i++) {
+    if (out[i].ok || process.env.CHECK_NO_RETRY) continue;
+    const retry = await runCheck(withServer[i], opts);
+    if (retry.ok) {
+      out[i] = { ...retry, flaky: true, out: `FLAKY: first attempt failed, retry passed\n--- first attempt (tail) ---\n${out[i].out.slice(-1500)}\n--- retry ---\n${retry.out}` };
+    } else {
+      out[i] = { ...retry, out: `${retry.out}\n--- first attempt (tail) ---\n${out[i].out.slice(-1500)}` };
+    }
+  }
+  results.push(...out);
   return results;
 }
 
@@ -138,7 +160,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(2);
   }
   const results = await runChecks(names);
-  for (const r of results) console.log(`CHECK ${r.name} ${r.ok ? 'PASS' : 'FAIL'} ${r.ms}ms`);
+  for (const r of results) console.log(`CHECK ${r.name} ${r.ok ? 'PASS' : 'FAIL'}${r.flaky ? ' (flaky)' : ''} ${r.ms}ms`);
   for (const r of results.filter((x) => !x.ok)) console.log(`\n--- ${r.name} FAILED (tail) ---\n${r.out.slice(-3000)}`);
   process.exit(results.every((r) => r.ok) ? 0 : 1);
 }

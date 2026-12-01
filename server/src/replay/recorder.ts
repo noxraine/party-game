@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { GameState, MatchDuration } from '@party-game/shared';
 import { hashState } from '@party-game/shared';
-import { getClock, setTimerFiredHook } from '../runtime';
+import { GRACE_TIMER_PREFIX, getClock, setTimerFiredHook } from '../runtime';
 import { getRoom, getRoomSeed } from '../rooms';
 import type { Conn } from '../commands';
 
@@ -20,7 +20,9 @@ type ReplayEvent =
       payload: unknown;
       seq: number;
     }
-  | { t: number; kind: 'timer'; seq: number }
+  // key присутствует только у grace-таймера: replay срабатывает по ключу,
+  // чтобы ожидание ведущего не путалось с таймерами игр.
+  | { t: number; kind: 'timer'; seq: number; key?: string }
   | {
       t: number;
       kind: 'disconnect';
@@ -36,6 +38,9 @@ export interface ReplayFile {
   seed: number;
   duration: MatchDuration;
   startedAt: number;
+  // Токен мёртвой комнаты не секрет: нужен replay для room:reclaim_host.
+  hostToken?: string;
+  hostGraceMs?: number;
   events: ReplayEvent[];
   final?: { t: number; seq: number; stateHash: string; phase: GameState['phase'] };
 }
@@ -53,10 +58,18 @@ export function initRecorder(deps: { getSeq: (code: string) => number }): void {
   getSeq = deps.getSeq;
   recordDir = process.env.REPLAY_RECORD_DIR || undefined;
   if (!recordDir) return;
-  setTimerFiredHook((code) => {
+  setTimerFiredHook((key) => {
+    const isGrace = key.startsWith(GRACE_TIMER_PREFIX);
+    const code = isGrace ? key.slice(GRACE_TIMER_PREFIX.length) : key;
     const log = logs.get(code);
     if (!log) return;
-    log.events.push({ t: getClock().now(), kind: 'timer', seq: getSeq(code) });
+    const event: Extract<ReplayEvent, { kind: 'timer' }> = {
+      t: getClock().now(),
+      kind: 'timer',
+      seq: getSeq(code),
+    };
+    if (isGrace) event.key = key;
+    log.events.push(event);
   });
 }
 
@@ -87,7 +100,7 @@ export function recordInput(conn: Conn, event: string, payload: unknown): void {
     return;
   }
   let code: string | undefined;
-  if (event === 'room:join') {
+  if (event === 'room:join' || event === 'room:reclaim_host') {
     const raw = (payload as { code?: unknown } | null | undefined)?.code;
     const candidate = typeof raw === 'string' ? raw.trim() : '';
     code = candidate && getRoom(candidate) ? candidate : undefined;
@@ -109,7 +122,11 @@ export function recordInput(conn: Conn, event: string, payload: unknown): void {
   log.events.push(inputEvent(conn, event, payload, t, getSeq(code)));
 }
 
-export function roomOpened(code: string, conn: Conn): void {
+export function roomOpened(
+  code: string,
+  conn: Conn,
+  extras?: { hostToken?: string; hostGraceMs?: number },
+): void {
   if (!recordDir) return;
   const room = getRoom(code);
   const seed = getRoomSeed(code);
@@ -128,6 +145,8 @@ export function roomOpened(code: string, conn: Conn): void {
     seed,
     duration: room.duration,
     startedAt: first ? first.t : getClock().now(),
+    ...(extras?.hostToken !== undefined ? { hostToken: extras.hostToken } : {}),
+    ...(extras?.hostGraceMs !== undefined ? { hostGraceMs: extras.hostGraceMs } : {}),
     events: first ? [first] : [],
   });
 }

@@ -11,6 +11,7 @@ import {
 } from '@party-game/shared';
 import { socket, getPlayerUrl } from './lib/socket';
 import { useRoomSync } from './lib/sync';
+import { saveHostSession } from './lib/hostSession';
 import { useServerOffset } from './lib/time';
 import { isMuted, setMuted, startTension, unlockAudio } from './lib/tension';
 import { PlayerCard } from './components/PlayerCard';
@@ -71,10 +72,13 @@ export default function App() {
     };
   }, []);
 
-  useRoomSync((next) => {
-    setRoom(next);
-    setError(null);
-  });
+  useRoomSync(
+    (next) => {
+      setRoom(next);
+      setError(null);
+    },
+    () => setRoom(null),
+  );
 
   useEffect(() => {
     const onClosed = () => setRoom(null);
@@ -100,8 +104,15 @@ export default function App() {
     socket.emit('room:create', { duration }, (res) => {
       clearTimeout(timeout);
       setCreating(false);
-      console.log('[dvorik] ответ room:create:', res);
-      if (!res.ok) setError(res.error ?? 'Не удалось создать комнату');
+      // hostToken — секрет возврата ведущего: не логируем и не показываем.
+      console.log('[dvorik] ответ room:create:', { ok: res.ok, code: res.code, error: res.error });
+      if (!res.ok) {
+        setError(res.error ?? 'Не удалось создать комнату');
+        return;
+      }
+      if (res.code && res.hostToken) {
+        saveHostSession({ code: res.code, token: res.hostToken });
+      }
     });
   };
 
