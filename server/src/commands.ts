@@ -6,11 +6,18 @@ import {
   getRoom,
   joinRoom,
   removePlayer,
+  setCommitObserver,
   setPlayerConnected,
   updateRoom,
 } from './rooms';
 import * as recorder from './replay/recorder';
-import { getClock, graceTimerKey, withFrozenNow, type TimerHandle } from './runtime';
+import {
+  getClock,
+  graceTimerKey,
+  playerGraceTimerKey,
+  withFrozenNow,
+  type TimerHandle,
+} from './runtime';
 import * as focal from '../games/focal-points';
 import * as who from '../games/who-in-room';
 import * as pd from '../games/prisoners-dilemma';
@@ -39,6 +46,12 @@ const parsedGraceMs = Number(process.env.HOST_GRACE_MS);
 const HOST_GRACE_MS =
   Number.isFinite(parsedGraceMs) && parsedGraceMs > 0 ? parsedGraceMs : 300_000;
 
+const parsedPlayerGraceMs = Number(process.env.PLAYER_GRACE_MS);
+const PLAYER_GRACE_MS =
+  Number.isFinite(parsedPlayerGraceMs) && parsedPlayerGraceMs > 0
+    ? parsedPlayerGraceMs
+    : 300_000;
+
 // Секрет возврата ведущего живёт только здесь: не в Room и не в broadcast.
 const hostTokens = new Map<string, string>();
 const hostSessions = new Map<string, { conn: Conn; transport: Transport }>();
@@ -46,11 +59,63 @@ const graceTimers = new Map<string, TimerHandle>();
 const hostPausedAt = new Map<string, number>();
 const roomGraceMs = new Map<string, number>();
 
-function hostTokenMatches(given: string, expected: string): boolean {
+// Секреты возврата игроков — тоже только здесь, ключ `${code}:${playerId}`.
+const playerTokens = new Map<string, string>();
+const playerSessions = new Map<string, { conn: Conn; transport: Transport }>();
+const playerGraceTimers = new Map<string, TimerHandle>();
+const playerGraceMsByRoom = new Map<string, number>();
+// Grace истёк, но фаза активна: игрок остаётся в списке до lobby/intermission.
+const expiredPlayers = new Map<string, Set<string>>();
+
+function playerSessionKey(code: string, playerId: string): string {
+  return `${code}:${playerId}`;
+}
+
+function tokenMatches(given: string, expected: string): boolean {
   const a = Buffer.from(given);
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+function forgetPlayerSession(code: string, playerId: string): void {
+  const key = playerSessionKey(code, playerId);
+  const timer = playerGraceTimers.get(key);
+  if (timer) getClock().clearTimer(timer);
+  playerGraceTimers.delete(key);
+  playerTokens.delete(key);
+  playerSessions.delete(key);
+  expiredPlayers.get(code)?.delete(playerId);
+}
+
+// Удаляет просроченных игроков только в lobby/intermission: посреди активной
+// фазы нельзя ломать totalPlayers и роли раунда. Один updateRoom на свип;
+// повторный вход через commit-наблюдателя видит пустой expired-набор.
+function sweepExpiredPlayers(code: string): void {
+  const expired = expiredPlayers.get(code);
+  if (!expired || expired.size === 0) return;
+  const room = getRoom(code);
+  if (!room) {
+    expiredPlayers.delete(code);
+    return;
+  }
+  if (room.game.phase !== 'lobby' && room.game.phase !== 'intermission') return;
+  const ids = [...expired].filter((id) => room.players.some((p) => p.id === id));
+  expiredPlayers.delete(code);
+  for (const id of ids) forgetPlayerSession(code, id);
+  if (ids.length === 0) return;
+  updateRoom(code, (r) => ({
+    ...r,
+    players: r.players.filter((p) => !ids.includes(p.id)),
+  }));
+}
+
+// Переходы в lobby/intermission происходят внутри server/games/** (таймеры),
+// поэтому свип подписан на каждый commit, а не на отдельные обработчики.
+setCommitObserver((room) => {
+  if (room.game.phase === 'lobby' || room.game.phase === 'intermission') {
+    sweepExpiredPlayers(room.code);
+  }
+});
 
 function destroyRoom(code: string): void {
   const grace = graceTimers.get(code);
@@ -71,6 +136,20 @@ function destroyRoom(code: string): void {
   hostSessions.delete(code);
   hostPausedAt.delete(code);
   roomGraceMs.delete(code);
+  const prefix = `${code}:`;
+  for (const [key, timer] of playerGraceTimers) {
+    if (!key.startsWith(prefix)) continue;
+    getClock().clearTimer(timer);
+    playerGraceTimers.delete(key);
+  }
+  for (const key of playerTokens.keys()) {
+    if (key.startsWith(prefix)) playerTokens.delete(key);
+  }
+  for (const key of playerSessions.keys()) {
+    if (key.startsWith(prefix)) playerSessions.delete(key);
+  }
+  playerGraceMsByRoom.delete(code);
+  expiredPlayers.delete(code);
   closeRoom(code);
 }
 
@@ -82,6 +161,8 @@ function leaveCurrentRoom(conn: Conn, transport: Transport): void {
     recorder.finalize(roomCode);
     destroyRoom(roomCode);
   } else if (playerId) {
+    // Явный уход удаляет сразу и сжигает токен, без ожидания grace.
+    forgetPlayerSession(roomCode, playerId);
     removePlayer(roomCode, playerId);
   }
   conn.roomCode = undefined;
@@ -117,6 +198,7 @@ function isValidPayload(event: CommandEvent, payload: unknown): boolean {
         (payload.name === undefined || typeof payload.name === 'string')
       );
     case 'room:reclaim_host':
+    case 'room:reclaim_player':
       return (
         isPlainObject(payload) &&
         typeof payload.code === 'string' &&
@@ -159,6 +241,14 @@ export interface ForceRoomOpts {
   seed: number;
   hostToken?: string;
   hostGraceMs?: number;
+  playerToken?: string;
+  playerGraceMs?: number;
+}
+
+export interface DispatchOpts {
+  forceRoom?: ForceRoomOpts;
+  // Только replay логов, записанных до появления токенов игроков.
+  legacyNameReconnect?: boolean;
 }
 
 export function dispatch(
@@ -166,7 +256,7 @@ export function dispatch(
   event: CommandEvent,
   payload: any,
   transport: Transport,
-  opts?: { forceRoom?: ForceRoomOpts },
+  opts?: DispatchOpts,
 ): Ack {
   return withFrozenNow(() => {
     if (!isValidPayload(event, payload)) {
@@ -181,7 +271,7 @@ function dispatchValidated(
   event: CommandEvent,
   payload: any,
   transport: Transport,
-  opts?: { forceRoom?: ForceRoomOpts },
+  opts?: DispatchOpts,
 ): Ack {
   recorder.recordInput(conn, event, payload);
   switch (event) {
@@ -191,12 +281,14 @@ function dispatchValidated(
       const room = createRoom(conn.id, duration, opts?.forceRoom);
       const hostToken = opts?.forceRoom?.hostToken ?? randomBytes(16).toString('hex');
       const graceMs = opts?.forceRoom?.hostGraceMs ?? HOST_GRACE_MS;
+      const playerGraceMs = opts?.forceRoom?.playerGraceMs ?? PLAYER_GRACE_MS;
       hostTokens.set(room.code, hostToken);
       hostSessions.set(room.code, { conn, transport });
       roomGraceMs.set(room.code, graceMs);
+      playerGraceMsByRoom.set(room.code, playerGraceMs);
       conn.roomCode = room.code;
       conn.role = 'host';
-      recorder.roomOpened(room.code, conn, { hostToken, hostGraceMs: graceMs });
+      recorder.roomOpened(room.code, conn, { hostToken, hostGraceMs: graceMs, playerGraceMs });
       transport.join(conn, room.code);
       return { ok: true, code: room.code, hostToken };
     }
@@ -205,7 +297,7 @@ function dispatchValidated(
       const code = (rawCode as string).trim();
       const room = getRoom(code);
       const expected = hostTokens.get(code);
-      if (!room || !expected || !hostTokenMatches(token, expected)) {
+      if (!room || !expected || !tokenMatches(token, expected)) {
         return { ok: false, error: 'Неверный токен ведущего' };
       }
       if (conn.roomCode && conn.roomCode !== code) {
@@ -246,18 +338,64 @@ function dispatchValidated(
       transport.sendFullState(conn);
       return { ok: true, code };
     }
+    case 'room:reclaim_player': {
+      const { code: rawCode, token } = payload ?? {};
+      const code = (rawCode as string).trim();
+      const room = getRoom(code);
+      const matched = room?.players.find((p) => {
+        const expected = playerTokens.get(playerSessionKey(code, p.id));
+        return expected !== undefined && tokenMatches(token, expected);
+      });
+      if (!room || !matched) {
+        return { ok: false, error: 'Неверный токен игрока' };
+      }
+      if (conn.roomCode && conn.roomCode !== code) {
+        leaveCurrentRoom(conn, transport);
+      }
+      const key = playerSessionKey(code, matched.id);
+      const old = playerSessions.get(key);
+      if (old && old.conn !== conn) {
+        old.transport.leave(old.conn, code);
+        old.conn.roomCode = undefined;
+        old.conn.playerId = undefined;
+        old.conn.role = undefined;
+      }
+      const grace = playerGraceTimers.get(key);
+      if (grace) getClock().clearTimer(grace);
+      playerGraceTimers.delete(key);
+      conn.roomCode = code;
+      conn.playerId = matched.id;
+      conn.role = 'player';
+      playerSessions.set(key, { conn, transport });
+      setPlayerConnected(code, matched.id, true);
+      transport.join(conn, code);
+      transport.sendFullState(conn);
+      return { ok: true, code, playerId: matched.id };
+    }
     case 'room:join': {
       const { code, name } = payload ?? {};
       leaveCurrentRoom(conn, transport);
-      const result = joinRoom(code?.trim(), conn.id, name ?? '');
+      const result = joinRoom(code?.trim(), conn.id, name ?? '', {
+        allowNameReconnect: opts?.legacyNameReconnect === true,
+      });
       if (!result.ok) {
         return { ok: false, error: result.error };
       }
+      const playerToken = opts?.forceRoom?.playerToken ?? randomBytes(16).toString('hex');
+      const key = playerSessionKey(result.room.code, result.playerId);
+      playerTokens.set(key, playerToken);
+      playerSessions.set(key, { conn, transport });
+      recorder.recordPlayerToken(result.room.code, conn.id, playerToken);
       conn.roomCode = result.room.code;
       conn.playerId = result.playerId;
       conn.role = 'player';
       transport.join(conn, result.room.code);
-      return { ok: true, code: result.room.code, playerId: result.playerId };
+      return {
+        ok: true,
+        code: result.room.code,
+        playerId: result.playerId,
+        playerToken,
+      };
     }
     case 'room:leave': {
       leaveCurrentRoom(conn, transport);
@@ -440,12 +578,34 @@ export function disconnect(conn: Conn, transport: Transport): void {
       }));
     } else {
       recorder.recordDisconnect(conn);
-      if (playerId) {
-        setPlayerConnected(roomCode, playerId, false);
-        focal.maybeEarlyReveal(roomCode);
-        fake.maybeEarlyDraw(roomCode);
-        profit.maybeEarlyVote(roomCode);
-      }
+      if (!playerId) return;
+      const room = getRoom(roomCode);
+      const player = room?.players.find((p) => p.id === playerId);
+      if (!player || !player.connected) return;
+      setPlayerConnected(roomCode, playerId, false);
+      focal.maybeEarlyReveal(roomCode);
+      fake.maybeEarlyDraw(roomCode);
+      profit.maybeEarlyVote(roomCode);
+      const graceMs = playerGraceMsByRoom.get(roomCode) ?? PLAYER_GRACE_MS;
+      // Старые replay-логи записаны без grace игрока: 0 — таймер не заводим.
+      if (graceMs <= 0) return;
+      const key = playerSessionKey(roomCode, playerId);
+      playerGraceTimers.set(
+        key,
+        getClock().setTimer(
+          playerGraceTimerKey(roomCode, playerId),
+          () => {
+            playerGraceTimers.delete(key);
+            playerTokens.delete(key);
+            playerSessions.delete(key);
+            const expired = expiredPlayers.get(roomCode) ?? new Set<string>();
+            expired.add(playerId);
+            expiredPlayers.set(roomCode, expired);
+            sweepExpiredPlayers(roomCode);
+          },
+          graceMs,
+        ),
+      );
     }
   });
 }

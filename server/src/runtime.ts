@@ -42,6 +42,14 @@ export function graceTimerKey(roomCode: string): string {
   return GRACE_TIMER_PREFIX + roomCode;
 }
 
+// Grace-таймер игрока живёт под своим ключом: пауза таймеров комнаты
+// (отключение ТВ) не должна замораживать ожидание игрока и наоборот.
+export const PLAYER_GRACE_TIMER_PREFIX = 'player-grace:';
+
+export function playerGraceTimerKey(roomCode: string, playerId: string): string {
+  return `${PLAYER_GRACE_TIMER_PREFIX}${roomCode}:${playerId}`;
+}
+
 let timerFiredHook: (key: string, t: number) => void = () => {};
 
 export function setTimerFiredHook(

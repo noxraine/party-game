@@ -47,25 +47,41 @@ export function replayLog(log: ReplayFile): ReplayResult {
     sendFullState: () => {},
   };
 
+  // Логи до появления токенов игроков: имя возвращало место, grace игрока
+  // не было (playerGraceMs=0 — таймер не заводится), поведение как раньше.
+  const legacyPlayers = log.playerGraceMs === undefined;
+
   let eventsApplied = 0;
   for (const [index, event] of log.events.entries()) {
     clock.advanceTo(event.t);
     if (event.kind === 'input') {
+      let opts: Parameters<typeof dispatch>[4];
+      if (event.event === 'room:create') {
+        opts = {
+          forceRoom: {
+            code: log.code,
+            seed: log.seed,
+            hostToken: log.hostToken,
+            hostGraceMs: log.hostGraceMs,
+            playerGraceMs: log.playerGraceMs ?? 0,
+          },
+        };
+      } else if (event.event === 'room:join') {
+        opts = {
+          forceRoom: {
+            code: log.code,
+            seed: log.seed,
+            playerToken: log.playerTokens?.[event.conn],
+          },
+          legacyNameReconnect: legacyPlayers,
+        };
+      }
       dispatch(
         connFor(event.conn),
         event.event as CommandEvent,
         event.payload,
         transport,
-        event.event === 'room:create'
-          ? {
-              forceRoom: {
-                code: log.code,
-                seed: log.seed,
-                hostToken: log.hostToken,
-                hostGraceMs: log.hostGraceMs,
-              },
-            }
-          : undefined,
+        opts,
       );
     } else if (event.kind === 'timer') {
       if (!clock.fireNext(event.key)) {

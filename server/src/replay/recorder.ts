@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { GameState, MatchDuration } from '@party-game/shared';
 import { hashState } from '@party-game/shared';
-import { GRACE_TIMER_PREFIX, getClock, setTimerFiredHook } from '../runtime';
+import {
+  GRACE_TIMER_PREFIX,
+  PLAYER_GRACE_TIMER_PREFIX,
+  getClock,
+  setTimerFiredHook,
+} from '../runtime';
 import { getRoom, getRoomSeed } from '../rooms';
 import type { Conn } from '../commands';
 
@@ -41,6 +46,9 @@ export interface ReplayFile {
   // Токен мёртвой комнаты не секрет: нужен replay для room:reclaim_host.
   hostToken?: string;
   hostGraceMs?: number;
+  // Токены игроков мёртвой комнаты — тоже для replay (room:reclaim_player).
+  playerTokens?: { [connId: string]: string };
+  playerGraceMs?: number;
   events: ReplayEvent[];
   final?: { t: number; seq: number; stateHash: string; phase: GameState['phase'] };
 }
@@ -59,8 +67,14 @@ export function initRecorder(deps: { getSeq: (code: string) => number }): void {
   recordDir = process.env.REPLAY_RECORD_DIR || undefined;
   if (!recordDir) return;
   setTimerFiredHook((key) => {
+    const isPlayerGrace = key.startsWith(PLAYER_GRACE_TIMER_PREFIX);
     const isGrace = key.startsWith(GRACE_TIMER_PREFIX);
-    const code = isGrace ? key.slice(GRACE_TIMER_PREFIX.length) : key;
+    // player-grace:${code}:${playerId} / grace:${code} / просто ${code}.
+    const code = isPlayerGrace
+      ? key.slice(PLAYER_GRACE_TIMER_PREFIX.length).split(':')[0]
+      : isGrace
+        ? key.slice(GRACE_TIMER_PREFIX.length)
+        : key;
     const log = logs.get(code);
     if (!log) return;
     const event: Extract<ReplayEvent, { kind: 'timer' }> = {
@@ -68,7 +82,7 @@ export function initRecorder(deps: { getSeq: (code: string) => number }): void {
       kind: 'timer',
       seq: getSeq(code),
     };
-    if (isGrace) event.key = key;
+    if (isGrace || isPlayerGrace) event.key = key;
     log.events.push(event);
   });
 }
@@ -100,7 +114,11 @@ export function recordInput(conn: Conn, event: string, payload: unknown): void {
     return;
   }
   let code: string | undefined;
-  if (event === 'room:join' || event === 'room:reclaim_host') {
+  if (
+    event === 'room:join' ||
+    event === 'room:reclaim_host' ||
+    event === 'room:reclaim_player'
+  ) {
     const raw = (payload as { code?: unknown } | null | undefined)?.code;
     const candidate = typeof raw === 'string' ? raw.trim() : '';
     code = candidate && getRoom(candidate) ? candidate : undefined;
@@ -125,7 +143,7 @@ export function recordInput(conn: Conn, event: string, payload: unknown): void {
 export function roomOpened(
   code: string,
   conn: Conn,
-  extras?: { hostToken?: string; hostGraceMs?: number },
+  extras?: { hostToken?: string; hostGraceMs?: number; playerGraceMs?: number },
 ): void {
   if (!recordDir) return;
   const room = getRoom(code);
@@ -147,8 +165,17 @@ export function roomOpened(
     startedAt: first ? first.t : getClock().now(),
     ...(extras?.hostToken !== undefined ? { hostToken: extras.hostToken } : {}),
     ...(extras?.hostGraceMs !== undefined ? { hostGraceMs: extras.hostGraceMs } : {}),
+    ...(extras?.playerGraceMs !== undefined ? { playerGraceMs: extras.playerGraceMs } : {}),
     events: first ? [first] : [],
   });
+}
+
+// Токен известен только после успешного room:join — дописывается в заголовок.
+export function recordPlayerToken(code: string, connId: string, token: string): void {
+  if (!recordDir) return;
+  const log = logs.get(code);
+  if (!log) return;
+  (log.playerTokens ??= {})[connId] = token;
 }
 
 export function recordDisconnect(conn: Conn): void {
