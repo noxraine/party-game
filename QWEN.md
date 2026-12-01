@@ -53,8 +53,8 @@ Party game «ГУРТ» (в README встречается название «Д�
 
 Воркеры запускаются не вручную, а через `node orchestration/run-worker.mjs <role> <task.md>`:
 
-- контракты ролей — `.qwen/agents/<role>.md` (backend-engineer, frontend-engineer, qa-engineer;
-  неактивны: game-theory-analyst, content-writer-ru);
+- контракты ролей — `.qwen/agents/<role>.md` (backend-engineer, frontend-engineer, qa-engineer,
+  game-theory-analyst; неактивен: content-writer-ru);
 - общие правила — `orchestration/shared-rules.md`, политика и лимиты — `orchestration/roles.json`;
 - задача — по шаблону `orchestration/tasks/TEMPLATE.md`;
 - обёртка сама проверяет дифф против белого списка, protocol gate (`shared/src/**`), баланс,
