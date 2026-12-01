@@ -19,7 +19,7 @@ import type { Socket } from 'socket.io-client';
 import { ROOM_CODE_LENGTH, SyncTracker, type Room, type StateMeta } from '@party-game/shared';
 import { createRng, dropRoomRng, initRoomRng } from '../../server/src/runtime';
 import { selectRounds } from '../../server/games/rotation';
-import { connect, die, emit, healthOk, waitFor } from '../lib/net';
+import { connect, die, emit, healthOk, wait, waitFor } from '../lib/net';
 import { startSeededServer } from '../lib/server';
 import { checkPrivacy } from '../lib/privacy';
 import { Bot, type Strategy } from '../lib/bot';
@@ -78,7 +78,14 @@ const SPECS: [string, Strategy][] = [
 ];
 
 async function main(): Promise<void> {
+  const t0 = Date.now();
+  // При редиректе в файл stdout буферизуется, и 20/20-лог врёт про момент падения.
+  console.log = (...args: unknown[]) => {
+    const msg = args.map((a) => (typeof a === 'string' ? a : String(a))).join(' ');
+    fs.writeSync(process.stdout.fd, `t+${Date.now() - t0}ms ${msg}\n`);
+  };
   const server = await startSeededServer(SERVER_SEED, { PLAYER_GRACE_MS: String(PLAYER_GRACE_MS) });
+  console.log('сервер поднят');
   const recordDir = server.replayDir;
   // Диагностика зависаний: при любом падении теста печатаем лог сервера
   // (ошибки таймеров, закрытия комнат), иначе причина не видна.
@@ -228,12 +235,38 @@ async function main(): Promise<void> {
 
     // Боты молчат до рисования ФХ, чтобы обрывы пришлись на середину рисования.
     for (const b of bots) b.autoAct = false;
-    await waitFor(() => {
+    const snap = () => {
+      const r = host.state;
+      const connected = r?.players.filter((p) => p.connected).length;
+      return (
+        `phase=${r?.game.phase} timerEndsAt=${r?.game.timerEndsAt} ` +
+        `serverTime=${r?.game.serverTime} now=${Date.now()} ` +
+        `hostConnected=${r?.hostConnected} players=${connected}/${r?.players.length}`
+      );
+    };
+    console.log(`ждём раунд 2: ${snap()}`);
+    const waitStart = Date.now();
+    let leftReveal = false;
+    while (Date.now() - waitStart < 60_000) {
+      if (host.state?.hostConnected === false) {
+        die(`FAIL: ТВ отключён во время ожидания раунда 2 (${snap()})`);
+      }
       const ph = host.state?.game.phase;
-      return ph !== undefined && ph !== 'act1_focal' && ph !== 'reveal';
-    }, 60000, 'раунд 2 после фокальных точек');
+      if (ph !== undefined && ph !== 'act1_focal' && ph !== 'reveal') {
+        leftReveal = true;
+        break;
+      }
+      if ((Date.now() - waitStart) % 5000 < 150) {
+        console.log(`ещё в фокальных/reveal: ${snap()}`);
+      }
+      await wait(100);
+    }
+    if (!leftReveal) {
+      console.error(`--- seeded server log (tail) ---\n${server.log().slice(-4000)}`);
+      die(`FAIL: не дождались за 60000ms: раунд 2 после фокальных точек (${snap()})`);
+    }
     if (host.state?.game.phase !== 'fake_artist_drawing') {
-      die(`FAIL: seed не дал ФХ (раунд 2: ${host.state?.game.phase})`);
+      die(`FAIL: seed не дал ФХ (раунд 2: ${host.state?.game.phase}; ${snap()})`);
     }
     await waitFor(
       () => bots.every((b) => b.state?.game.phase === 'fake_artist_drawing'),
