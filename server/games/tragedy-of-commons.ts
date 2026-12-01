@@ -7,9 +7,8 @@ import type {
 } from '@party-game/shared';
 import {
   GOLD_VEIN_INSIGHTS,
-  POT_LIMIT_BASE,
   POT_LIMIT_GAP_FACTOR,
-  POT_LIMIT_PER_PLAYER,
+  POT_LIMIT_SQRT_COEFF,
   RACCOON_SHARE_PERCENT,
   TRAGEDY_DECLARE_DURATION_MS,
   TRAGEDY_EARLY_DELAY_MS,
@@ -52,8 +51,7 @@ export function calculateAdaptiveLimit(players: readonly Player[]): number {
   const insights = connected.map((p) => p.insights);
   const gap = Math.max(...insights) - Math.min(...insights);
   return (
-    POT_LIMIT_BASE +
-    POT_LIMIT_PER_PLAYER * connected.length +
+    POT_LIMIT_SQRT_COEFF * Math.sqrt(connected.length) +
     gap * POT_LIMIT_GAP_FACTOR
   );
 }

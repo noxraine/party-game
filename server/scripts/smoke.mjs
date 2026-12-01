@@ -91,8 +91,8 @@ await wait(2600);
 assert(hostState.game.phase === 'results', 'RESULTS');
 const gap = Math.max(...banksAtFinale) - Math.min(...banksAtFinale);
 assert(
-  hostState.game.tragedy.limit === 90 + gap / 2 && hostState.game.tragedy.exploded === false,
-  `котел стабилен, лимит 30·N + gap/2 = ${90 + gap / 2}`,
+  hostState.game.tragedy.limit === 85 * Math.sqrt(3) + gap / 2 && hostState.game.tragedy.exploded === false,
+  `котел стабилен, лимит 85·√N + gap/2 = ${85 * Math.sqrt(3) + gap / 2}`,
 );
 assert(
   hostState.game.tragedy.winnerId === (boxArtifact === 'gold_vein' ? j1.playerId : j2.playerId),
