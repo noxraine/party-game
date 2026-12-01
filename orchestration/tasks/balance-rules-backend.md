@@ -5,7 +5,8 @@ allowed_paths:
   - server/src/**
   - server/games/**
   - server/scripts/**
-  - shared/src/**
+# shared/src/** открывается флагом allow_shared, его нельзя включать в allowed_paths
+# (роль не держит протокол в write-списке).
 allow_shared: true
 allow_balance: true
 checks:
