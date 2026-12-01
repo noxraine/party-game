@@ -80,6 +80,11 @@ const SPECS: [string, Strategy][] = [
 async function main(): Promise<void> {
   const server = await startSeededServer(SERVER_SEED, { PLAYER_GRACE_MS: String(PLAYER_GRACE_MS) });
   const recordDir = server.replayDir;
+  // Диагностика зависаний: при любом падении теста печатаем лог сервера
+  // (ошибки таймеров, закрытия комнат), иначе причина не видна.
+  process.on('exit', (code) => {
+    if (code !== 0) console.error(`--- seeded server log (tail) ---\n${server.log().slice(-4000)}`);
+  });
 
   try {
     // Тот же порядок вызовов serverRandom, что на свежем сервере: код, затем сид.
@@ -93,6 +98,10 @@ async function main(): Promise<void> {
     const stray = await connect(); // сокет для неверных reclaim — вне комнаты
 
     const hostSocket = await connect();
+    let matchOver = false;
+    hostSocket.on('disconnect', () => {
+      if (!matchOver) die('FAIL: сокет ТВ оборвался во время матча (сервер упал или ping timeout)');
+    });
     const host = attachHost(hostSocket);
     const created = await emit(hostSocket, 'room:create', { duration: 20 });
     if (!created.ok || !created.code || !created.hostToken) {
@@ -270,6 +279,7 @@ async function main(): Promise<void> {
       if (b.state) b.act(b.state);
     }
     await waitFor(() => host.state?.game.phase === 'results', 180000, 'results');
+    matchOver = true;
     console.log('ok: матч дошёл до results после трёх обрывов игрока');
     assert(
       host.state.players.length === 6 &&

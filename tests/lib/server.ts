@@ -29,6 +29,8 @@ export interface TestServer {
   url: string;
   replayDir: string;
   stop(): void;
+  // Накопленный stdout/stderr сервера: диагностика падений/зависаний.
+  log(): string;
 }
 
 // extraEnv — дополнительные переменные сервера (например PLAYER_GRACE_MS);
@@ -69,7 +71,7 @@ export async function startSeededServer(
       const r = await fetch(url, { signal: AbortSignal.timeout(2000) });
       if (r.ok) {
         setBaseUrl(url);
-        return { url, replayDir, stop };
+        return { url, replayDir, stop, log: () => log };
       }
     } catch {}
   }
