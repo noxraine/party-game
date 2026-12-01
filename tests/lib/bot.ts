@@ -13,6 +13,9 @@ export class Bot {
   tracker = new SyncTracker();
   state: Room | null = null;
   playerId = '';
+  // Секрет возврата из ack room:join: место возвращается только по нему
+  // (room:reclaim_player), имя больше не возвращает место.
+  playerToken = '';
   code = '';
   lastKey = '';
   reconnected = false;
@@ -179,7 +182,7 @@ export class Bot {
   }
 
   // Один раз за матч: в середине раунда отключиться и переподключиться
-  // новым сокетом с тем же именем.
+  // новым сокетом по секретному токену (room:reclaim_player).
   scheduleReconnect(): void {
     if (this.reconnectScheduled) return;
     this.reconnectScheduled = true;
@@ -193,7 +196,7 @@ export class Bot {
         for (let attempt = 0; attempt < 5 && !joined?.ok; attempt++) {
           const s = await connect();
           this.attach(s);
-          joined = await emit(s, 'room:join', { code: this.code, name: this.name });
+          joined = await emit(s, 'room:reclaim_player', { code: this.code, token: this.playerToken });
           if (!joined.ok) {
             s.disconnect();
             await wait(300);

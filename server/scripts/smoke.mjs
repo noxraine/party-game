@@ -312,8 +312,8 @@ assert(hostState.players.find((p) => p.id === k3.playerId).connected === false, 
 const p3b = await connect();
 let closed = false;
 p3b.on('room:closed', () => (closed = true));
-const rejoin = await emit(p3b, 'room:join', { code: createdC.code, name: 'Сова' });
-assert(rejoin.ok && rejoin.playerId === k3.playerId, 'реконнект возвращает слот');
+const rejoin = await emit(p3b, 'room:reclaim_player', { code: createdC.code, token: k3.playerToken });
+assert(rejoin.ok && rejoin.playerId === k3.playerId, 'реконнект по токену возвращает слот');
 await wait(150);
 assert(hostState.players.length === 3, 'слот не задвоился');
 

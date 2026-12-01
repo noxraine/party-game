@@ -29,9 +29,16 @@ export interface TestServer {
   url: string;
   replayDir: string;
   stop(): void;
+  // Накопленный stdout/stderr сервера: диагностика падений/зависаний.
+  log(): string;
 }
 
-export async function startSeededServer(seed: number): Promise<TestServer> {
+// extraEnv — дополнительные переменные сервера (например PLAYER_GRACE_MS);
+// существующие вызовы с одним сидом не меняются.
+export async function startSeededServer(
+  seed: number,
+  extraEnv?: Record<string, string>,
+): Promise<TestServer> {
   const port = await freePort();
   const replayDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gurt-seeded-'));
   const child = spawn(TSX, ['server/src/index.ts'], {
@@ -41,6 +48,7 @@ export async function startSeededServer(seed: number): Promise<TestServer> {
       PORT: String(port),
       SERVER_SEED: String(seed),
       REPLAY_RECORD_DIR: replayDir,
+      ...extraEnv,
     },
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -63,7 +71,7 @@ export async function startSeededServer(seed: number): Promise<TestServer> {
       const r = await fetch(url, { signal: AbortSignal.timeout(2000) });
       if (r.ok) {
         setBaseUrl(url);
-        return { url, replayDir, stop };
+        return { url, replayDir, stop, log: () => log };
       }
     } catch {}
   }

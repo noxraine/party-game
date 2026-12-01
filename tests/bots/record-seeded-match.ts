@@ -135,6 +135,7 @@ async function recordSeed(seed: number, duration: MatchDuration, fixturePath: st
       const joined = await emit(s, 'room:join', { code, name });
       if (!joined.ok || !joined.playerId) die(`FAIL: join ${name}: ${joined.error}`);
       bot.playerId = joined.playerId;
+      bot.playerToken = joined.playerToken ?? '';
       bot.code = code;
       bots.push(bot);
     }

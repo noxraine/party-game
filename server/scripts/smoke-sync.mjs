@@ -74,6 +74,12 @@ function attach(socket, label, { host = false } = {}) {
       console.log(`ok: ${label} resynced на seq ${meta.seq}`);
       return;
     }
+    if (res.status === 'resynced') {
+      // reclaim_player шлёт full-состояние сразу за broadcast, без запроса.
+      c.lastSeq = meta.seq;
+      c.lastState = state;
+      return;
+    }
     if (res.status !== 'ok') {
       return desync(`${label}: неожиданный ${res.status} на seq ${meta.seq} (last ${c.lastSeq})`);
     }
@@ -170,8 +176,8 @@ c1.lastSeq = null;
 const p1b = await connect();
 c1.socket = p1b;
 p1b.on('room:state', c1.onState);
-const rejoin = await emit(p1b, 'room:join', { code: created.code, name: 'Лиса' });
-assert(rejoin.ok && rejoin.playerId === j1.playerId, 'реконнект возвращает слот Лисы');
+const rejoin = await emit(p1b, 'room:reclaim_player', { code: created.code, token: j1.playerToken });
+assert(rejoin.ok && rejoin.playerId === j1.playerId, 'реконнект по токену возвращает слот Лисы');
 await wait(150);
 await requestFull(c1);
 

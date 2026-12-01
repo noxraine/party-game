@@ -143,6 +143,8 @@ io.on('connection', (socket) => {
     handleCommand(ack, () => dispatch(conn, 'room:join', payload, transport)));
   socket.on('room:reclaim_host', (payload, ack) =>
     handleCommand(ack, () => dispatch(conn, 'room:reclaim_host', payload, transport)));
+  socket.on('room:reclaim_player', (payload, ack) =>
+    handleCommand(ack, () => dispatch(conn, 'room:reclaim_player', payload, transport)));
   socket.on('room:leave', () => {
     handleCommand(undefined, () => dispatch(conn, 'room:leave', undefined, transport));
   });

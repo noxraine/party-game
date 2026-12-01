@@ -20,18 +20,40 @@ export function die(msg: string): never {
   process.exit(1);
 }
 
+const CONNECT_TIMEOUT_MS = 10_000;
+const EMIT_TIMEOUT_MS = 10_000;
+
 export async function connect(): Promise<Socket> {
-  const s = io(baseUrl, { transports: ['websocket'] });
+  // reconnection:false — авто-переподключение socket.io путает тесты
+  // явного reclaim (старый сокет не должен сам возвращаться).
+  const s = io(baseUrl, { transports: ['websocket'], reconnection: false });
   await new Promise<void>((resolve, reject) => {
-    s.on('connect', () => resolve());
-    s.on('connect_error', reject);
+    const t = setTimeout(() => {
+      s.disconnect();
+      reject(new Error(`connect timeout ${baseUrl} (${CONNECT_TIMEOUT_MS}ms)`));
+    }, CONNECT_TIMEOUT_MS);
+    s.on('connect', () => {
+      clearTimeout(t);
+      resolve();
+    });
+    s.on('connect_error', (err) => {
+      clearTimeout(t);
+      reject(err);
+    });
   });
   return s;
 }
 
 export function emit(s: Socket, event: string, payload?: unknown): Promise<Ack> {
-  return new Promise((resolve) => {
-    const ack = (res: Ack) => resolve(res);
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(
+      () => reject(new Error(`emit timeout: ${event} (${EMIT_TIMEOUT_MS}ms)`)),
+      EMIT_TIMEOUT_MS,
+    );
+    const ack = (res: Ack) => {
+      clearTimeout(t);
+      resolve(res);
+    };
     if (payload === undefined) s.emit(event, ack);
     else s.emit(event, payload, ack);
   });

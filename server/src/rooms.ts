@@ -13,6 +13,14 @@ const roomSeeds = new Map<string, number>();
 
 let onChange: (room: Room) => void = () => {};
 let onClosed: (code: string) => void = () => {};
+// Наблюдатель commit вызывается после onChange и переживает повторные
+// initRooms: commands.ts вешает на него свип просроченных игроков на входе
+// в lobby/intermission (сами переходы происходят в server/games/**).
+let onCommitted: (room: Room) => void = () => {};
+
+export function setCommitObserver(fn: (room: Room) => void): void {
+  onCommitted = fn;
+}
 
 export function initRooms(handlers: {
   onChange: (room: Room) => void;
@@ -34,6 +42,7 @@ function commit(room: Room): Room {
   const frozen = deepFreeze({ ...room });
   rooms.set(room.code, frozen);
   onChange(frozen);
+  onCommitted(frozen);
   return frozen;
 }
 
@@ -101,7 +110,13 @@ export type JoinResult =
   | { ok: true; room: Room; playerId: string }
   | { ok: false; error: string };
 
-export function joinRoom(code: string, playerId: string, rawName: string): JoinResult {
+export function joinRoom(
+  code: string,
+  playerId: string,
+  rawName: string,
+  // Только replay старых логов (до playerTokens): раньше имя возвращало место.
+  opts?: { allowNameReconnect?: boolean },
+): JoinResult {
   const room = rooms.get(code);
   if (!room) return { ok: false, error: 'Комната не найдена' };
 
@@ -112,7 +127,9 @@ export function joinRoom(code: string, playerId: string, rawName: string): JoinR
     (p) => p.name.toLowerCase() === name.toLowerCase(),
   );
   if (sameName) {
-    if (sameName.connected) return { ok: false, error: 'Это имя уже занято' };
+    if (sameName.connected || !opts?.allowNameReconnect) {
+      return { ok: false, error: 'Это имя уже занято' };
+    }
     const reconnected: Player = { ...sameName, connected: true };
     commit({
       ...room,

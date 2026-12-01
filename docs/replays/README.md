@@ -83,6 +83,26 @@ REPLAY_RECORD_DIR=/tmp/replays npm run dev:server
 Явный `room:leave` ведущего закрывает комнату сразу (событие ухода в лог
 закрываемой комнаты не попадает — `final` фиксируется до него).
 
+## Отключение игрока и возврат
+
+Отключение телефона НЕ ставит фазы на паузу (`server/src/commands.ts`):
+
+- в лог попадает `disconnect` с `role: "player"`; игрок помечается
+  `connected=false`, таймеры фаз продолжают идти, досрочные раскрытия
+  считаются только по подключённым игрокам;
+- возврат — команда `room:reclaim_player {code, token}` (токен выдаётся
+  в ack `room:join`, в заголовке лога — `playerTokens` по conn-id).
+  В логе это `input` `room:reclaim_player`; возвращаются тот же playerId,
+  счёт/инсайты и приватное состояние. В payload `room:state` токены
+  не попадают никогда;
+- `room:join` с именем отключённого игрока место больше не возвращает
+  (только replay старых логов без `playerGraceMs` идёт в legacy-режиме);
+- если игрок не вернулся за `PLAYER_GRACE_MS` (по умолчанию 5 мин),
+  срабатывает grace-таймер с ключом `player-grace:<code>:<playerId>`:
+  токен умирает; в активной фазе игрок остаётся в списке отключённым,
+  а на входе в lobby/intermission просроченные удаляются (имя свободно).
+  Явный `room:leave` игрока сжигает токен сразу.
+
 ## Как воспроизвести
 
 Каждый replay — отдельный процесс (модули игр хранят состояние в памяти):
@@ -104,7 +124,8 @@ transport; `room:create` форсирует код и сид из лога. В �
 ## Фикстуры
 
 Все матчи — 8 ботов со смешанными стратегиями (2 greedy, 2 cooperator,
-2 random, 2 chaotic; `RANDOM_SEED = 20261130`), кроме host-drop (6 ботов).
+2 random, 2 chaotic; `RANDOM_SEED = 20261130`), кроме host-drop и
+player-drop (6 ботов).
 `SERVER_SEED` фиксирован у записей на собственном сервере
 (`tests/lib/server.ts` `startSeededServer`): первая комната такого сервера
 даёт предсказуемые code/seed/ротацию.
@@ -116,6 +137,7 @@ transport; `room:create` форсирует код и сид из лога. В �
 | `bot-match-seed4.json` | 20 | 4 | `9236` / `1430421160` | focal-points → who-in-room | полный матч до results + переподключения chaotic |
 | `bot-match-seed0.json` | 20 | 0 | `2664` / `1416247` | focal-points → prisoners-dilemma | полный матч до results + переподключения chaotic |
 | `bot-match-seed1.json` | 20 | 1 | `6270` / `11749833` | focal-points → profit-sharing | полный матч до results + переподключения chaotic |
+| `player-drop.json` | 20 | 6 | `5257` / `10065456` | focal-points → fake-artist | три обрыва игрока (фокальные точки, рисование ФХ: не-фейк и фейк) и reclaim по токену, `PLAYER_GRACE_MS=120000` |
 
 ## Как добавить фикстуру
 
@@ -136,6 +158,11 @@ transport; `room:create` форсирует код и сид из лога. В �
    `MATCH_DURATION=<10|20|30>`). Генератор сам поднимает сервер через
    `startSeededServer`, проверяет предсказание кода/сида/ротации, приватность
    payload'ов и сходимость replay до сохранения.
+   Сокетный тест `tests/player-reconnect/player-drop.ts` сохраняет свою
+   фикстуру `player-drop.json` сам (только после replay `ok:true` и только
+   если файла ещё нет; существующую не перезаписывает). Истечение grace
+   игрока покрыто in-process тестом `tests/player-reconnect/grace.ts`
+   (виртуальные часы, короткий grace, сходимость replay по хешу).
 2. Проверь фикстуру:
    ```bash
    node orchestration/lib/check.mjs tests/replay/replay.test.ts
