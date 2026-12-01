@@ -101,6 +101,22 @@ CLI печатает одной строкой JSON `{ "stateHash": "…", "expe
 transport; `room:create` форсирует код и сид из лога. В конце сравнивается
 `hashState` восстановленной комнаты с `final.stateHash`.
 
+## Фикстуры
+
+Все матчи — 8 ботов со смешанными стратегиями (2 greedy, 2 cooperator,
+2 random, 2 chaotic; `RANDOM_SEED = 20261130`), кроме host-drop (6 ботов).
+`SERVER_SEED` фиксирован у записей на собственном сервере
+(`tests/lib/server.ts` `startSeededServer`): первая комната такого сервера
+даёт предсказуемые code/seed/ротацию.
+
+| Файл | duration | SERVER_SEED | Код / сид комнаты | Игры | Сценарий |
+| --- | --- | --- | --- | --- | --- |
+| `bot-match-8bots.json` | 10 | — (сервер обёртки) | `5626` / `1927880784` | focal-points | полный матч до results + переподключения chaotic |
+| `host-drop.json` | 20 | 6 | `9638` / `1916765064` | focal-points → fake-artist | два обрыва ТВ (фокальные точки, рисование ФХ) и reclaim по токену |
+| `bot-match-seed4.json` | 20 | 4 | `9236` / `1430421160` | focal-points → who-in-room | полный матч до results + переподключения chaotic |
+| `bot-match-seed0.json` | 20 | 0 | `2664` / `1416247` | focal-points → prisoners-dilemma | полный матч до results + переподключения chaotic |
+| `bot-match-seed1.json` | 20 | 1 | `6270` / `11749833` | focal-points → profit-sharing | полный матч до results + переподключения chaotic |
+
 ## Как добавить фикстуру
 
 1. Прогони бот-матч с сохранением лога:
@@ -109,6 +125,17 @@ transport; `room:create` форсирует код и сид из лога. В �
      node orchestration/lib/check.mjs tests/bots/bot-match.ts
    ```
    (или скопируй любой записанный лог в `docs/replays/<name>.json`).
+   Для детерминированных матчей duration=20 на собственном сервере есть
+   генератор `tests/bots/record-seeded-match.ts`:
+   ```bash
+   node orchestration/lib/check.mjs tests/bots/record-seeded-match.ts
+   ```
+   По умолчанию он идёт по сидам 4, 0, 1; уже сохранённые фикстуры не
+   перезаписывает, а проверяет replay CLI. Переснять — `FORCE_RECORD=1`
+   (или удалить файл); один сид — `SERVER_SEED=<n>` (+ `SAVE_FIXTURE=<path>`,
+   `MATCH_DURATION=<10|20|30>`). Генератор сам поднимает сервер через
+   `startSeededServer`, проверяет предсказание кода/сида/ротации, приватность
+   payload'ов и сходимость replay до сохранения.
 2. Проверь фикстуру:
    ```bash
    node orchestration/lib/check.mjs tests/replay/replay.test.ts
