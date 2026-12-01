@@ -223,33 +223,27 @@
     "fair-sneak/gap0": 1,
     "fair-sneak/gap20": 1,
     "fair-sneak/gap40": 1,
-    "double-request/gap0": 1
+    "double-request/gap0": 0.5
   },
   "thresholds": [
     {
       "id": "formula-from-constants",
       "kind": "code",
       "status": "pass",
-      "detail": "лимит = BASE + PER_PLAYER*N + gap*GAP_FACTOR (100/0/0.5 → 100 + gap/2), пустой список → 0, не зависит от сдвига банков"
+      "detail": "лимит = BASE + PER_PLAYER*N + gap*GAP_FACTOR (0/30/0.5 → 30N + gap/2) по подключённым, пустой список → 0, не зависит от сдвига банков; отключённый с банком 1000 не двигает N и gap"
     },
     {
       "id": "explode-boundaries",
       "kind": "code",
       "status": "pass",
-      "detail": "8×12 не взрывает, 8×13 взрывает, total==limit не взрыв, нечётный gap (102.5) обработан, сумма 0 → взрыв и winnerId null"
+      "detail": "8×30 не взрывает (total==limit 240), 8×31 взрывает, total==limit не взрыв, нечётный gap (62.5) обработан, сумма 0 → взрыв и winnerId null; отключённый с банком 1000 не двигает лимит (120)"
     },
     {
       "id": "double-request-effective",
       "kind": "code",
       "status": "pass",
-      "detail": "double_request удваивает вклад в totalRequests"
-    },
-    {
-      "id": "limit-not-scaled-by-n",
-      "kind": "design",
-      "status": "escalate",
-      "detail": "лимит не растёт с N (8 игрокам теснее, чем 3) и растёт с неравенством: делать ли базу c*N, должен ли разрыв сужать котёл?"
+      "detail": "double_request удваивает вклад в totalRequests (предмет вне пула бокса, эффект сохранён в коде)"
     }
   ],
-  "verdict": "escalate"
+  "verdict": "pass"
 }

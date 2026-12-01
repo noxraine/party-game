@@ -1,7 +1,7 @@
 import { io } from 'socket.io-client';
 
 const URL = process.env.SMOKE_URL ?? 'http://localhost:3000';
-const ARTIFACT_IDS = ['shield_chaos', 'double_request', 'soul_gaze', 'raccoon_legacy'];
+const ARTIFACT_IDS = ['shield_chaos', 'soul_gaze', 'raccoon_legacy', 'gold_vein', 'pot_pulse'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const assert = (cond, msg) => {
   if (!cond) throw new Error(`FAIL: ${msg}`);
@@ -63,11 +63,23 @@ await emit(p2, 'auction:bid', { bid: 3 });
 await emit(p3, 'auction:bid', { bid: 999 });
 await wait(20500);
 assert(hostState.game.auction.winnerId === j1.playerId, 'аукцион выиграл Лиса');
-const p1Artifact = artifactOf(p1State, j1.playerId);
-assert(ARTIFACT_IDS.includes(p1Artifact), `артефакт: ${p1Artifact}`);
+assert(
+  [hostState, p1State, p2State, p3State].every((s) => s.players.every((p) => p.artifact === null)),
+  'бокс запечатан: в auction_reveal артефактов нет ни в одном view',
+);
 
 await wait(8500);
 assert(hostState.game.phase === 'act3_tragedy', 'финал после аукциона');
+const boxArtifact = artifactOf(p1State, j1.playerId);
+assert(ARTIFACT_IDS.includes(boxArtifact), `бокс вскрыт в начале финала: ${boxArtifact}`);
+assert(hostState.players.every((p) => p.artifact === null), 'ТВ не видит предмет и после вскрытия');
+// Банки после аукциона: 5/7/0; «Золотая жила» добавляет +8 один раз.
+const banksAtFinale = snapshot([j1.playerId, j2.playerId, j3.playerId]);
+assert(
+  banksAtFinale[0] === (boxArtifact === 'gold_vein' ? 13 : 5) &&
+    banksAtFinale[1] === 7 && banksAtFinale[2] === 0,
+  'банк победителя аукциона: 5 (+8 только с золотой жилой)',
+);
 await emit(p1, 'tragedy:declare', { share: 30 });
 await emit(p2, 'tragedy:declare', { share: 30 });
 await emit(p3, 'tragedy:declare', { share: 40 });
@@ -77,8 +89,15 @@ await emit(p2, 'tragedy:request', { share: 10 });
 await emit(p3, 'tragedy:request', { share: 10 });
 await wait(2600);
 assert(hostState.game.phase === 'results', 'RESULTS');
-assert(hostState.game.tragedy.limit === 103.5 && hostState.game.tragedy.exploded === false, 'котел стабилен, лимит 103.5');
-assert(hostState.game.tragedy.winnerId === j1.playerId, 'победил капитал Лисы');
+const gap = Math.max(...banksAtFinale) - Math.min(...banksAtFinale);
+assert(
+  hostState.game.tragedy.limit === 90 + gap / 2 && hostState.game.tragedy.exploded === false,
+  `котел стабилен, лимит 30·N + gap/2 = ${90 + gap / 2}`,
+);
+assert(
+  hostState.game.tragedy.winnerId === (boxArtifact === 'gold_vein' ? j1.playerId : j2.playerId),
+  'капитал = insights: побеждает максимальный банк, артефакт не добавляет 15',
+);
 
 // ===== МАТЧ C: 30 минут → 3 раунда: focal + две из {who, pd, fake} (случайный порядок) =====
 await emit(host, 'game:reset');
@@ -176,15 +195,15 @@ async function playPd() {
   const second = hostState.game.pd.second;
   assert(second.betrayerCount === 0 && second.betrayerIds.length === 0 && second.results.length === 0, 'ТВ: предателей 0, имён и выборов нет');
   const own2 = phones().map((s, i) => s.game.pd.second.results.find((r) => r.playerId === ids[i]));
-  assert(own2.every((r) => r && r.amount === 8), 'все кооперируют ×1.5: +5×1.5=8 (округление)');
+  assert(own2.every((r) => r && r.amount === 10), 'все кооперируют ×2: +5×2=10');
   assert(phones().every((s) => s.game.pd.second.results.length === 1), 'в раунде 2 игрок видит только свою строку');
   banks = ownInsights();
-  assert(banks.every((v, i) => v === before2[i] + 8), 'выплаты подраунда 2 начислены (по телефонам)');
+  assert(banks.every((v, i) => v === before2[i] + 10), 'выплаты подраунда 2 начислены (по телефонам)');
   assert(snapshot(ids).every((v, i) => v === before[i]), 'ТВ в pd_reveal по-прежнему не видит PD-дельты');
   await wait(12500);
   const after = snapshot(ids);
   assert(
-    after[0] === before[0] + 23 && after[1] === before[1] + 3 && after[2] === before[2] + 3,
+    after[0] === before[0] + 25 && after[1] === before[1] + 5 && after[2] === before[2] + 5,
     'после выхода из pd_reveal ТВ видит актуальные банки',
   );
 }

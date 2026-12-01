@@ -222,7 +222,7 @@
   "avgInsightsAfterByStrategy": {
     "greedy": 0,
     "cooperator": 16.363636363636363,
-    "value-bid": 4.166666666666667,
+    "value-bid": 9,
     "sniper": 14,
     "random": 7.325
   },
@@ -233,14 +233,17 @@
     "sniper": 0,
     "random": 0.014166666666666666
   },
-  "meanBurn": 56.3525,
+  "meanBurn": 49.1025,
+  "boxRuns": 3200,
   "artifactDistribution": {
-    "shield_chaos": 800,
-    "raccoon_legacy": 912,
-    "soul_gaze": 752,
-    "double_request": 736
+    "soul_gaze": 688,
+    "pot_pulse": 672,
+    "gold_vein": 736,
+    "shield_chaos": 624,
+    "raccoon_legacy": 480
   },
-  "overpayShare": 0.75,
+  "goldVeinWins": 736,
+  "shieldExplosionWins": 624,
   "thresholds": [
     {
       "id": "zero-bids-no-winner",
@@ -252,14 +255,32 @@
       "id": "auction-invariants",
       "kind": "code",
       "status": "pass",
-      "detail": "max-bid-wins, burn=sum(bids), ставка ≤ банка, артефакт ровно один"
+      "detail": "all-pay (утверждено): burn=sum(bids), max-bid-wins, ставка ≤ банка, списание=ставке; компенсация — запечатанный бокс"
     },
     {
-      "id": "all-pay-overpay",
-      "kind": "design",
-      "status": "escalate",
-      "detail": "сгорают все ставки; победитель ставил >15 при банке >15 в 2400/3200 случаев — нужен ли потолок ставки около 15 и стоит ли оставлять all-pay?"
+      "id": "box-sealed-until-tragedy",
+      "kind": "code",
+      "status": "pass",
+      "detail": "на auction_reveal предмет запечатан: artifact=null у всех во всех 3200 прогонах с победителем"
+    },
+    {
+      "id": "box-pool-five-items",
+      "kind": "code",
+      "status": "pass",
+      "detail": "бокс только из пула shield_chaos|soul_gaze|raccoon_legacy|gold_vein|pot_pulse (double_request вне пула), предмет ровно у победителя; наблюдались все 5: shield_chaos=624, soul_gaze=688, raccoon_legacy=480, gold_vein=736, pot_pulse=672"
+    },
+    {
+      "id": "gold-vein-plus-eight-at-finale",
+      "kind": "code",
+      "status": "pass",
+      "detail": "gold_vein даёт +8 к капиталу в начале финала (736 случаев), остальные предметы банк не меняют"
+    },
+    {
+      "id": "shield-wins-explosion",
+      "kind": "code",
+      "status": "pass",
+      "detail": "запросы 100×N взрывают котёл; единственный держатель щита из бокса побеждает при взрыве (624 случаев)"
     }
   ],
-  "verdict": "escalate"
+  "verdict": "pass"
 }

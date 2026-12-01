@@ -9,6 +9,9 @@ import { getClock, roomRandom, type TimerHandle } from '../src/runtime';
 import { startTragedy } from './tragedy-of-commons';
 
 const bids = new Map<string, Map<string, number>>();
+// Запечатанный бокс победителя: выбранный предмет живёт только здесь и не
+// попадает в GameState, чтобы не утечь через сокет до вскрытия в финале.
+const sealedBoxes = new Map<string, { winnerId: string; artifact: ArtifactId }>();
 const bidTimers = new Map<string, TimerHandle>();
 const revealTimers = new Map<string, TimerHandle>();
 
@@ -24,6 +27,16 @@ function clearTimers(code: string): void {
 export function cleanupRoom(code: string): void {
   clearTimers(code);
   bids.delete(code);
+  sealedBoxes.delete(code);
+}
+
+// Вскрытие бокса в startTragedy: отдаёт предмет и убирает запись.
+export function takeSealedBox(
+  code: string,
+): { winnerId: string; artifact: ArtifactId } | undefined {
+  const box = sealedBoxes.get(code);
+  sealedBoxes.delete(code);
+  return box;
 }
 
 export function startAuction(code: string): Room | undefined {
@@ -55,6 +68,7 @@ export function startAuction(code: string): Room | undefined {
 
   clearTimers(code);
   bids.set(code, new Map());
+  sealedBoxes.delete(code);
   const now = getClock().now();
   bidTimers.set(code, getClock().setTimer(code, () => resolveAuction(code), AUCTION_DURATION_MS));
 
@@ -128,6 +142,9 @@ function resolveAuction(code: string): void {
   const artifact: ArtifactId | null = winnerId
     ? ARTIFACTS[Math.floor(roomRandom(code) * ARTIFACTS.length)].id
     : null;
+  if (winnerId && artifact) {
+    sealedBoxes.set(code, { winnerId, artifact });
+  }
   const burnedTotal = [...roomBids.values()].reduce((sum, bid) => sum + bid, 0);
 
   const now = getClock().now();
@@ -139,11 +156,7 @@ function resolveAuction(code: string): void {
     ...r,
     players: r.players.map((p) => {
       const bid = roomBids.get(p.id) ?? 0;
-      return {
-        ...p,
-        insights: p.insights - bid,
-        artifact: p.id === winnerId && artifact ? artifact : p.artifact,
-      };
+      return { ...p, insights: p.insights - bid };
     }),
     game: {
       ...r.game,

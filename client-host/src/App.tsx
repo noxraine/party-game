@@ -511,7 +511,7 @@ function Auction({ room, offset }: { room: Room; offset: number }) {
         })}
       </div>
       <p className="text-xl font-semibold text-cream/70">
-        🔥 Ставки сгорают при любом исходе · Победитель получает секретный артефакт 🎁
+        🔥 Ставки сгорают при любом исходе · Победитель получает запечатанный бокс 📦
       </p>
     </>
   );
@@ -546,10 +546,10 @@ function AuctionReveal({ room, offset }: { room: Room; offset: number }) {
             {winner.name}
           </p>
           <p className="text-2xl font-semibold text-cream/85">
-            получил секретный артефакт 🎁
+            получил запечатанный бокс 📦
           </p>
           <p className="text-lg font-semibold text-cream/50">
-            Что это — знает только владелец 🤫
+            Что внутри — откроется в начале финала 🤫
           </p>
         </div>
       ) : (
@@ -558,7 +558,7 @@ function AuctionReveal({ room, offset }: { room: Room; offset: number }) {
             Никто не рискнул… 🌫️
           </p>
           <p className="mt-3 text-xl font-semibold text-cream/60">
-            Артефакт остался в тайнике
+            Бокс остался в тайнике
           </p>
         </div>
       )}

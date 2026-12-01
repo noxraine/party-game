@@ -17,6 +17,7 @@ import * as recorder from './replay/recorder';
 import * as fake from '../games/fake-artist';
 import * as pd from '../games/prisoners-dilemma';
 import * as profit from '../games/profit-sharing';
+import * as tragedy from '../games/tragedy-of-commons';
 
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, Conn>;
 
@@ -73,6 +74,13 @@ function viewFor(room: Room, socket: GameSocket): Room {
   const pdPaid = (playerId: string): number =>
     (room.game.pd?.first?.results.find((r) => r.playerId === playerId)?.amount ?? 0) +
     (room.game.pd?.second?.results.find((r) => r.playerId === playerId)?.amount ?? 0);
+  // «Пульс котла»: живая сумма поданных запросов — только держателю,
+  // только в фазе запроса. Хост и остальные поле не получают.
+  const seePulse =
+    viewerId !== undefined &&
+    room.game.phase === 'act3_tragedy' &&
+    room.game.tragedy?.stage === 'request' &&
+    room.players.find((p) => p.id === viewerId)?.artifact === 'pot_pulse';
   return {
     ...room,
     players: room.players.map((p) => {
@@ -103,6 +111,10 @@ function viewFor(room: Room, socket: GameSocket): Room {
         viewerId === dictatorId
           ? { ...room.game.profit, dictatorId: viewerId }
           : room.game.profit,
+      tragedy:
+        room.game.tragedy && seePulse
+          ? { ...room.game.tragedy, requestSum: tragedy.getRequestSum(room.code) }
+          : room.game.tragedy,
     },
   };
 }

@@ -36,7 +36,7 @@
       "id": "pd-multiplier-second-only",
       "kind": "code",
       "status": "pass",
-      "detail": "субраунд 1: 5/-3, субраунд 2 (×1.5): 8/-5; score = amount2"
+      "detail": "субраунд 1: 5/-6, субраунд 2 (×2): 10/-12; score = amount2"
     },
     {
       "id": "reset-zeroes-bank-and-artifacts",
