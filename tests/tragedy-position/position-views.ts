@@ -246,7 +246,7 @@ async function runScenario(scenario: Scenario): Promise<void> {
       const ack = await emit(sockets[i + 1], 'auction:bid', { bid: scenario.bids[i] });
       if (!ack.ok) die(`FAIL: auction:bid ${NAMES[i]}: ${ack.error}`);
     }
-    // Запас на нагрузку CPU: при параллельных серверах таймеры тикают позже.
+    // Запас на нагрузку CPU: таймеры сервера могут тикать позже.
     await waitFor(
       () => viewers.every((v) => v.state?.game.phase === 'tragedy_position'),
       75_000,
@@ -258,20 +258,27 @@ async function runScenario(scenario: Scenario): Promise<void> {
     if (TRAGEDY_POSITION_DURATION_MS !== 10_000) {
       die(`FAIL: TRAGEDY_POSITION_DURATION_MS=${TRAGEDY_POSITION_DURATION_MS} != 10000`);
     }
+    // Сразу после входа в фазу: переходный пакет обязан быть обработан
+    // (positionAt записан) и нести таймер (transitionMs не null).
     for (const v of viewers) {
+      if (v.positionAt === null) {
+        die(`FAIL: ${v.name} в tragedy_position, но positionAt не записан — переходный пакет не обработан`);
+      }
+      if (v.transitionMs === null) {
+        die(`FAIL: ${v.name} в tragedy_position без timerEndsAt (transitionMs=null) на переходном пакете`);
+      }
       if (v.transitionMs !== TRAGEDY_POSITION_DURATION_MS) {
         die(`FAIL: ${v.name} таймер позиции ${v.transitionMs}ms != ровно ${TRAGEDY_POSITION_DURATION_MS}ms (timerEndsAt - serverTime на переходном пакете)`);
       }
     }
     console.log(`ok: ${scenario.label} — timerEndsAt - serverTime ровно 10000ms на переходном пакете у всех`);
-    // До истечения срока фаза обязана оставаться tragedy_position. Если
-    // планировщик проскочил окно (нагрузка), ранний declare уже пойман
-    // guard'ом в обработчике room:state — промежуточную проверку пропускаем.
-    await waitFor(
-      () => host.positionAt !== null && Date.now() - host.positionAt >= 8_600,
-      15_000,
-      `${scenario.label}: 8.6с фазы позиции`,
-    );
+    // До истечения срока фаза обязана оставаться tragedy_position. Ждём
+    // прицельно до 8.6с от первого пакета позиции, без polling-таймаута
+    // (waitFor с жёстким лимитом мог сорваться планировщиком под нагрузкой).
+    // Если планировщик проскочил окно, ранний declare уже пойман guard'ом
+    // в обработчике room:state — промежуточную проверку пропускаем.
+    const remainMs = host.positionAt! + 8_600 - Date.now();
+    if (remainMs > 0) await wait(remainMs);
     if (Date.now() - host.positionAt! < TRAGEDY_POSITION_DURATION_MS - 200) {
       for (const v of viewers) {
         if (v.lastPhase !== 'tragedy_position' || v.declareAt !== null) {
@@ -423,17 +430,21 @@ function checkAnonymity(): void {
 
 async function main(): Promise<void> {
   checkAnonymity();
-  const server = await startSeededServer(0);
-  try {
-    // Комнаты независимы (свой ГПСЧ и таймеры), идут параллельно ради wall-time.
-    await Promise.all([
-      runScenario({ label: 'лидер', bids: BIDS_LEADER, expectTied: false }),
-      runScenario({ label: 'ничья', bids: BIDS_TIED, expectTied: true }),
-    ]);
-    console.log('TRAGEDY POSITION VIEWS PASSED');
-  } finally {
-    server.stop();
+  // Сценарии строго последовательно, каждый на своём сервере: параллельные
+  // матчи делили цикл/таймеры и срывали wall-clock допуск ±200мс и ожидания.
+  const scenarios: Scenario[] = [
+    { label: 'лидер', bids: BIDS_LEADER, expectTied: false },
+    { label: 'ничья', bids: BIDS_TIED, expectTied: true },
+  ];
+  for (const scenario of scenarios) {
+    const server = await startSeededServer(0);
+    try {
+      await runScenario(scenario);
+    } finally {
+      server.stop();
+    }
   }
+  console.log('TRAGEDY POSITION VIEWS PASSED');
 }
 
 main()
