@@ -132,7 +132,7 @@ player-drop (6 ботов).
 
 | Файл | duration | SERVER_SEED | Код / сид комнаты | Игры | Сценарий |
 | --- | --- | --- | --- | --- | --- |
-| `bot-match-8bots.json` | 10 | — (сервер обёртки) | `7926` / `1935976946` | focal-points | полный матч до results + переподключения chaotic |
+| `bot-match-8bots.json` | 10 | — (сервер обёртки) | `2010` / `1918896163` | focal-points | полный матч до results + переподключения chaotic |
 | `host-drop.json` | 20 | 6 | `9638` / `1916765064` | focal-points → fake-artist | два обрыва ТВ (фокальные точки, рисование ФХ) и reclaim по токену |
 | `bot-match-seed4.json` | 20 | 4 | `9236` / `1430421160` | focal-points → who-in-room | полный матч до results + переподключения chaotic |
 | `bot-match-seed0.json` | 20 | 0 | `2664` / `1416247` | focal-points → prisoners-dilemma | полный матч до results + переподключения chaotic |
@@ -176,5 +176,7 @@ player-drop (6 ботов).
    ```
    Он идемпотентен: переснимает только фикстуры, чей replay не сходится
    (`bot-match-seed<N>` — тем же генератором на том же SERVER_SEED,
-   `bot-match-8bots` — тем же бот-матчем). `host-drop`/`player-drop` не
-   трогает: их расхождение — баг, а не устаревшая фикстура.
+   `bot-match-8bots` — тем же бот-матчем, `host-drop`/`player-drop` — их
+   собственными сценариями через `SAVE_FIXTURE`, сценарий и SERVER_SEED
+   не меняются). Расхождение host-drop/player-drop без правки механики —
+   баг, а не устаревшая фикстура: сначала разберись с причиной.
