@@ -261,10 +261,12 @@ export const TRAGEDY_EARLY_DELAY_MS = 2_000;
 export const ARTIFACT_CAPITAL_VALUE = 0;
 export const RACCOON_SHARE_PERCENT = 20;
 export const GOLD_VEIN_INSIGHTS = 8;
-// Лимит котла: BASE + PER_PLAYER * N + gap * GAP_FACTOR (gap = max−min инсайтов
-// среди подключённых). утверждено владельцем (t24u)
+// Лимит котла: SQRT_COEFF * √N + gap * GAP_FACTOR (gap = max−min инсайтов
+// среди подключённых). утверждено владельцем (t27u)
 export const POT_LIMIT_BASE = 0;
-export const POT_LIMIT_PER_PLAYER = 30;
+// выведено, t27u: лимит = 85·√N + gap/2
+export const POT_LIMIT_PER_PLAYER = 0;
+export const POT_LIMIT_SQRT_COEFF = 85;
 export const POT_LIMIT_GAP_FACTOR = 0.5;
 
 export const WHO_VOTE_DURATION_MS = 20_000;

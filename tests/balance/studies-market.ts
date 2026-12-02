@@ -3,9 +3,8 @@
 import {
   ARTIFACTS,
   GOLD_VEIN_INSIGHTS,
-  POT_LIMIT_BASE,
   POT_LIMIT_GAP_FACTOR,
-  POT_LIMIT_PER_PLAYER,
+  POT_LIMIT_SQRT_COEFF,
   type Player,
 } from '@party-game/shared';
 import {
@@ -109,7 +108,7 @@ export function studyAuction(): StudyResult {
                 goldVeinViolations.push(`seed=${seed} ${boxArtifact}: капитал ${opened.players[wi].insights} != ${expectedCapital}`);
               }
               if (boxArtifact === 'gold_vein') goldVeinWins++;
-              // Взрыв: все запросы 100, сумма заведомо выше лимита (≤ 30N + gap/2).
+              // Взрыв: все запросы 100, сумма заведомо выше лимита (≤ 85·√N + gap/2).
               r.ids.forEach((id) => {
                 const res = submitDeclaration(r.code, id, 100);
                 if (!res.ok) throw new Error(`tragedy:declare: ${res.error}`);
@@ -222,7 +221,7 @@ export function studyPotLimit(): StudyResult {
     // Формула из констант; пустой список игроков → лимит 0.
     const expected = insights.length === 0
       ? 0
-      : POT_LIMIT_BASE + POT_LIMIT_PER_PLAYER * insights.length + gap * POT_LIMIT_GAP_FACTOR;
+      : POT_LIMIT_SQRT_COEFF * Math.sqrt(insights.length) + gap * POT_LIMIT_GAP_FACTOR;
     const actual = calculateAdaptiveLimit(fakePlayers(insights));
     if (actual !== expected) formulaMismatches.push(`${label}: ${actual} != ${expected}`);
     rows.push({ study: 'pot-limit', kind: 'formula', n: insights.length, gap, min: insights.length ? Math.min(...insights) : null, limit: actual, expected });
@@ -245,7 +244,7 @@ export function studyPotLimit(): StudyResult {
     const players = fakePlayers([10, 10, 10, 10, 1000]).map((p, i) =>
       i === 4 ? { ...p, connected: false } : p,
     );
-    const expected = POT_LIMIT_BASE + POT_LIMIT_PER_PLAYER * 4;
+    const expected = POT_LIMIT_SQRT_COEFF * Math.sqrt(4);
     const actual = calculateAdaptiveLimit(players);
     if (actual !== expected) {
       formulaMismatches.push(`отключённый с банком 1000: ${actual} != ${expected}`);
@@ -254,17 +253,18 @@ export function studyPotLimit(): StudyResult {
   }
   addThreshold(thresholds, 'formula-from-constants', 'code', formulaMismatches.length === 0,
     formulaMismatches.length === 0
-      ? `лимит = BASE + PER_PLAYER*N + gap*GAP_FACTOR (${POT_LIMIT_BASE}/${POT_LIMIT_PER_PLAYER}/${POT_LIMIT_GAP_FACTOR} → 30N + gap/2) по подключённым, пустой список → 0, не зависит от сдвига банков; отключённый с банком 1000 не двигает N и gap`
+      ? `лимит = SQRT_COEFF*√N + gap*GAP_FACTOR (${POT_LIMIT_SQRT_COEFF}/${POT_LIMIT_GAP_FACTOR} → 85·√N + gap/2) по подключённым, пустой список → 0, не зависит от сдвига банков; отключённый с банком 1000 не двигает N и gap`
       : formulaMismatches.slice(0, 5).join('; '));
 
   // Границы взрыва через настоящий resolve.
   let boundaryOk = true;
   const boundaryCases: { n: number; insights: number[]; requests: number[]; exploded: boolean; label: string }[] = [
-    { n: 8, insights: Array(8).fill(10), requests: Array(8).fill(30), exploded: false, label: '8×30 total==limit 240' },
-    { n: 8, insights: Array(8).fill(10), requests: Array(8).fill(31), exploded: true, label: '8×31 gap0' },
-    { n: 4, insights: Array(4).fill(10), requests: Array(4).fill(30), exploded: false, label: 'total==limit 120' },
-    { n: 2, insights: [10, 15], requests: [60, 2], exploded: false, label: 'gap5 total 62 ≤ 62.5' },
-    { n: 2, insights: [10, 15], requests: [60, 3], exploded: true, label: 'gap5 total 63 > 62.5' },
+    { n: 8, insights: Array(8).fill(10), requests: Array(8).fill(30), exploded: false, label: '8×30 total 240 < limit 85√8≈240.416' },
+    { n: 8, insights: Array(8).fill(10), requests: [31, 30, 30, 30, 30, 30, 30, 30], exploded: true, label: 'total 241 > limit 85√8≈240.416' },
+    { n: 4, insights: Array(4).fill(10), requests: [43, 43, 42, 42], exploded: false, label: 'total 170 == limit 85√4=170' },
+    { n: 4, insights: Array(4).fill(10), requests: [43, 43, 43, 42], exploded: true, label: 'total 171 > limit 170' },
+    { n: 4, insights: [15, 10, 10, 10], requests: [100, 72, 0, 0], exploded: false, label: 'gap5 total 172 ≤ 172.5' },
+    { n: 4, insights: [15, 10, 10, 10], requests: [100, 73, 0, 0], exploded: true, label: 'gap5 total 173 > 172.5' },
     { n: 4, insights: Array(4).fill(10), requests: Array(4).fill(0), exploded: true, label: 'нулевая сумма запросов' },
   ];
   for (const c of boundaryCases) {
@@ -282,10 +282,10 @@ export function studyPotLimit(): StudyResult {
   }
   // Живой отключённый: экстремальный банк не двигает лимит через настоящий resolve.
   let disconnectedLiveOk = true;
-  const expectedDisconnectedLimit = POT_LIMIT_BASE + POT_LIMIT_PER_PLAYER * 4;
+  const expectedDisconnectedLimit = POT_LIMIT_SQRT_COEFF * Math.sqrt(4);
   for (const c of [
-    { requests: [30, 30, 30, 30, 0], exploded: false, label: 'disconnected: total 120 == limit' },
-    { requests: [31, 31, 31, 31, 0], exploded: true, label: 'disconnected: total 124 > limit' },
+    { requests: [43, 43, 42, 42, 0], exploded: false, label: 'disconnected: total 170 == limit' },
+    { requests: [43, 43, 43, 42, 0], exploded: true, label: 'disconnected: total 171 > limit' },
   ]) {
     const r = makeRoom(BASE_SEED, 5, {
       entryPhase: 'auction_reveal',
@@ -304,7 +304,7 @@ export function studyPotLimit(): StudyResult {
     }
   }
   addThreshold(thresholds, 'explode-boundaries', 'code', boundaryOk && disconnectedLiveOk,
-    '8×30 не взрывает (total==limit 240), 8×31 взрывает, total==limit не взрыв, нечётный gap (62.5) обработан, сумма 0 → взрыв и winnerId null; отключённый с банком 1000 не двигает лимит (120)');
+    '8×30 не взрывает (240 < 85√8≈240.416), total 241 взрывает, total==limit (170 при N=4) не взрыв, нечётный gap (172.5) обработан, сумма 0 → взрыв и winnerId null; отключённый с банком 1000 не двигает лимит (170)');
 
   // Боты: 200 сидов × N × профиль × gap.
   const seedList = seeds(200);

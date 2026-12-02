@@ -11,6 +11,7 @@ import {
   POT_LIMIT_BASE,
   POT_LIMIT_GAP_FACTOR,
   POT_LIMIT_PER_PLAYER,
+  POT_LIMIT_SQRT_COEFF,
   PROFIT_POOL,
 } from '@party-game/shared';
 import { getRoom, initRooms, setPlayerConnected, updateRoom } from '../src/rooms';
@@ -67,7 +68,10 @@ const setPhase = (code, phase) =>
 
 // ===== Константы: утверждённые значения (t24u) =====
 assert(INSIGHTS_TIE === 1, 'INSIGHTS_TIE = 1');
-assert(POT_LIMIT_BASE === 0 && POT_LIMIT_PER_PLAYER === 30 && POT_LIMIT_GAP_FACTOR === 0.5, 'константы лимита котла = 0/30/0.5');
+assert(
+  POT_LIMIT_BASE === 0 && POT_LIMIT_PER_PLAYER === 0 && POT_LIMIT_SQRT_COEFF === 85 && POT_LIMIT_GAP_FACTOR === 0.5,
+  'константы лимита котла = 0/0/85/0.5 (t27u: 85·√N + gap/2)',
+);
 assert(PROFIT_POOL === 30 && PD_SECOND_MULTIPLIER === 2, 'PROFIT_POOL = 30, PD_SECOND_MULTIPLIER = 2');
 assert(PD_INTERMISSION_DURATION_MS === 30_000, 'интермиссия PD = 30с');
 assert(GOLD_VEIN_INSIGHTS === 8, 'GOLD_VEIN_INSIGHTS = 8');
@@ -202,7 +206,7 @@ assert(
   const t = getRoom(r.code).game.tragedy;
   assert(getRoom(r.code).game.phase === 'results', 'трагедия раскрыта');
   assert(t.totalRequests === 0 && t.exploded === true && t.winnerId === null, 'сумма запросов 0 → взрыв, winnerId null');
-  assert(t.limit === 90 + 10 / 2, 'лимит: 30·3 + gap/2 = 95');
+  assert(t.limit === 85 * Math.sqrt(3) + 10 / 2, 'лимит: 85·√3 + gap/2');
 }
 {
   const r = makeRoom(106, 3);
@@ -228,17 +232,17 @@ assert(
   for (const n of [2, 4, 8]) {
     for (const gap of [0, 5, 7]) {
       const insights = Array.from({ length: n }, (_, i) => (i === 0 ? 10 + gap : 10));
-      const expected = POT_LIMIT_BASE + POT_LIMIT_PER_PLAYER * n + gap * POT_LIMIT_GAP_FACTOR;
+      const expected = POT_LIMIT_SQRT_COEFF * Math.sqrt(n) + gap * POT_LIMIT_GAP_FACTOR;
       assert(
-        tragedy.calculateAdaptiveLimit(fake(insights)) === expected && expected === 30 * n + gap / 2,
-        `лимит n=${n} gap=${gap}: формула из констант = 30·n + gap/2`,
+        tragedy.calculateAdaptiveLimit(fake(insights)) === expected && expected === 85 * Math.sqrt(n) + gap / 2,
+        `лимит n=${n} gap=${gap}: формула из констант = 85·√n + gap/2`,
       );
     }
   }
   const offline = { ...fake([100])[0], id: 'off', connected: false };
   assert(
-    tragedy.calculateAdaptiveLimit([...fake([10, 12]), offline]) === 61,
-    'отключённый не входит ни в N, ни в gap: 30·2 + 2/2',
+    tragedy.calculateAdaptiveLimit([...fake([10, 12]), offline]) === 85 * Math.sqrt(2) + 1,
+    'отключённый не входит ни в N, ни в gap: 85·√2 + 2/2',
   );
   assert(tragedy.calculateAdaptiveLimit([offline]) === 0, 'нет подключённых → лимит 0');
   assert(tragedy.determineWinner('X', [], 0, 100) === null, 'determineWinner: пустой список → null');
@@ -320,7 +324,7 @@ assert(
   fire(r.code); // declare → request (молчание)
   fire(r.code); // request → resolve (взрыв)
   const t = getRoom(r.code).game.tragedy;
-  assert(t.limit === 90 + 3 / 2, 'лимит после вскрытия: банки 14/11/12 → 30·3 + 3/2');
+  assert(t.limit === 85 * Math.sqrt(3) + 3 / 2, 'лимит после вскрытия: банки 14/11/12 → 85·√3 + 3/2');
 }
 
 // ===== Капитал = insights: артефакт не добавляет 15 =====
@@ -341,7 +345,7 @@ assert(
   r.conns.forEach((c) => tragedy.submitRequest(r.code, c.playerId, 10));
   fire(r.code);
   const t = getRoom(r.code).game.tragedy;
-  assert(t.limit === 60 + 2 / 2, 'лимит 30·2 + gap/2 = 61');
+  assert(t.limit === 85 * Math.sqrt(2) + 2 / 2, 'лимит 85·√2 + gap/2');
   assert(t.exploded === false && t.winnerId === r.ids[1], 'побеждает банк 7, а не 5+15 за артефакт');
 }
 

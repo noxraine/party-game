@@ -223,20 +223,20 @@
     "fair-sneak/gap0": 1,
     "fair-sneak/gap20": 1,
     "fair-sneak/gap40": 1,
-    "double-request/gap0": 0.5
+    "double-request/gap0": 0
   },
   "thresholds": [
     {
       "id": "formula-from-constants",
       "kind": "code",
       "status": "pass",
-      "detail": "лимит = BASE + PER_PLAYER*N + gap*GAP_FACTOR (0/30/0.5 → 30N + gap/2) по подключённым, пустой список → 0, не зависит от сдвига банков; отключённый с банком 1000 не двигает N и gap"
+      "detail": "лимит = SQRT_COEFF*√N + gap*GAP_FACTOR (85/0.5 → 85·√N + gap/2) по подключённым, пустой список → 0, не зависит от сдвига банков; отключённый с банком 1000 не двигает N и gap"
     },
     {
       "id": "explode-boundaries",
       "kind": "code",
       "status": "pass",
-      "detail": "8×30 не взрывает (total==limit 240), 8×31 взрывает, total==limit не взрыв, нечётный gap (62.5) обработан, сумма 0 → взрыв и winnerId null; отключённый с банком 1000 не двигает лимит (120)"
+      "detail": "8×30 не взрывает (240 < 85√8≈240.416), total 241 взрывает, total==limit (170 при N=4) не взрыв, нечётный gap (172.5) обработан, сумма 0 → взрыв и winnerId null; отключённый с банком 1000 не двигает лимит (170)"
     },
     {
       "id": "double-request-effective",
