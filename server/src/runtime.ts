@@ -1,4 +1,6 @@
 import { randomInt } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 
 // Инжектируемые часы и сидируемый ГПСЧ: вся игровая логика берёт время
 // через getClock() и случайность через roomRandom(code), чтобы replay
@@ -6,6 +8,7 @@ import { randomInt } from 'node:crypto';
 
 interface RealTimerHandle {
   readonly kind: 'real';
+  readonly id: number;
   readonly key: string;
   readonly fn: () => void;
   timeout: NodeJS.Timeout | null;
@@ -15,6 +18,7 @@ interface RealTimerHandle {
 
 interface VirtualTimerHandle {
   readonly kind: 'virtual';
+  readonly id: number;
   readonly order: number;
   readonly roomCode: string;
   readonly fn: () => void;
@@ -63,19 +67,82 @@ let frozenNow: number | null = null;
 const realTimers = new Map<string, Set<RealTimerHandle>>();
 const realPausedRooms = new Set<string>();
 
-function debugTimers(): boolean {
-  return process.env.DEBUG_TIMERS === '1';
+// Постоянное debug-логирование таймеров (t30u). По умолчанию полностью
+// выключено (production stdout/stderr чистые). Включение любым способом:
+// DEBUG_TIMERS=1 (JSON-строки в stderr), TIMER_LOG_PATH=<file> (дописывание),
+// REPLAY_RECORD_DIR=<dir> (ещё и <dir>/timer-debug.log), setTimerLogWriter(fn)
+// (программный хук для in-process симуляций). Логирование не меняет поведение
+// таймеров и не роняет процесс.
+export type TimerLogEvent = 'start' | 'fire' | 'clear' | 'pause' | 'resume' | 'error';
+
+let timerLogWriter: ((line: string) => void) | null = null;
+
+export function setTimerLogWriter(fn?: (line: string) => void): void {
+  timerLogWriter = fn ?? null;
+}
+
+// Фазу комнаты runtime сам не знает (rooms.ts зависит от runtime, не наоборот):
+// rooms.ts регистрирует lookup при загрузке.
+let phaseProvider: (roomCode: string) => string | undefined = () => undefined;
+
+export function setTimerPhaseProvider(
+  fn?: (roomCode: string) => string | undefined,
+): void {
+  phaseProvider = fn ?? (() => undefined);
+}
+
+let timerIdSeq = 0;
+
+function roomCodeFromKey(key: string): string {
+  if (key.startsWith(GRACE_TIMER_PREFIX)) return key.slice(GRACE_TIMER_PREFIX.length);
+  if (key.startsWith(PLAYER_GRACE_TIMER_PREFIX)) {
+    return key.slice(PLAYER_GRACE_TIMER_PREFIX.length).split(':')[0];
+  }
+  return key;
+}
+
+function logTimer(
+  clockKind: 'real' | 'virtual',
+  event: TimerLogEvent,
+  key: string,
+  id: number | null,
+  extra?: Record<string, unknown>,
+): void {
+  try {
+    const toStderr = process.env.DEBUG_TIMERS === '1';
+    const logPath = process.env.TIMER_LOG_PATH;
+    const replayDir = process.env.REPLAY_RECORD_DIR;
+    if (!toStderr && !logPath && !replayDir && !timerLogWriter) return;
+    const room = roomCodeFromKey(key);
+    const line = JSON.stringify({
+      t: Date.now(),
+      clock: clockKind,
+      room,
+      phase: phaseProvider(room) ?? null,
+      timer: key,
+      id,
+      event,
+      ...extra,
+    });
+    if (toStderr) console.error(line);
+    // Синхронная запись: тестовые серверы убиваются SIGKILL, буфер потока
+    // потерял бы последние события перед зависанием.
+    if (logPath) fs.appendFileSync(logPath, line + '\n');
+    if (replayDir) fs.appendFileSync(path.join(replayDir, 'timer-debug.log'), line + '\n');
+    timerLogWriter?.(line);
+  } catch {
+    // Сбой логирования не должен влиять на таймеры.
+  }
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? (err.stack ?? err.message) : String(err);
 }
 
 function scheduleRealTimer(h: RealTimerHandle, ms: number): void {
   h.due = realClock.now() + ms;
-  if (debugTimers()) {
-    console.log(`timer set key=${h.key} ms=${ms} due=${h.due} now=${realClock.now()}`);
-  }
   h.timeout = setTimeout(() => {
-    if (debugTimers()) {
-      console.log(`timer fire key=${h.key} due=${h.due} now=${Date.now()}`);
-    }
+    logTimer('real', 'fire', h.key, h.id, { due: h.due, now: Date.now() });
     withFrozenNow(() => {
       realTimers.get(h.key)?.delete(h);
       timerFiredHook(h.key, realClock.now());
@@ -83,6 +150,7 @@ function scheduleRealTimer(h: RealTimerHandle, ms: number): void {
       try {
         h.fn();
       } catch (err) {
+        logTimer('real', 'error', h.key, h.id, { error: errorText(err) });
         console.error(`timer callback failed (room ${h.key}):`, err);
       }
     });
@@ -94,6 +162,7 @@ export const realClock: Clock = {
   setTimer(roomCode, fn, ms) {
     const h: RealTimerHandle = {
       kind: 'real',
+      id: timerIdSeq++,
       key: roomCode,
       fn,
       timeout: null,
@@ -106,14 +175,18 @@ export const realClock: Clock = {
       realTimers.set(roomCode, set);
     }
     set.add(h);
-    if (!realPausedRooms.has(roomCode)) scheduleRealTimer(h, ms);
+    const paused = realPausedRooms.has(roomCode);
+    logTimer('real', 'start', roomCode, h.id, {
+      ms,
+      due: realClock.now() + ms,
+      paused,
+    });
+    if (!paused) scheduleRealTimer(h, ms);
     return h;
   },
   clearTimer(h) {
     if (!h || h.kind !== 'real') return;
-    if (debugTimers()) {
-      console.log(`timer clear key=${h.key} due=${h.due} now=${realClock.now()}`);
-    }
+    logTimer('real', 'clear', h.key, h.id, { due: h.due });
     if (h.timeout) {
       clearTimeout(h.timeout);
       h.timeout = null;
@@ -122,26 +195,28 @@ export const realClock: Clock = {
   },
   pauseRoom(roomCode) {
     if (realPausedRooms.has(roomCode)) return;
-    if (debugTimers()) {
-      console.log(`timer pause room=${roomCode} now=${realClock.now()}`);
-    }
     realPausedRooms.add(roomCode);
     const now = realClock.now();
-    for (const h of realTimers.get(roomCode) ?? []) {
+    const set = realTimers.get(roomCode);
+    logTimer('real', 'pause', roomCode, null, { timers: set?.size ?? 0 });
+    for (const h of set ?? []) {
       if (!h.timeout) continue;
       clearTimeout(h.timeout);
       h.timeout = null;
       h.remaining = Math.max(0, h.due - now);
+      logTimer('real', 'pause', h.key, h.id, { remaining: h.remaining, due: h.due });
     }
   },
   resumeRoom(roomCode) {
     if (!realPausedRooms.has(roomCode)) return;
-    if (debugTimers()) {
-      console.log(`timer resume room=${roomCode} now=${realClock.now()}`);
-    }
     realPausedRooms.delete(roomCode);
-    for (const h of realTimers.get(roomCode) ?? []) {
-      if (!h.timeout) scheduleRealTimer(h, h.remaining);
+    const set = realTimers.get(roomCode);
+    logTimer('real', 'resume', roomCode, null, { timers: set?.size ?? 0 });
+    for (const h of set ?? []) {
+      if (!h.timeout) {
+        scheduleRealTimer(h, h.remaining);
+        logTimer('real', 'resume', h.key, h.id, { ms: h.remaining, due: h.due });
+      }
     }
   },
 };
@@ -189,13 +264,20 @@ export function createVirtualClock(startMs: number): VirtualClock {
     setTimer(roomCode, fn, ms) {
       const handle: VirtualTimerHandle = {
         kind: 'virtual',
+        id: timerIdSeq++,
         due: current + ms,
         order: created++,
         roomCode,
         fn,
         remaining: ms,
       };
-      if (pausedRooms.has(roomCode)) {
+      const paused = pausedRooms.has(roomCode);
+      logTimer('virtual', 'start', roomCode, handle.id, {
+        ms,
+        due: handle.due,
+        paused,
+      });
+      if (paused) {
         const list = pausedTimers.get(roomCode) ?? [];
         list.push(handle);
         pausedTimers.set(roomCode, list);
@@ -206,6 +288,7 @@ export function createVirtualClock(startMs: number): VirtualClock {
     },
     clearTimer(h) {
       if (!h || h.kind !== 'virtual') return;
+      logTimer('virtual', 'clear', h.roomCode, h.id, { due: h.due });
       const index = queue.indexOf(h);
       if (index >= 0) {
         queue.splice(index, 1);
@@ -226,17 +309,21 @@ export function createVirtualClock(startMs: number): VirtualClock {
         const [h] = queue.splice(i, 1);
         h.remaining = Math.max(0, h.due - current);
         list.unshift(h);
+        logTimer('virtual', 'pause', h.roomCode, h.id, { remaining: h.remaining, due: h.due });
       }
       pausedTimers.set(roomCode, list);
+      logTimer('virtual', 'pause', roomCode, null, { timers: list.length });
     },
     resumeRoom(roomCode) {
       if (!pausedRooms.has(roomCode)) return;
       pausedRooms.delete(roomCode);
       const list = pausedTimers.get(roomCode) ?? [];
       pausedTimers.delete(roomCode);
+      logTimer('virtual', 'resume', roomCode, null, { timers: list.length });
       for (const h of list) {
         h.due = current + h.remaining;
         queue.push(h);
+        logTimer('virtual', 'resume', h.roomCode, h.id, { ms: h.remaining, due: h.due });
       }
     },
     advanceTo(t) {
@@ -257,6 +344,7 @@ export function createVirtualClock(startMs: number): VirtualClock {
       if (best < 0) return false;
       const [handle] = queue.splice(best, 1);
       if (handle.due > current) current = handle.due;
+      logTimer('virtual', 'fire', handle.roomCode, handle.id, { due: handle.due, now: current });
       // Как и realClock: хук до колбэка, чтобы in-process запись на
       // виртуальных часах фиксировала срабатывания так же, как live.
       timerFiredHook(handle.roomCode, current);
@@ -264,6 +352,7 @@ export function createVirtualClock(startMs: number): VirtualClock {
       try {
         handle.fn();
       } catch (err) {
+        logTimer('virtual', 'error', handle.roomCode, handle.id, { error: errorText(err) });
         console.error(`timer callback failed (room ${handle.roomCode}):`, err);
       }
       return true;

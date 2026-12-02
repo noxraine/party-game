@@ -4,12 +4,21 @@ import {
   PLAYER_NAME_MAX_LENGTH,
   ROOM_CODE_LENGTH,
 } from '@party-game/shared';
-import { dropRoomRng, getClock, initRoomRng, serverRandom } from './runtime';
+import {
+  dropRoomRng,
+  getClock,
+  initRoomRng,
+  serverRandom,
+  setTimerPhaseProvider,
+} from './runtime';
 
 const PLAYER_EMOJI = ['🦊', '🐸', '🦉', '🐝', '🦝', '🐢', '🦔', '🐙'];
 
 const rooms = new Map<string, Room>();
 const roomSeeds = new Map<string, number>();
+
+// Debug-лог таймеров помечает фазой комнаты на момент события.
+setTimerPhaseProvider((code) => rooms.get(code)?.game.phase);
 
 let onChange: (room: Room) => void = () => {};
 let onClosed: (code: string) => void = () => {};
