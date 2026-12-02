@@ -3,7 +3,9 @@
 //   запоздалый setTimeout не дублирует колбэк;
 // - pause с уже просроченным таймером (remaining === 0) → watchdog не двигает
 //   фазу, после resume срабатывание сразу, а не через HOST_GRACE_MS;
-// - виртуальные часы watchdog не трогает (advanceTo/fireNext как раньше).
+// - виртуальные часы watchdog не трогает (advanceTo/fireNext как раньше);
+// - overdue в fire считается по свежему стенному времени, даже если между
+//   началом тика и fire была пауза или держится старый frozenNow.
 // Запуск: node orchestration/lib/check.mjs server/scripts/test-timer-catchup.mjs
 import assert from 'node:assert/strict';
 import {
@@ -12,6 +14,7 @@ import {
   realClock,
   setClock,
   setTimerLogWriter,
+  withFrozenNow,
 } from '../src/runtime.ts';
 import { createRoom, getRoom, updateRoom } from '../src/rooms.ts';
 
@@ -114,6 +117,50 @@ try {
   assert.equal(vc.fireNext(), true);
   assert.equal(vFires, 1);
   assert.equal(vc.pendingCount(), 0);
+
+  // 6. Пауза между ранней выборкой времени в начале тика и fire (колбэк
+  // первого таймера блокирует event loop, как пауза машины): overdue второго
+  // таймера должен быть близок к стенному now - due из той же записи fire.
+  let fires6 = 0;
+  realClock.setTimer('CATCH6', () => { fires6++; blockUntil(Date.now() + 150); }, 10);
+  realClock.setTimer('CATCH6', () => { fires6++; }, 30);
+  blockUntil(Date.now() + 80);
+  catchUpOverdueRealTimers();
+  assert.equal(fires6, 2, 'оба просроченных таймера сработали на тике watchdog');
+  const fireRecs6 = records.filter(
+    (r) => r.event === 'fire' && r.timer === 'CATCH6' && r.via === 'watchdog',
+  );
+  assert.equal(fireRecs6.length, 2, 'ровно две записи fire');
+  const lateFire = fireRecs6[1];
+  const wallLag = lateFire.now - lateFire.due;
+  assert.ok(wallLag >= 150, 'стенное опоздание включает паузу в колбэке');
+  assert.ok(
+    Math.abs(wallLag - lateFire.overdue) < 50,
+    `overdue (${lateFire.overdue}) близок к стенному лагу (${wallLag}), а не к ранней выборке`,
+  );
+  await sleep(60);
+  assert.equal(fires6, 2, 'запоздалые setTimeout не дублируют колбэки');
+
+  // 7. Старый frozenNow держится во время catch-up (заморозка live-dispatch
+  // до паузы): сторож всё равно видит просрочку по стене и пишет стенной overdue.
+  let fires7 = 0;
+  realClock.setTimer('CATCH7', () => { fires7++; }, 60);
+  withFrozenNow(() => {
+    blockUntil(Date.now() + 140);
+    catchUpOverdueRealTimers();
+  });
+  assert.equal(fires7, 1, 'таймер просрочен по стене, несмотря на старый frozenNow');
+  const fire7 = records.find(
+    (r) => r.event === 'fire' && r.timer === 'CATCH7' && r.via === 'watchdog',
+  );
+  assert.ok(fire7, 'fire залогирован с via=watchdog');
+  assert.ok(fire7.overdue >= 60, 'overdue не меньше стенной просрочки');
+  assert.ok(
+    Math.abs((fire7.now - fire7.due) - fire7.overdue) < 50,
+    'overdue близок к стенному now - due из записи fire',
+  );
+  await sleep(80);
+  assert.equal(fires7, 1, 'запоздалый setTimeout не дублирует колбэк');
 } finally {
   setTimerLogWriter(undefined);
   setClock(realClock);

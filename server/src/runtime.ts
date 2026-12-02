@@ -244,10 +244,15 @@ export const realClock: Clock = {
 // setTimeout. Комнаты на паузе (отключение ТВ) не трогаем; виртуальные
 // часы живут своей очередью (advanceTo/fireNext) и здесь не участвуют.
 export function catchUpOverdueRealTimers(): void {
-  const now = realClock.now();
+  // Только свежее стенное время: realClock.now() может вернуть frozenNow
+  // (заморозка live-dispatch), а выборка начала тика устаревает после паузы
+  // машины/длинного колбэка — лог fire пишет Date.now(), и overdue расходился
+  // бы со стенным лагом. Заморозка колбэка (withFrozenNow в runRealTimer)
+  // остаётся: она нужна для совпадения хешей live и replay.
   const overdue: RealTimerHandle[] = [];
   for (const [key, set] of realTimers) {
     if (realPausedRooms.has(key)) continue;
+    const now = Date.now();
     for (const h of set) {
       if (h.due <= now) overdue.push(h);
     }
@@ -257,7 +262,7 @@ export function catchUpOverdueRealTimers(): void {
     // Колбэк предыдущего таймера мог поставить комнату на паузу или снять
     // этот таймер — runRealTimer перепроверяет членство в очереди.
     if (realPausedRooms.has(h.key)) continue;
-    runRealTimer(h, { via: 'watchdog', overdue: now - h.due });
+    runRealTimer(h, { via: 'watchdog', overdue: Date.now() - h.due });
   }
 }
 
