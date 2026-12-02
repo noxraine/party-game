@@ -7,6 +7,7 @@ import {
   FOCAL_ANSWER_DURATION_MS,
   FOCAL_REVEAL_DURATION_MS,
   TRAGEDY_DECLARE_DURATION_MS,
+  TRAGEDY_POSITION_DURATION_MS,
   TRAGEDY_REQUEST_DURATION_MS,
 } from '@party-game/shared';
 import { socket, getPlayerUrl } from './lib/socket';
@@ -133,7 +134,9 @@ export default function App() {
         exploded={room?.game.tragedy?.exploded ?? null}
       />
       {inMatch && <Garland />}
-      {room && room.players.length > 0 && <InsightsCorner players={room.players} />}
+      {room &&
+        room.players.length > 0 &&
+        room.game.phase !== 'tragedy_position' && <InsightsCorner players={room.players} />}
       <button
         className="card fixed bottom-6 right-6 z-20 px-4 py-2 text-2xl"
         aria-label={muted ? 'Включить звук' : 'Выключить звук'}
@@ -187,6 +190,8 @@ export default function App() {
         <Auction room={room} offset={offset} />
       ) : room.game.phase === 'auction_reveal' ? (
         <AuctionReveal room={room} offset={offset} />
+      ) : room.game.phase === 'tragedy_position' ? (
+        <TragedyPosition room={room} offset={offset} />
       ) : room.game.phase === 'act3_tragedy' ? (
         room.game.tragedy?.stage === 'declare' ? (
           <TragedyDeclare room={room} offset={offset} />
@@ -567,6 +572,31 @@ function AuctionReveal({ room, offset }: { room: Room; offset: number }) {
           🔥 Сгорело {auction.burnedTotal} Инсайтов
         </p>
       )}
+    </>
+  );
+}
+
+function TragedyPosition({ room, offset }: { room: Room; offset: number }) {
+  return (
+    <>
+      <p className="font-display text-xl font-bold uppercase tracking-widest text-grass-light">
+        Акт 3 · Трагедия общин 🍲
+      </p>
+      <h1 className="max-w-4xl text-center font-display text-5xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
+        Финал близко…
+      </h1>
+      <p className="text-2xl font-semibold text-cream/80">
+        Посмотрите на телефоны 📱
+      </p>
+      <TimerRing
+        endsAt={room.game.timerEndsAt}
+        offset={offset}
+        durationMs={TRAGEDY_POSITION_DURATION_MS}
+        size={190}
+      />
+      <p className="text-xl font-semibold text-cream/70">
+        Скоро — публичное объявление долей 📣
+      </p>
     </>
   );
 }

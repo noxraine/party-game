@@ -24,6 +24,7 @@ import {
   playTragedy,
   room,
   seeds,
+  waitTragedyDeclare,
 } from './engine';
 import { auctionBid, tragedyDeclare, tragedyRequest, type BalanceStrategy } from './strategies';
 import { addThreshold, mean, share, type Row, type StudyResult, type Threshold } from './report';
@@ -109,6 +110,7 @@ export function studyAuction(): StudyResult {
               }
               if (boxArtifact === 'gold_vein') goldVeinWins++;
               // Взрыв: все запросы 100, сумма заведомо выше лимита (≤ 85·√N + gap/2).
+              waitTragedyDeclare(r.code);
               r.ids.forEach((id) => {
                 const res = submitDeclaration(r.code, id, 100);
                 if (!res.ok) throw new Error(`tragedy:declare: ${res.error}`);

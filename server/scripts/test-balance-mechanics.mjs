@@ -13,6 +13,8 @@ import {
   POT_LIMIT_PER_PLAYER,
   POT_LIMIT_SQRT_COEFF,
   PROFIT_POOL,
+  TRAGEDY_DECLARE_DURATION_MS,
+  TRAGEDY_POSITION_DURATION_MS,
 } from '@party-game/shared';
 import { getRoom, initRooms, setPlayerConnected, updateRoom } from '../src/rooms';
 import { createRng, createVirtualClock, setClock } from '../src/runtime';
@@ -201,6 +203,7 @@ assert(
     game: { ...room.game, phase: 'auction_reveal' },
   }));
   tragedy.startTragedy(r.code);
+  fire(r.code); // position → declare
   fire(r.code); // declare → request (молчание)
   fire(r.code); // request → resolve (все запросы 0)
   const t = getRoom(r.code).game.tragedy;
@@ -216,6 +219,7 @@ assert(
     game: { ...room.game, phase: 'auction_reveal' },
   }));
   tragedy.startTragedy(r.code);
+  fire(r.code); // position → declare
   r.conns.forEach((c) => tragedy.submitDeclaration(r.code, c.playerId, 30));
   fire(r.code);
   r.conns.forEach((c) => tragedy.submitRequest(r.code, c.playerId, 10));
@@ -313,6 +317,7 @@ assert(
   assert(!JSON.stringify(revealed).includes('gold_vein'), 'выбранный предмет не в публичном состоянии');
   assert(insightsOf(r.code, r.ids[0]) === 6, 'ставка сгорела у победителя');
   fire(r.code); // auction_reveal → startTragedy (вскрытие бокса)
+  assert(getRoom(r.code).game.phase === 'tragedy_position', 'после вскрытия бокса — экран позиции');
   assert(
     players(r.code).find((p) => p.id === r.ids[0]).artifact === 'gold_vein',
     'бокс вскрыт в начале финала: золотая жила',
@@ -321,6 +326,7 @@ assert(
     insightsOf(r.code, r.ids[0]) === 6 + GOLD_VEIN_INSIGHTS,
     'золотая жила: +8 в банк один раз, до расчёта лимита',
   );
+  fire(r.code); // position → declare
   fire(r.code); // declare → request (молчание)
   fire(r.code); // request → resolve (взрыв)
   const t = getRoom(r.code).game.tragedy;
@@ -340,6 +346,7 @@ assert(
     game: { ...room.game, phase: 'auction_reveal' },
   }));
   tragedy.startTragedy(r.code);
+  fire(r.code); // position → declare
   r.conns.forEach((c) => tragedy.submitDeclaration(r.code, c.playerId, 50));
   fire(r.code);
   r.conns.forEach((c) => tragedy.submitRequest(r.code, c.playerId, 10));
@@ -358,6 +365,7 @@ assert(
     game: { ...room.game, phase: 'auction_reveal' },
   }));
   tragedy.startTragedy(r.code);
+  fire(r.code); // position → declare
   fire(r.code); // declare → request
   assert(tragedy.getRequestSum(r.code) === 0, 'до запросов сумма 0');
   tragedy.submitRequest(r.code, r.ids[0], 7);
@@ -369,6 +377,45 @@ assert(
     'в общем состоянии поля нет: только в view держателя',
   );
   fire(r.code); // request → resolve
+}
+
+// ===== Экран позиции: 10с, только подключённые, position не в общем состоянии =====
+{
+  const r = makeRoom(110, 3);
+  updateRoom(r.code, (room) => ({
+    ...room,
+    players: room.players.map((p, i) => ({ ...p, insights: [10, 10, 4][i] })),
+    game: { ...room.game, phase: 'auction_reveal' },
+  }));
+  tragedy.startTragedy(r.code);
+  const g = getRoom(r.code).game;
+  assert(g.phase === 'tragedy_position' && g.tragedy.stage === 'position', 'startTragedy → tragedy_position/position');
+  assert(g.timerEndsAt - clock.now() === TRAGEDY_POSITION_DURATION_MS, 'таймер позиции 10с');
+  assert(g.tragedy.limit === null && g.tragedy.declarations.length === 0, 'поля финала пусты на старте позиции');
+  assert(g.tragedy.position === undefined, 'position не хранится в общем состоянии комнаты');
+  const pos0 = tragedy.getPositionFor(r.code, r.ids[0]);
+  const pos1 = tragedy.getPositionFor(r.code, r.ids[1]);
+  const pos2 = tragedy.getPositionFor(r.code, r.ids[2]);
+  assert(
+    pos0.role === 'leader' && pos0.gap === 6 && pos1.role === 'leader' && pos1.gap === 6,
+    'два лидера с одним max: gap до следующего отличного банка (10−4)',
+  );
+  assert(pos2.role === 'behind' && pos2.gap === 6, 'отставание до лидера: 10−4');
+  assert(tragedy.getPositionFor(r.code, 'нет-такого') === undefined, 'несуществующий игрок без позиции');
+  assert(!tragedy.submitDeclaration(r.code, r.ids[0], 30).ok, 'объявление доли в фазе позиции отклоняется');
+
+  // Отключённый не входит в расчёт и не получает позицию; равные банки → tied.
+  setPlayerConnected(r.code, r.ids[2], false);
+  assert(tragedy.getPositionFor(r.code, r.ids[2]) === undefined, 'отключённый не получает position');
+  const tied = tragedy.getPositionFor(r.code, r.ids[0]);
+  assert(tied.role === 'tied' && tied.gap === 0, 'все подключённые с равным банком → tied, gap 0');
+
+  fire(r.code); // position → declare
+  const after = getRoom(r.code).game;
+  assert(after.phase === 'act3_tragedy' && after.tragedy.stage === 'declare', 'после 10с → act3_tragedy/declare');
+  assert(after.timerEndsAt - clock.now() === TRAGEDY_DECLARE_DURATION_MS, 'таймер declare как раньше');
+  assert(tragedy.getPositionFor(r.code, r.ids[0]) === undefined, 'вне фазы позиции position не рассчитывается');
+  assert(tragedy.submitDeclaration(r.code, r.ids[0], 30).ok, 'в declare объявление принимается');
 }
 
 console.log('\nBALANCE MECHANICS TEST PASSED ✅');

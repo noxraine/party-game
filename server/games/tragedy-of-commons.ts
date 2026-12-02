@@ -4,6 +4,7 @@ import type {
   Room,
   TragedyDeclaration,
   TragedyRequest,
+  TragedyState,
 } from '@party-game/shared';
 import {
   GOLD_VEIN_INSIGHTS,
@@ -12,6 +13,7 @@ import {
   RACCOON_SHARE_PERCENT,
   TRAGEDY_DECLARE_DURATION_MS,
   TRAGEDY_EARLY_DELAY_MS,
+  TRAGEDY_POSITION_DURATION_MS,
   TRAGEDY_REQUEST_DURATION_MS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
@@ -103,7 +105,7 @@ export function startTragedy(code: string): Room | undefined {
   // сразу и перманентно начисляет инсайты — до расчёта капитала и лимита.
   const box = takeSealedBox(code);
   const now = getClock().now();
-  stageTimers.set(code, getClock().setTimer(code, () => beginRequestStage(code), TRAGEDY_DECLARE_DURATION_MS));
+  stageTimers.set(code, getClock().setTimer(code, () => beginDeclareStage(code), TRAGEDY_POSITION_DURATION_MS));
 
   return updateRoom(code, (r) => ({
     ...r,
@@ -122,11 +124,11 @@ export function startTragedy(code: string): Room | undefined {
       : r.players,
     game: {
       ...r.game,
-      phase: 'act3_tragedy',
-      timerEndsAt: now + TRAGEDY_DECLARE_DURATION_MS,
+      phase: 'tragedy_position',
+      timerEndsAt: now + TRAGEDY_POSITION_DURATION_MS,
       serverTime: now,
       tragedy: {
-        stage: 'declare',
+        stage: 'position',
         totalPlayers: connected.length,
         declarations: [],
         requestsCount: 0,
@@ -137,6 +139,44 @@ export function startTragedy(code: string): Room | undefined {
         requests: null,
         legacyTransfers: null,
       },
+    },
+  }));
+}
+
+export type TragedyPosition = NonNullable<TragedyState['position']>;
+
+// Позиция считается по текущим банкам подключённых (после вскрытия бокса и
+// «Золотой жилы» инсайты в этой фазе не меняются). Только для viewFor игрока:
+// в общее состояние комнаты результат не записывается.
+export function getPositionFor(code: string, playerId: string): TragedyPosition | undefined {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'tragedy_position') return undefined;
+  const viewer = room.players.find((p) => p.id === playerId);
+  if (!viewer || !viewer.connected) return undefined;
+  const banks = room.players.filter((p) => p.connected).map((p) => p.insights);
+  const max = Math.max(...banks);
+  if (viewer.insights < max) return { role: 'behind', gap: max - viewer.insights };
+  const lower = banks.filter((v) => v < max);
+  if (lower.length === 0) return { role: 'tied', gap: 0 };
+  return { role: 'leader', gap: max - Math.max(...lower) };
+}
+
+function beginDeclareStage(code: string): void {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'tragedy_position' || room.game.tragedy?.stage !== 'position') {
+    return;
+  }
+  clearTimer(code);
+  const now = getClock().now();
+  stageTimers.set(code, getClock().setTimer(code, () => beginRequestStage(code), TRAGEDY_DECLARE_DURATION_MS));
+  updateRoom(code, (r) => ({
+    ...r,
+    game: {
+      ...r.game,
+      phase: 'act3_tragedy',
+      timerEndsAt: now + TRAGEDY_DECLARE_DURATION_MS,
+      serverTime: now,
+      tragedy: r.game.tragedy ? { ...r.game.tragedy, stage: 'declare' } : null,
     },
   }));
 }

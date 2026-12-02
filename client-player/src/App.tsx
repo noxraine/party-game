@@ -385,6 +385,8 @@ export default function App() {
           )
         ) : room.game.phase === 'auction_reveal' ? (
           <AuctionResultScreen room={room} me={me} myBid={myBid} />
+        ) : room.game.phase === 'tragedy_position' ? (
+          <TragedyPositionScreen room={room} offset={offset} />
         ) : room.game.phase === 'act3_tragedy' ? (
           room.game.tragedy?.stage === 'declare' ? (
             declaredRound === room.game.round ? (
@@ -943,6 +945,67 @@ function AuctionResultScreen({
       )}
       <p className="font-display text-xl font-bold text-cream/85">
         Осталось: {me.insights} ✨
+      </p>
+    </>
+  );
+}
+
+function TragedyPositionScreen({ room, offset }: { room: Room; offset: number }) {
+  const position = room.game.tragedy?.position;
+  const remaining = useRemainingMs(room.game.timerEndsAt, offset);
+  const seconds = Math.ceil(remaining / 1000);
+  const headline = !position
+    ? 'Финал начинается'
+    : position.role === 'tied'
+      ? 'Вы делите первое место'
+      : position.role === 'leader'
+        ? `Ты впереди на ${position.gap} Инсайтов`
+        : `Ты отстаёшь на ${position.gap}`;
+  const motivation = !position
+    ? null
+    : position.role === 'tied'
+      ? 'Один неосторожный запрос всё решит.'
+      : position.role === 'leader'
+        ? position.gap <= 5
+          ? 'Отрыв хрупкий — котёл легко взорвать.'
+          : position.gap <= 15
+            ? 'Не жадничай: финал ещё можно отдать.'
+            : 'Финал в твоих руках. Скромный запрос сохранит отрыв.'
+        : position.gap <= 5
+          ? 'Ещё можно догнать.'
+          : position.gap <= 15
+            ? 'Рискни или держись — котёл хрупкий.'
+            : 'Без риска лидера не достать, но жадность взорвёт котёл.';
+  const emoji = !position
+    ? '🍲'
+    : position.role === 'leader'
+      ? '🏆'
+      : position.role === 'tied'
+        ? '🤝'
+        : '💪';
+  return (
+    <>
+      <p className="font-display text-sm font-bold uppercase tracking-widest text-grass-light">
+        Акт 3 · Трагедия общин 🍲
+      </p>
+      <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-6 text-center">
+        <span className="floaty inline-block text-6xl" aria-hidden>
+          {emoji}
+        </span>
+        <h1 className="mt-3 font-display text-2xl font-black text-sunset">{headline}</h1>
+        {motivation && (
+          <p className="mt-2 font-semibold text-cream/80">{motivation}</p>
+        )}
+        <p
+          className={`mt-3 font-display text-4xl font-black ${
+            seconds <= 5 ? 'text-sunset-dark' : 'text-sunset'
+          }`}
+        >
+          {seconds} ⏳
+        </p>
+      </div>
+      <p className="text-center text-sm font-semibold text-cream/50">
+        {position ? 'Это видишь только ты 🤫 · ' : ''}Скоро объявишь свою долю публично 📣
       </p>
     </>
   );

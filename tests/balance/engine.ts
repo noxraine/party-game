@@ -128,6 +128,15 @@ export function advanceToPhase(code: string, phase: GamePhase): void {
   fireUntil(() => room(code).game.phase === phase, `фазы ${phase}`);
 }
 
+// Трагедия начинается с экрана позиции (tragedy_position, 10с): объявления
+// принимаются только в act3_tragedy/declare, поэтому ждём конец позиции.
+export function waitTragedyDeclare(code: string): void {
+  fireUntil(
+    () => room(code).game.phase === 'act3_tragedy' && room(code).game.tragedy?.stage === 'declare',
+    'стадии declare трагедии',
+  );
+}
+
 function ok(res: { ok: boolean; error?: string }, what: string): void {
   if (!res.ok) throw new Error(`${what}: ${res.error}`);
 }
@@ -195,6 +204,7 @@ export function playTragedy(
   requests: (number | null)[],
 ): Room {
   tragedy.startTragedy(r.code);
+  waitTragedyDeclare(r.code);
   r.ids.forEach((id, i) => {
     if (declarations[i] !== null) ok(tragedy.submitDeclaration(r.code, id, declarations[i]!), 'tragedy:declare');
   });
