@@ -81,11 +81,17 @@ function viewFor(room: Room, socket: GameSocket): Room {
     room.game.phase === 'act3_tragedy' &&
     room.game.tragedy?.stage === 'request' &&
     room.players.find((p) => p.id === viewerId)?.artifact === 'pot_pulse';
+  // Экран позиции: банки и score не должны выдавать места. Хост (viewerId
+  // undefined) не видит инсайты никого, игрок — только свои.
+  const hidePositionBanks = room.game.phase === 'tragedy_position';
+  const position =
+    viewerId === undefined ? undefined : tragedy.getPositionFor(room.code, viewerId);
   return {
     ...room,
     players: room.players.map((p) => {
       if (p.id === viewerId) return p;
       const other = { ...p, artifact: null };
+      if (hidePositionBanks) return { ...other, score: 0, insights: 0 };
       if (!hidePdBanks) return other;
       return {
         ...other,
@@ -112,8 +118,12 @@ function viewFor(room: Room, socket: GameSocket): Room {
           ? { ...room.game.profit, dictatorId: viewerId }
           : room.game.profit,
       tragedy:
-        room.game.tragedy && seePulse
-          ? { ...room.game.tragedy, requestSum: tragedy.getRequestSum(room.code) }
+        room.game.tragedy && (seePulse || position)
+          ? {
+              ...room.game.tragedy,
+              ...(seePulse ? { requestSum: tragedy.getRequestSum(room.code) } : {}),
+              ...(position ? { position } : {}),
+            }
           : room.game.tragedy,
     },
   };

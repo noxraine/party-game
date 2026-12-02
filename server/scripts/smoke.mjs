@@ -69,12 +69,50 @@ assert(
 );
 
 await wait(8500);
-assert(hostState.game.phase === 'act3_tragedy', 'финал после аукциона');
+assert(hostState.game.phase === 'tragedy_position', 'экран позиции после аукциона');
+assert(hostState.game.tragedy.stage === 'position', 'стадия position');
+const posLeft = hostState.game.timerEndsAt - hostState.game.serverTime;
+assert(posLeft > 8000 && posLeft <= 10000, `таймер позиции 10с (${posLeft}ms)`);
+assert(hostState.game.tragedy.position === undefined, 'ТВ не получает position');
+assert(
+  hostState.players.every((p) => p.insights === 0 && p.score === 0),
+  'ТВ не видит банки и score в фазе позиции',
+);
 const boxArtifact = artifactOf(p1State, j1.playerId);
-assert(ARTIFACT_IDS.includes(boxArtifact), `бокс вскрыт в начале финала: ${boxArtifact}`);
+assert(ARTIFACT_IDS.includes(boxArtifact), `бокс вскрыт перед экраном позиции: ${boxArtifact}`);
+// Банки после аукциона: 5/7/0; «Золотая жила» добавляет +8 один раз (до позиции).
+const banksAtPosition = boxArtifact === 'gold_vein' ? [13, 7, 0] : [5, 7, 0];
+const idsA = [j1.playerId, j2.playerId, j3.playerId];
+const maxBank = Math.max(...banksAtPosition);
+const secondBank = Math.max(...banksAtPosition.filter((v) => v < maxBank));
+const positions = [p1State, p2State, p3State].map((s) => s.game.tragedy.position);
+banksAtPosition.forEach((bank, i) => {
+  const expected =
+    bank === maxBank ? { role: 'leader', gap: maxBank - secondBank } : { role: 'behind', gap: maxBank - bank };
+  assert(
+    positions[i] && positions[i].role === expected.role && positions[i].gap === expected.gap,
+    `позиция игрока ${i + 1}: ${expected.role}, gap ${expected.gap}`,
+  );
+});
+assert(
+  [p1State, p2State, p3State].every((s, i) =>
+    s.players.every((p) => (p.id === idsA[i] ? p.insights === banksAtPosition[i] : p.insights === 0 && p.score === 0)),
+  ),
+  'в фазе позиции игрок видит только свой банк',
+);
+const earlyDeclare = await emit(p1, 'tragedy:declare', { share: 30 });
+assert(!earlyDeclare.ok, 'объявление доли в фазе позиции отклоняется');
+
+await wait(10500);
+assert(hostState.game.phase === 'act3_tragedy', 'финал после экрана позиции');
+assert(hostState.game.tragedy.stage === 'declare', 'стадия declare после позиции');
+assert(p1State.game.tragedy.position === undefined, 'position не приходит после выхода из фазы позиции');
 assert(hostState.players.every((p) => p.artifact === null), 'ТВ не видит предмет и после вскрытия');
-// Банки после аукциона: 5/7/0; «Золотая жила» добавляет +8 один раз.
-const banksAtFinale = snapshot([j1.playerId, j2.playerId, j3.playerId]);
+const banksAtFinale = snapshot(idsA);
+assert(
+  banksAtFinale.every((v, i) => v === banksAtPosition[i]),
+  'после перехода в declare ТВ снова видит банки (после жилы)',
+);
 assert(
   banksAtFinale[0] === (boxArtifact === 'gold_vein' ? 13 : 5) &&
     banksAtFinale[1] === 7 && banksAtFinale[2] === 0,

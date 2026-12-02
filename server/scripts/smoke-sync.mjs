@@ -38,6 +38,14 @@ function attach(socket, label, { host = false } = {}) {
     if (c.host && state.game.fakeArtist && state.game.fakeArtist.word !== null) {
       return desync(`${label}: ТВ получил fakeArtist.word`);
     }
+    if (
+      c.host &&
+      state.game.phase === 'tragedy_position' &&
+      (state.game.tragedy?.position !== undefined ||
+        state.players.some((p) => p.insights !== 0 || p.score !== 0))
+    ) {
+      return desync(`${label}: ТВ получил position или банки в фазе позиции`);
+    }
     if (!meta) return desync(`${label}: room:state без meta`);
     if (hashState(state) !== meta.hash) {
       return desync(`${label}: meta.hash != hashState(view) на seq ${meta.seq}`);
@@ -189,7 +197,14 @@ assert(cHost.lastState.game.auction.winnerId === j1.playerId, 'аукцион в
 assertSameSeq('после аукциона все сокеты на одном seq (после resync снова ok)');
 
 await wait(8500);
-assert(cHost.lastState.game.phase === 'act3_tragedy', 'финал после аукциона');
+assert(cHost.lastState.game.phase === 'tragedy_position', 'экран позиции после аукциона');
+assert(cHost.lastState.game.tragedy.position === undefined, 'ТВ не получает position');
+assert(
+  [c1, c2, c3].every((c) => c.lastState.game.tragedy.position !== undefined),
+  'каждый игрок получил свою позицию',
+);
+await wait(10500);
+assert(cHost.lastState.game.phase === 'act3_tragedy', 'финал после экрана позиции');
 await emit(p1b, 'tragedy:declare', { share: 30 });
 await emit(p2, 'tragedy:declare', { share: 30 });
 await emit(p3, 'tragedy:declare', { share: 40 });

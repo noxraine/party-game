@@ -27,7 +27,7 @@ export interface Player {
 
 // Автомат матча: lobby → раунды ротации (act1_focal → reveal,
 // who_vote → who_reveal, …) → auction → auction_reveal
-// → act3_tragedy (declare → request) → results.
+// → tragedy_position → act3_tragedy (declare → request) → results.
 export type GamePhase =
   | 'lobby'
   | 'act1_focal'
@@ -49,6 +49,7 @@ export type GamePhase =
   | 'auction'
   | 'auction_reveal'
   | 'intermission'
+  | 'tragedy_position'
   | 'act3_tragedy'
   | 'results';
 
@@ -77,7 +78,7 @@ export interface AuctionState {
   readonly burnedTotal: number | null;
 }
 
-export type TragedyStage = 'declare' | 'request';
+export type TragedyStage = 'position' | 'declare' | 'request';
 
 export interface TragedyDeclaration {
   readonly playerId: string;
@@ -110,6 +111,10 @@ export interface TragedyState {
   // Живая сумма поданных запросов: только держателю «Пульса котла» в viewFor,
   // в общем состоянии и остальным зрителям не приходит.
   readonly requestSum?: number;
+  // Позиция игрока перед объявлением долей: только в viewFor самого игрока
+  // (подключённого), в общем состоянии комнаты и хосту не приходит.
+  // gap — неотрицательное целое.
+  readonly position?: { role: 'leader' | 'tied' | 'behind'; gap: number };
 }
 
 export interface WhoResult {
@@ -254,6 +259,7 @@ export const INSIGHTS_TIE = 1;
 export const AUCTION_DURATION_MS = 20_000;
 export const AUCTION_REVEAL_DURATION_MS = 8_000;
 
+export const TRAGEDY_POSITION_DURATION_MS = 10_000;
 export const TRAGEDY_DECLARE_DURATION_MS = 20_000;
 export const TRAGEDY_REQUEST_DURATION_MS = 20_000;
 export const TRAGEDY_EARLY_DELAY_MS = 2_000;

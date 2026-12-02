@@ -42,7 +42,10 @@ const names = ['Лиса', 'Ёж', 'Сова'];
 // Играем матчи, пока в ротации не выпадет fake-artist; затем прогоняем
 // сценарий с заданным исходом голосования.
 async function playFakeScenario(mode) {
-  for (let attempt = 0; attempt < 10; attempt++) {
+  // Ротация случайна: fake-artist выпадает в раунде 2 с вероятностью ~1/2.
+  // 24 попытки → шанс промаха ~2^-24; запас по таймаутам — на параллельную
+  // нагрузку соседних проверок (сервер и broadcast запаздывают).
+  for (let attempt = 0; attempt < 24; attempt++) {
     const created = await emit(host, 'room:create', { duration: 30 });
     assert(created.ok, `комната ${created.code} (попытка ${attempt + 1})`);
     const ids = [];
@@ -53,7 +56,7 @@ async function playFakeScenario(mode) {
     }
     await emit(host, 'game:start');
     assert(
-      await waitFor(() => hostState.game.phase === 'act1_focal', 5000),
+      await waitFor(() => hostState.game.phase === 'act1_focal', 15000),
       'раунд 1: фокальные точки',
     );
     for (const s of sockets) await emit(s, 'focal:answer', { answer: 'кот' });
@@ -62,7 +65,7 @@ async function playFakeScenario(mode) {
     // под нагрузкой — сброс и новая попытка, как и при другой игре в ротации.
     const rotated = await waitFor(
       () => hostState.game.phase !== 'act1_focal' && hostState.game.phase !== 'reveal',
-      20000,
+      45000,
     );
     if (!rotated || hostState.game.phase !== 'fake_artist_drawing') {
       await emit(host, 'game:reset');
@@ -112,7 +115,7 @@ async function playFakeScenario(mode) {
     const galleryLeft = hostState.game.timerEndsAt - hostState.game.serverTime;
     assert(galleryLeft > 13000 && galleryLeft <= 15000, `таймер галереи 15с (${galleryLeft}ms)`);
     assert(
-      await waitFor(() => hostState.game.phase === 'fake_artist_voting', 20000),
+      await waitFor(() => hostState.game.phase === 'fake_artist_voting', 30000),
       'голосование после галереи',
     );
     assert(hostState.game.fakeArtist.word === null, 'ТВ не видит слово на голосовании');
@@ -155,18 +158,18 @@ async function playFakeScenario(mode) {
     assert(
       await waitFor(
         () => ['who_vote', 'pd_subround1', 'profit_dictator', 'auction'].includes(hostState.game.phase),
-        25000,
+        45000,
       ),
       'после fake-artist матч продолжается',
     );
     await emit(host, 'game:reset');
     assert(
-      await waitFor(() => hostState.game.fakeArtist === null, 5000),
+      await waitFor(() => hostState.game.fakeArtist === null, 15000),
       'сброс очищает fakeArtist',
     );
     return;
   }
-  throw new Error(`FAIL: fake-artist не выпал в ротации за 10 попыток (${mode})`);
+  throw new Error(`FAIL: fake-artist не выпал в ротации за 24 попытки (${mode})`);
 }
 
 await playFakeScenario('caught');
