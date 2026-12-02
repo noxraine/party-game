@@ -139,22 +139,37 @@ function errorText(err: unknown): string {
   return err instanceof Error ? (err.stack ?? err.message) : String(err);
 }
 
+// Единый путь срабатывания реального таймера (setTimeout и watchdog).
+// Guard по членству в очереди делает срабатывание идемпотентным: если
+// watchdog уже снял таймер, запоздалый setTimeout не дублирует колбэк.
+// Guard по паузе закрывает гонку, когда callback уже dequeued, а pauseRoom
+// прошёл до его выполнения: таймер остаётся в очереди с остатком и
+// сработает после resumeRoom.
+function runRealTimer(h: RealTimerHandle, extra?: Record<string, unknown>): void {
+  if (realPausedRooms.has(h.key)) return;
+  const set = realTimers.get(h.key);
+  if (!set?.has(h)) return;
+  set.delete(h);
+  if (h.timeout) {
+    clearTimeout(h.timeout);
+    h.timeout = null;
+  }
+  logTimer('real', 'fire', h.key, h.id, { due: h.due, now: Date.now(), ...extra });
+  withFrozenNow(() => {
+    timerFiredHook(h.key, realClock.now());
+    // Исключение в колбэке не должно ронять процесс и мешать другим таймерам.
+    try {
+      h.fn();
+    } catch (err) {
+      logTimer('real', 'error', h.key, h.id, { error: errorText(err) });
+      console.error(`timer callback failed (room ${h.key}):`, err);
+    }
+  });
+}
+
 function scheduleRealTimer(h: RealTimerHandle, ms: number): void {
   h.due = realClock.now() + ms;
-  h.timeout = setTimeout(() => {
-    logTimer('real', 'fire', h.key, h.id, { due: h.due, now: Date.now() });
-    withFrozenNow(() => {
-      realTimers.get(h.key)?.delete(h);
-      timerFiredHook(h.key, realClock.now());
-      // Исключение в колбэке не должно ронять процесс и мешать другим таймерам.
-      try {
-        h.fn();
-      } catch (err) {
-        logTimer('real', 'error', h.key, h.id, { error: errorText(err) });
-        console.error(`timer callback failed (room ${h.key}):`, err);
-      }
-    });
-  }, ms);
+  h.timeout = setTimeout(() => runRealTimer(h), ms);
 }
 
 export const realClock: Clock = {
@@ -214,12 +229,41 @@ export const realClock: Clock = {
     logTimer('real', 'resume', roomCode, null, { timers: set?.size ?? 0 });
     for (const h of set ?? []) {
       if (!h.timeout) {
+        // remaining === 0 (таймер был просрочен ещё до паузы) сработает
+        // на ближайшем тике event loop, а не через HOST_GRACE_MS.
         scheduleRealTimer(h, h.remaining);
         logTimer('real', 'resume', h.key, h.id, { ms: h.remaining, due: h.due });
       }
     }
   },
 };
+
+// Catch-up просроченных реальных таймеров: после паузы машины/VM или
+// задержки event loop setTimeout опаздывает на минуты. Если due уже прошёл,
+// а ключ не на паузе хоста, срабатываем сразу, не дожидаясь запоздалого
+// setTimeout. Комнаты на паузе (отключение ТВ) не трогаем; виртуальные
+// часы живут своей очередью (advanceTo/fireNext) и здесь не участвуют.
+export function catchUpOverdueRealTimers(): void {
+  const now = realClock.now();
+  const overdue: RealTimerHandle[] = [];
+  for (const [key, set] of realTimers) {
+    if (realPausedRooms.has(key)) continue;
+    for (const h of set) {
+      if (h.due <= now) overdue.push(h);
+    }
+  }
+  overdue.sort((a, b) => a.due - b.due || a.id - b.id);
+  for (const h of overdue) {
+    // Колбэк предыдущего таймера мог поставить комнату на паузу или снять
+    // этот таймер — runRealTimer перепроверяет членство в очереди.
+    if (realPausedRooms.has(h.key)) continue;
+    runRealTimer(h, { via: 'watchdog', overdue: now - h.due });
+  }
+}
+
+const WATCHDOG_INTERVAL_MS = 1000;
+// unref: watchdog не держит процесс живым (скрипты проверок завершаются сами).
+setInterval(catchUpOverdueRealTimers, WATCHDOG_INTERVAL_MS).unref();
 
 let clock: Clock = realClock;
 
