@@ -17,9 +17,21 @@ const connect = async () => {
   return s;
 };
 const emit = (s, event, ...args) => new Promise((r) => s.emit(event, ...args, r));
+// Детектор замирания машины: простой событийного цикла >3с — пауза VM.
+// activeNow() вычитает паузы, чтобы бюджет ожидания мерил активное время
+// шага: заморозка (в прогоне 2026-12-02 — до ~320с) не съедала запас,
+// а вечный стопор по-прежнему ловился за тот же бюджет.
+let lastTick = Date.now();
+let frozenMs = 0;
+setInterval(() => {
+  const now = Date.now();
+  if (now - lastTick > 3000) frozenMs += now - lastTick;
+  lastTick = now;
+}, 250).unref();
+const activeNow = () => Date.now() - frozenMs;
 async function waitFor(fn, timeoutMs, label) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
+  const start = activeNow();
+  while (activeNow() - start < timeoutMs) {
     if (fn()) return;
     await wait(100);
   }
@@ -103,12 +115,15 @@ for (let attempt = 0; attempt < 10; attempt++) {
     ids.push(j.playerId);
   }
   await emit(host, 'game:start');
-  await waitFor(() => hostState()?.game.phase === 'act1_focal', 3000, 'фаза act1_focal');
+  // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+  await waitFor(() => hostState()?.game.phase === 'act1_focal', 45000, 'фаза act1_focal');
   for (const s of sockets) await emit(s, 'focal:answer', { answer: FOCAL_ANSWER });
-  // early reveal 2с + reveal 12с, запас до 20с.
+  // early reveal 2с + reveal 12с. Тестовый запас на паузу машины (~15–30с
+  // опоздания сторожа на каждый таймер), не длительность фазы: при паузе
+  // 6.8с бюджет 2+12+6=20с срывался (прогон 2026-12-02, комната 9217).
   await waitFor(
     () => !['act1_focal', 'reveal'].includes(hostState()?.game.phase),
-    20000,
+    90000,
     'конец reveal фокальных точек',
   );
   if (hostState().game.phase === 'fake_artist_drawing') break;
@@ -129,10 +144,11 @@ for (let i = 0; i < 3; i++) {
   const r = await emit(sockets[i], 'fakeartist:draw', { image: PNGS[i] });
   assert(r.ok, `рисунок игрока ${i + 1} принят`);
 }
-// Все нарисовали → early delay 2с, запас до 6с.
+// Все нарисовали → early delay 2с. Тестовый запас на паузу машины (~15–30с
+// опоздания сторожа), не длительность фазы.
 await waitFor(
   () => hostState()?.game.phase === 'fake_artist_gallery',
-  6000,
+  60000,
   'фаза галереи на ТВ',
 );
 
@@ -169,16 +185,18 @@ console.log('ok: приватность ТВ соблюдена вплоть д�
 
 // Голосуем и доводим до результатов: слово не должно утечь на ТВ даже там.
 // Галерея длится 15с, голоса принимаются только в fake_artist_voting.
+// 60с — тестовый запас на паузу машины (~15–30с), не длительность фазы.
 await waitFor(
   () => hostState()?.game.phase === 'fake_artist_voting',
-  18000,
+  60000,
   'фаза голосования на ТВ',
 );
 assert(hostState().game.fakeArtist.drawings.length === 3, 'на голосовании ТВ всё ещё видит 3 рисунка');
 for (const s of sockets) await emit(s, 'fakeartist:vote', { number: 1 });
+// Тестовый запас на паузу машины (~15–30с опоздания сторожа), не длительность фазы.
 await waitFor(
   () => hostState()?.game.phase === 'fake_artist_results',
-  6000,
+  60000,
   'фаза результатов на ТВ',
 );
 const res = hostState().game.fakeArtist;

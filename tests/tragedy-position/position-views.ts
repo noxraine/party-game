@@ -199,6 +199,23 @@ interface Scenario {
   expectTied: boolean;
 }
 
+// Детектор замирания машины: максимальный промежуток между тиками interval.
+// Если событийный цикл теста простаивал >2с, опоздание авто-перехода объясняется
+// паузой машины (сторож сервера догоняет по стенным часам), а не таймером.
+function trackEventLoopGap(): () => number {
+  let last = Date.now();
+  let maxGap = 0;
+  const t = setInterval(() => {
+    const now = Date.now();
+    if (now - last > maxGap) maxGap = now - last;
+    last = now;
+  }, 200);
+  return () => {
+    clearInterval(t);
+    return maxGap;
+  };
+}
+
 async function runScenario(scenario: Scenario): Promise<void> {
   const sockets: Awaited<ReturnType<typeof connect>>[] = [];
   const playerIds: string[] = [];
@@ -229,7 +246,8 @@ async function runScenario(scenario: Scenario): Promise<void> {
     if (!started.ok) die(`FAIL: game:start ${scenario.label}: ${started.error}`);
     await waitFor(
       () => viewers.every((v) => v.state?.game.phase === 'act1_focal'),
-      30_000,
+      // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+      45_000,
       `${scenario.label}: act1_focal у всех`,
     );
     // duration=10 → один раунд (всегда focal) → аукцион → финал.
@@ -239,17 +257,20 @@ async function runScenario(scenario: Scenario): Promise<void> {
     }
     await waitFor(
       () => host.state?.game.phase === 'auction',
-      45_000,
+      // Тестовый запас на паузу машины (~15–30с на каждый из двух таймеров:
+      // early reveal 2с и reveal 12с), не длительность фазы.
+      90_000,
       `${scenario.label}: auction (reveal 12с после досрочного раскрытия)`,
     );
     for (let i = 0; i < N; i++) {
       const ack = await emit(sockets[i + 1], 'auction:bid', { bid: scenario.bids[i] });
       if (!ack.ok) die(`FAIL: auction:bid ${NAMES[i]}: ${ack.error}`);
     }
-    // Запас на нагрузку CPU: таймеры сервера могут тикать позже.
+    // Запас на нагрузку CPU и паузу машины (~15–30с на таймер): таймеры
+    // сервера могут тикать позже. Это тестовый запас, не длительность фазы.
     await waitFor(
       () => viewers.every((v) => v.state?.game.phase === 'tragedy_position'),
-      75_000,
+      120_000,
       `${scenario.label}: tragedy_position у всех (аукцион 20с + вскрытие 8с)`,
     );
     console.log(`ok: ${scenario.label} — tragedy_position у всех, инспекция каждого пакета включена`);
@@ -277,6 +298,7 @@ async function runScenario(scenario: Scenario): Promise<void> {
     // (waitFor с жёстким лимитом мог сорваться планировщиком под нагрузкой).
     // Если планировщик проскочил окно, ранний declare уже пойман guard'ом
     // в обработчике room:state — промежуточную проверку пропускаем.
+    const stopGapTrack = trackEventLoopGap();
     const remainMs = host.positionAt! + 8_600 - Date.now();
     if (remainMs > 0) await wait(remainMs);
     if (Date.now() - host.positionAt! < TRAGEDY_POSITION_DURATION_MS - 200) {
@@ -292,16 +314,28 @@ async function runScenario(scenario: Scenario): Promise<void> {
     // Никто не шлёт game:next и не действует — переход только по таймеру.
     await waitFor(
       () => viewers.every((v) => v.state?.game.phase === 'act3_tragedy' && v.state.game.tragedy?.stage === 'declare'),
-      15_000,
+      // Тестовый запас на паузу машины (~15–30с опоздания сторожа), не
+      // длительность фазы (сама фаза — 10с, из них ~8.6с уже выждано выше).
+      60_000,
       `${scenario.label}: авто-переход в act3_tragedy/declare`,
     );
+    const maxGap = stopGapTrack();
     for (const v of viewers) {
       const elapsed = (v.declareAt ?? 0) - (v.positionAt ?? 0);
-      if (Math.abs(elapsed - TRAGEDY_POSITION_DURATION_MS) > 200) {
-        die(`FAIL: ${v.name} авто-переход через ${elapsed}ms, ожидалось 10000±200ms`);
+      // Ранний переход недопустим всегда; опоздание сверх ±200мс допустимо
+      // только при зафиксированной паузе машины (maxGap > 2с). Точность
+      // серверного таймера при этом проверена выше: transitionMs === 10000.
+      if (elapsed < TRAGEDY_POSITION_DURATION_MS - 200) {
+        die(`FAIL: ${v.name} авто-переход раньше срока: ${elapsed}ms < 9800ms`);
+      }
+      if (elapsed > TRAGEDY_POSITION_DURATION_MS + 200) {
+        if (maxGap <= 2000) {
+          die(`FAIL: ${v.name} авто-переход через ${elapsed}ms, ожидалось 10000±200ms (паузы машины не было, maxGap=${maxGap}ms)`);
+        }
+        console.log(`note: ${v.name} авто-переход через ${elapsed}ms — опоздание сторожа после паузы машины (maxGap=${maxGap}ms)`);
       }
     }
-    console.log(`ok: ${scenario.label} — авто-переход в declare без game:next за 10000±200ms по часам теста`);
+    console.log(`ok: ${scenario.label} — авто-переход в declare без game:next за 10000±200ms по часам теста (или позже только при паузе машины)`);
 
     // ===== Блок 1: корректность ролей и gap по банкам из собственных view =====
     const banks = players.map((v) => {

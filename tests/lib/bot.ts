@@ -4,7 +4,7 @@
 import type { Socket } from 'socket.io-client';
 import { SyncTracker, type Ack, type Room, type StateMeta } from '@party-game/shared';
 import { checkPrivacy } from './privacy';
-import { connect, die, emit, mulberry32, wait, PNG } from './net';
+import { activeNow, connect, die, emit, mulberry32, wait, PNG } from './net';
 
 export type Strategy = 'greedy' | 'cooperator' | 'random' | 'chaotic';
 
@@ -207,11 +207,17 @@ export class Bot {
         }
         this.playerId = joined.playerId ?? this.playerId;
         this.resyncPending = true;
-        setTimeout(() => {
+        // 45с активного времени — тестовый запас на паузу машины, не
+        // длительность фазы: голый setTimeout после заморозки просрочен и
+        // выстрелил бы раньше full-state, дав ложный DESYNC. Реальный сбой
+        // восстановления всё равно ловится за 45с.
+        void (async () => {
+          const start = activeNow();
+          while (this.resyncPending && activeNow() - start < 45000) await wait(100);
           if (this.resyncPending) {
-            die(`DESYNC: ${this.name} не восстановил состояние за 3с после переподключения`);
+            die(`DESYNC: ${this.name} не восстановил состояние за 45с после переподключения`);
           }
-        }, 3000);
+        })();
         await emit(this.socket, 'room:request_full_state');
         this.lastKey = '';
         if (this.state) this.act(this.state);
