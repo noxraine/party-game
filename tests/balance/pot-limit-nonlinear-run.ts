@@ -305,7 +305,22 @@ function main(): void {
     matches: records.length,
     elapsedMs: Date.now() - t0,
   };
-  fs.writeFileSync(path.join(OUT_DIR, 'pot-limit-nonlinear.json'), JSON.stringify(json, null, 2) + '\n');
+  // elapsedMs — wall-clock шум, не результат исследования. Если всё остальное
+  // совпадает с уже записанным артефактом, сохраняем прежний elapsedMs, чтобы
+  // повторный прогон не перезаписывал docs/balance/sim (elapsedMs-only дифф).
+  const jsonPath = path.join(OUT_DIR, 'pot-limit-nonlinear.json');
+  try {
+    const prev = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+    if (
+      typeof prev.elapsedMs === 'number' &&
+      JSON.stringify({ ...prev, elapsedMs: json.elapsedMs }) === JSON.stringify(json)
+    ) {
+      json.elapsedMs = prev.elapsedMs;
+    }
+  } catch {
+    // нет прежнего артефакта или он битый — пишем свежий
+  }
+  fs.writeFileSync(jsonPath, JSON.stringify(json, null, 2) + '\n');
 
   console.log(`\nCalibration fixed N=8: ${(fixedShare * 100).toFixed(1)}% (expected ~91.3%, ok=${calibrationOk})`);
   for (const c of sampledChecks) {
