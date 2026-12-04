@@ -45,10 +45,33 @@ export function auctionBid(s: BalanceStrategy, rng: () => number, insights: numb
   return 0;
 }
 
-export function tragedyDeclare(s: BalanceStrategy, rng: () => number, n: number): number {
+// Экран позиции (t37u): только числа, как getPositionFor на сервере —
+// role по банкам подключённых, gap у leader до второго, у behind до лидера.
+export interface BotPosition {
+  role: 'leader' | 'tied' | 'behind';
+  gap: number;
+}
+
+// random без позиции — один бросок (как раньше); behind — max из двух
+// (смещение вверх), leader — min из двух (вниз). Тот же rng, детерминированно.
+function randomShare(rng: () => number, position?: BotPosition): number {
+  const first = Math.floor(rng() * 101);
+  if (!position || position.role === 'tied') return first;
+  const second = Math.floor(rng() * 101);
+  return position.role === 'behind' ? Math.max(first, second) : Math.min(first, second);
+}
+
+export function tragedyDeclare(
+  s: BalanceStrategy,
+  rng: () => number,
+  n: number,
+  position?: BotPosition,
+): number {
+  // greedy: 100 — доминирующая стратегия, позиция не важна.
   if (s === 'greedy') return 100;
-  if (s === 'cooperator' || s === 'all-zero') return 0;
-  if (s === 'random') return Math.floor(rng() * 101);
+  if (s === 'cooperator') return position?.role === 'behind' ? Math.floor(100 / n) : 0;
+  if (s === 'all-zero') return 0;
+  if (s === 'random') return randomShare(rng, position);
   return Math.floor(100 / n);
 }
 
@@ -56,12 +79,19 @@ export function tragedyRequest(
   s: BalanceStrategy,
   rng: () => number,
   n: number,
-  isLeader: boolean,
+  isLeader?: boolean,
+  position?: BotPosition,
 ): number {
+  // greedy/sneak: 100 — доминирующая стратегия, позиция не важна.
   if (s === 'greedy' || s === 'sneak') return 100;
-  if (s === 'cooperator' || s === 'all-zero') return 0;
-  if (s === 'random') return Math.floor(rng() * 101);
-  if (s === 'leader-protect') return isLeader ? 0 : 100;
+  if (s === 'cooperator') return position?.role === 'behind' ? Math.floor(100 / n) : 0;
+  if (s === 'all-zero') return 0;
+  if (s === 'random') return randomShare(rng, position);
+  // position приоритетнее isLeader: tied — не лидер, защита только при строгом отрыве.
+  if (s === 'leader-protect') {
+    const leader = position ? position.role === 'leader' : isLeader === true;
+    return leader ? 0 : 100;
+  }
   return Math.floor(100 / n);
 }
 

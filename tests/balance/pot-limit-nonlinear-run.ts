@@ -16,6 +16,13 @@
 // кандидатных формул БЕЗ правки продакшн-кода.
 // Артефакты: docs/balance/sim/pot-limit-nonlinear.csv / .json
 // (каталог можно переопределить env BALANCE_SIM_OUT_DIR, как в run.ts).
+//
+// t37u: env BALANCE_BOT_POSITION=blind|aware (по умолчанию aware). aware —
+// боты учитывают экран позиции (positionOf по банкам подключённых); blind —
+// прежнее поведение (isLeader по капиталу), обязано воспроизводить прежние
+// доли взрыва (sampled N=4/6/8 ≈ 44.5/56.5/60.3%, fixed N=8 ≈ 91.3%).
+// Сверка с этими эталонами валит прогон только в blind: в aware доли
+// отличаются by design. Режим пишется в .json артефакта.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +53,7 @@ import {
   tragedyRequest,
   type BalanceStrategy,
 } from './strategies';
+import { positionOf } from './position';
 import * as auction from '../../server/games/auction';
 import * as tragedy from '../../server/games/tragedy-of-commons';
 
@@ -53,6 +61,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT_DIR = process.env.BALANCE_SIM_OUT_DIR
   ? path.resolve(process.env.BALANCE_SIM_OUT_DIR)
   : path.join(ROOT, 'docs', 'balance', 'sim');
+
+const BOT_POSITION = process.env.BALANCE_BOT_POSITION ?? 'aware';
+if (BOT_POSITION !== 'blind' && BOT_POSITION !== 'aware') {
+  console.error(`BALANCE_BOT_POSITION: ожидалось blind|aware, получено "${BOT_POSITION}"`);
+  process.exit(1);
+}
+const POSITION_AWARE = BOT_POSITION === 'aware';
 
 const POOL: BalanceStrategy[] = [
   'greedy', 'cooperator', 'random', 'value-bid', 'sniper', 'fair-share', 'sneak', 'all-zero',
@@ -157,13 +172,22 @@ function playMatch(seed: number, n: number, opening: Opening, types: BalanceStra
     const gap = connectedInsights.length ? Math.max(...connectedInsights) - Math.min(...connectedInsights) : 0;
     const capitals = allPlayers.map((p) => p.insights);
     const maxCapital = Math.max(...capitals);
+    // Позиция — по банкам подключённых, как getPositionFor на сервере.
+    // В матчах раннера все игроки подключены, индексы совпадают с местами.
+    const positions = connectedInsights.map((_, i) => positionOf(connectedInsights, i));
     types.forEach((t, i) => {
-      const res = tragedy.submitDeclaration(r.code, r.ids[i], tragedyDeclare(t, botRng(seed, i), n));
+      const res = tragedy.submitDeclaration(
+        r.code, r.ids[i],
+        tragedyDeclare(t, botRng(seed, i), n, POSITION_AWARE ? positions[i] : undefined),
+      );
       if (!res.ok) throw new Error(`tragedy:declare: ${res.error}`);
     });
     fireUntil(() => room(r.code).game.tragedy?.stage === 'request', 'request stage');
     types.forEach((t, i) => {
-      const res = tragedy.submitRequest(r.code, r.ids[i], tragedyRequest(t, botRng(seed, i), n, capitals[i] === maxCapital));
+      const res = tragedy.submitRequest(
+        r.code, r.ids[i],
+        tragedyRequest(t, botRng(seed, i), n, capitals[i] === maxCapital, POSITION_AWARE ? positions[i] : undefined),
+      );
       if (!res.ok) throw new Error(`tragedy:request: ${res.error}`);
     });
     fireUntil(() => room(r.code).game.phase === 'results', 'results');
@@ -259,6 +283,7 @@ function main(): void {
   }
 
   // Калибровка: fixed N=8 current share ≈ 0.913 (L(8)≈240.4, как у линейной 240).
+  // Эталоны ниже — blind-режим; в aware они справочные и прогон не валят.
   const fixedShare = summary['fixed/N=8']?.currentShare ?? -1;
   const calibrationOk = Math.abs(fixedShare - 0.913) < 0.02;
 
@@ -293,6 +318,8 @@ function main(): void {
 
   const json = {
     study: 'pot-limit-nonlinear',
+    botPosition: BOT_POSITION,
+    blindReferenceEnforced: !POSITION_AWARE,
     baseSeed: BASE_SEED,
     seeds: seedList,
     openings: [...OPENINGS],
@@ -322,6 +349,10 @@ function main(): void {
   }
   fs.writeFileSync(jsonPath, JSON.stringify(json, null, 2) + '\n');
 
+  console.log(`\nBot position mode: ${BOT_POSITION}`);
+  if (POSITION_AWARE) {
+    console.log('Сверка с blind-эталоном ниже — справочная: в aware доли отличаются by design.');
+  }
   console.log(`\nCalibration fixed N=8: ${(fixedShare * 100).toFixed(1)}% (expected ~91.3%, ok=${calibrationOk})`);
   for (const c of sampledChecks) {
     console.log(`Sampled ${c.key} current: ${(c.share * 100).toFixed(1)}% (expected ~${(c.expected * 100).toFixed(1)}%, ok=${c.ok})`);
@@ -338,11 +369,11 @@ function main(): void {
     console.error(`CURRENT RECOMPUTE MISMATCH in ${recomputeMismatches.length}/${records.length} matches`);
     process.exit(1);
   }
-  if (!calibrationOk) {
+  if (!calibrationOk && !POSITION_AWARE) {
     console.error('CALIBRATION MISMATCH — investigate before trusting candidate results');
     process.exit(1);
   }
-  if (!sampledOk) {
+  if (!sampledOk && !POSITION_AWARE) {
     console.error('SAMPLED CURRENT SHARE MISMATCH — детерминированные доли разошлись с исследованием');
     process.exit(1);
   }
