@@ -27,13 +27,20 @@ export function die(msg: string): never {
 const FREEZE_GAP_MS = 3000;
 let lastTick = Date.now();
 let frozenMs = 0;
-setInterval(() => {
+
+function accountFreeze(): void {
   const now = Date.now();
   if (now - lastTick > FREEZE_GAP_MS) frozenMs += now - lastTick;
   lastTick = now;
-}, 250).unref();
+}
+
+setInterval(accountFreeze, 250).unref();
 
 export function activeNow(): number {
+  // Вычет паузы машины в момент проверки: после пробуждения цикл waitFor/
+  // withDeadline может сработать раньше интервала 250 мс и счесть бюджет
+  // исчерпанным, хотя активного времени почти не прошло.
+  accountFreeze();
   return Date.now() - frozenMs;
 }
 
