@@ -19,7 +19,7 @@ import type { Socket } from 'socket.io-client';
 import { ROOM_CODE_LENGTH, SyncTracker, type Room, type StateMeta } from '@party-game/shared';
 import { createRng, dropRoomRng, initRoomRng } from '../../server/src/runtime';
 import { selectRounds } from '../../server/games/rotation';
-import { connect, die, emit, healthOk, wait, waitFor } from '../lib/net';
+import { activeNow, connect, die, emit, healthOk, wait, waitFor } from '../lib/net';
 import { startSeededServer } from '../lib/server';
 import { checkPrivacy } from '../lib/privacy';
 import { Bot, type Strategy } from '../lib/bot';
@@ -161,7 +161,8 @@ async function main(): Promise<void> {
     if (!started.ok) die(`FAIL: game:start: ${started.error}`);
     await waitFor(
       () => host.state?.game.phase === 'act1_focal' && bots.every((b) => b.state?.game.phase === 'act1_focal'),
-      10000,
+      // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+      45000,
       'фаза act1_focal у ТВ и всех ботов',
     );
 
@@ -189,7 +190,8 @@ async function main(): Promise<void> {
       assert(ack.ok && ack.playerId === bot.playerId, `${label}: reclaim вернул тот же playerId (${bot.name})`);
       await waitFor(
         () => (fullCount.get(bot.name) ?? 0) > before,
-        10000,
+        // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+        45000,
         `${label}: полное состояние на новом сокете ${bot.name}`,
       );
       const me = bot.state?.players.find((p) => p.id === bot.playerId);
@@ -204,7 +206,8 @@ async function main(): Promise<void> {
     const insightsBefore = meBefore?.insights;
     const endsAtBefore = host.state?.game.timerEndsAt;
     victim.socket.disconnect();
-    await waitFor(() => seesDisconnected(victim.playerId), 10000, 'connected=false у ТВ и остальных игроков');
+    // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+    await waitFor(() => seesDisconnected(victim.playerId), 45000, 'connected=false у ТВ и остальных игроков');
     assert(host.state?.hostConnected !== false, 'отключение игрока не трогает ведущего');
     assert(
       host.state?.game.timerEndsAt === endsAtBefore,
@@ -231,8 +234,11 @@ async function main(): Promise<void> {
       b.autoAct = true;
       if (b.state) b.act(b.state);
     }
-    await waitFor(() => host.state?.game.focal?.answersCount === 5, 10000, '5 ответов остальных игроков');
-    await waitFor(() => host.state?.game.phase === 'reveal', 10000, 'досрочное раскрытие без отключённого игрока');
+    // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+    await waitFor(() => host.state?.game.focal?.answersCount === 5, 45000, '5 ответов остальных игроков');
+    // Досрочное раскрытие — таймер 2с: запас на опоздание сторожа после
+    // паузы машины (~15–30с), не длительность фазы.
+    await waitFor(() => host.state?.game.phase === 'reveal', 60000, 'досрочное раскрытие без отключённого игрока');
     assert(
       host.state.players.find((p) => p.id === victim.playerId)?.connected === false,
       'фаза сменилась на reveal, пока игрок офлайн (фазы не на паузе)',
@@ -241,10 +247,15 @@ async function main(): Promise<void> {
     await reclaimBot(victim, 'обрыв №1');
     const meAfter = victim.state?.players.find((p) => p.id === victim.playerId);
     assert(meAfter?.score === scoreBefore && meAfter?.insights === insightsBefore, 'счёт и инсайты сохранены при возврате');
-    assert(
-      host.state?.players.find((p) => p.id === victim.playerId)?.connected === true,
+    // Broadcast о возврате может прийти на ТВ позже full-state игрока
+    // (разные сокеты): ждём, а не утверждаем мгновенно. 45с — тестовый
+    // запас на паузу машины, не длительность фазы.
+    await waitFor(
+      () => host.state?.players.find((p) => p.id === victim.playerId)?.connected === true,
+      45000,
       'ТВ снова видит игрока подключённым',
     );
+    console.log('ok: ТВ снова видит игрока подключённым');
 
     // Боты молчат до рисования ФХ, чтобы обрывы пришлись на середину рисования.
     for (const b of bots) b.autoAct = false;
@@ -258,9 +269,12 @@ async function main(): Promise<void> {
       );
     };
     console.log(`ждём раунд 2: ${snap()}`);
-    const waitStart = Date.now();
+    const waitStart = activeNow();
     let leftReveal = false;
-    while (Date.now() - waitStart < 60_000) {
+    let overdueSince: number | null = null;
+    // 120с активного времени — тестовый запас на паузу машины (паузы
+    // вычитаются), не длительность фазы (early reveal 2с + reveal 12с).
+    while (activeNow() - waitStart < 120_000) {
       if (host.state?.hostConnected === false) {
         die(`FAIL: ТВ отключён во время ожидания раунда 2 (${snap()})`);
       }
@@ -270,25 +284,34 @@ async function main(): Promise<void> {
         break;
       }
       const ends = host.state?.game.timerEndsAt;
-      if (ends != null && Date.now() - ends > 8_000) {
-        console.error(`--- seeded server log (tail) ---\n${server.log().slice(-12000)}`);
-        die(`FAIL: фаза зависла, timerEndsAt прошёл более 8с (${snap()})`);
+      // Стопор: overdue > 45с должен держаться 10с активного времени.
+      // После паузы машины сторож догоняет на ближайшем тике (~1с), и
+      // единичный всплеск overdue сразу после разморозки — не стопор.
+      if (ends != null && Date.now() - ends > 45_000) {
+        if (overdueSince === null) overdueSince = activeNow();
+        if (activeNow() - overdueSince > 10_000) {
+          console.error(`--- seeded server log (tail) ---\n${server.log().slice(-12000)}`);
+          die(`FAIL: фаза зависла, timerEndsAt прошёл более 45с (${snap()})`);
+        }
+      } else {
+        overdueSince = null;
       }
-      if ((Date.now() - waitStart) % 5000 < 150) {
+      if ((activeNow() - waitStart) % 5000 < 150) {
         console.log(`ещё в фокальных/reveal: ${snap()}`);
       }
       await wait(100);
     }
     if (!leftReveal) {
       console.error(`--- seeded server log (tail) ---\n${server.log().slice(-4000)}`);
-      die(`FAIL: не дождались за 60000ms: раунд 2 после фокальных точек (${snap()})`);
+      die(`FAIL: не дождались за 120000ms: раунд 2 после фокальных точек (${snap()})`);
     }
     if (host.state?.game.phase !== 'fake_artist_drawing') {
       die(`FAIL: seed не дал ФХ (раунд 2: ${host.state?.game.phase}; ${snap()})`);
     }
     await waitFor(
       () => bots.every((b) => b.state?.game.phase === 'fake_artist_drawing'),
-      10000,
+      // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+      45000,
       'фаза рисования у всех ботов',
     );
     console.log('ok: раунд 2 — fake_artist_drawing, как предсказано');
@@ -304,7 +327,8 @@ async function main(): Promise<void> {
     // --- обрыв №2: не-фейк на рисовании — слово сохраняется ---
     const endsAtDraw = host.state?.game.timerEndsAt;
     nonFake.socket.disconnect();
-    await waitFor(() => seesDisconnected(nonFake.playerId), 10000, 'не-фейк отключён на рисовании');
+    // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+    await waitFor(() => seesDisconnected(nonFake.playerId), 45000, 'не-фейк отключён на рисовании');
     assert(host.state?.game.timerEndsAt === endsAtDraw, 'таймер рисования не сдвинут отключением игрока');
     await reclaimBot(nonFake, 'обрыв №2');
     assert(
@@ -314,7 +338,8 @@ async function main(): Promise<void> {
 
     // --- обрыв №3: фальшивый художник — слово по-прежнему скрыто ---
     fake.socket.disconnect();
-    await waitFor(() => seesDisconnected(fake.playerId), 10000, 'фальшивый художник отключён на рисовании');
+    // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+    await waitFor(() => seesDisconnected(fake.playerId), 45000, 'фальшивый художник отключён на рисовании');
     await reclaimBot(fake, 'обрыв №3');
     assert(fake.state?.game.fakeArtist?.word === null, 'фейк после возврата НЕ видит слово');
     assert(
@@ -342,9 +367,12 @@ async function main(): Promise<void> {
       );
     };
     console.log(`ждём results: ${snapMatch()}`);
-    const resultsStart = Date.now();
+    const resultsStart = activeNow();
     let reachedResults = false;
-    while (Date.now() - resultsStart < 180_000) {
+    let overdueSinceMatch: number | null = null;
+    // 300с активного времени — тестовый запас на паузу машины (матч ~90с,
+    // паузы вычитаются), не длительность фазы; вечный стопор ловится ниже.
+    while (activeNow() - resultsStart < 300_000) {
       if (!hostSocket.connected || host.state?.hostConnected === false) {
         die(`FAIL: ТВ отключён во время ожидания results (${snapMatch()})`);
       }
@@ -353,18 +381,25 @@ async function main(): Promise<void> {
         break;
       }
       const ends = host.state?.game.timerEndsAt;
-      if (ends != null && Date.now() - ends > 8_000) {
-        console.error(`--- seeded server log (tail) ---\n${server.log().slice(-12000)}`);
-        die(`FAIL: фаза зависла, timerEndsAt прошёл более 8с (${snapMatch()})`);
+      // Стопор: overdue > 45с должен держаться 10с активного времени
+      // (после разморозки сторож догоняет за ~1с — всплеск не стопор).
+      if (ends != null && Date.now() - ends > 45_000) {
+        if (overdueSinceMatch === null) overdueSinceMatch = activeNow();
+        if (activeNow() - overdueSinceMatch > 10_000) {
+          console.error(`--- seeded server log (tail) ---\n${server.log().slice(-12000)}`);
+          die(`FAIL: фаза зависла, timerEndsAt прошёл более 45с (${snapMatch()})`);
+        }
+      } else {
+        overdueSinceMatch = null;
       }
-      if ((Date.now() - resultsStart) % 5000 < 150) {
+      if ((activeNow() - resultsStart) % 5000 < 150) {
         console.log(`ещё не results: ${snapMatch()}`);
       }
       await wait(100);
     }
     if (!reachedResults) {
       console.error(`--- seeded server log (tail) ---\n${server.log().slice(-12000)}`);
-      die(`FAIL: не дождались за 180000ms: results (${snapMatch()})`);
+      die(`FAIL: не дождались за 300000ms: results (${snapMatch()})`);
     }
     matchOver = true;
     console.log('ok: матч дошёл до results после трёх обрывов игрока');
@@ -395,7 +430,8 @@ async function main(): Promise<void> {
     });
     hostSocket.emit('room:leave');
     const logPath = path.join(recordDir, `${code}.json`);
-    await waitFor(() => closedSeen && fs.existsSync(logPath), 10000, 'room:closed и replay-лог после room:leave');
+    // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+    await waitFor(() => closedSeen && fs.existsSync(logPath), 45000, 'room:closed и replay-лог после room:leave');
     console.log('ok: явный уход ведущего закрыл комнату и записал лог');
 
     const log = JSON.parse(fs.readFileSync(logPath, 'utf8')) as {

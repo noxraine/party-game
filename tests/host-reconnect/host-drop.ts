@@ -142,7 +142,8 @@ async function main(): Promise<void> {
     if (!started.ok) die(`FAIL: game:start: ${started.error}`);
     await waitFor(
       () => link.state?.game.phase === 'act1_focal' && bots.every((b) => b.state?.game.phase === 'act1_focal'),
-      10000,
+      // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+      45000,
       'фаза act1_focal у ТВ и всех ботов',
     );
 
@@ -157,7 +158,8 @@ async function main(): Promise<void> {
     pausePhase = 'act1_focal';
     const pauseStart = Date.now();
     hostSocket.disconnect();
-    await waitFor(() => bots.every(hostGone), 10000, 'hostConnected=false и hostGraceEndsAt у телефонов');
+    // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+    await waitFor(() => bots.every(hostGone), 45000, 'hostConnected=false и hostGraceEndsAt у телефонов');
     console.log('ok: телефоны видят hostConnected=false и hostGraceEndsAt в будущем');
 
     // Боты отвечают во время паузы: комната жива.
@@ -169,13 +171,17 @@ async function main(): Promise<void> {
     assert(aliveAck.ok, 'комната принимает ответы без ведущего');
     await waitFor(
       () => bots.every((b) => b.state?.game.focal?.answersCount === 6),
-      10000,
+      // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+      45000,
       'все 6 ответов во время паузы',
     );
     // chaotic переподключается в паузу; ждём события resync, затем фиксируем таймер.
     await waitFor(
       () => bots.every((b) => !b.reconnectScheduled || (b.reconnected && !b.resyncPending)),
-      8000,
+      // 60с — тестовый запас на паузу машины (~15–30с): цепочка клиентских
+      // таймеров бота (600мс + 400мс + connect + resync) тоже замирает.
+      // Не длительность фазы.
+      60000,
       'chaotic переподключился и восстановил состояние во время паузы',
     );
     const endsAtPaused = bots[0].state?.game.timerEndsAt;
@@ -201,7 +207,8 @@ async function main(): Promise<void> {
     assert(reclaim.ok, 'верный токен восстановил ведущего');
     const pauseMs = Date.now() - pauseStart;
     pausePhase = null;
-    await waitFor(() => host2.states.some((x) => x.meta?.full), 10000, 'полное состояние на новом ТВ');
+    // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+    await waitFor(() => host2.states.some((x) => x.meta?.full), 45000, 'полное состояние на новом ТВ');
     const back = host2.state;
     assert(back?.hostConnected === true && back?.hostGraceEndsAt === null, 'hostConnected=true, grace снят');
     assert(back?.hostId === host2Socket.id, 'hostId обновлён на новый сокет');
@@ -212,12 +219,13 @@ async function main(): Promise<void> {
 
     // Боты молчат до конца reveal, чтобы успеть сбросить ТВ на рисовании ФХ.
     for (const b of bots) b.autoAct = false;
-    // Запас с учётом загрузки CPU: досрочное раскрытие (2с) + reveal (12с)
-    // могут растянуться, если процесс голодает по времени.
+    // Запас с учётом загрузки CPU и паузы машины (~15–30с опоздания сторожа
+    // на каждый таймер): досрочное раскрытие (2с) + reveal (12с) могут
+    // растянуться. Это тестовый запас, не длительность фазы.
     await waitFor(() => {
       const ph = host2.state?.game.phase;
       return ph !== undefined && ph !== 'act1_focal' && ph !== 'reveal';
-    }, 60000, 'раунд 2 после фокальных точек');
+    }, 120000, 'раунд 2 после фокальных точек');
     if (host2.state?.game.phase !== 'fake_artist_drawing') {
       die(`FAIL: seed не дал ФХ (раунд 2: ${host2.state?.game.phase})`);
     }
@@ -227,7 +235,8 @@ async function main(): Promise<void> {
     // --- сброс №2: во время рисования «Фальшивого художника» ---
     await waitFor(
       () => bots.every((b) => b.state?.game.phase === 'fake_artist_drawing'),
-      10000,
+      // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+      45000,
       'фаза рисования у всех ботов',
     );
     const words = bots.map((b) => b.state?.game.fakeArtist?.word);
@@ -239,7 +248,8 @@ async function main(): Promise<void> {
     pausePhase = 'fake_artist_drawing';
     const pause2Start = Date.now();
     host.socket.disconnect();
-    await waitFor(() => bots.every(hostGone), 10000, 'hostConnected=false и grace во время рисования');
+    // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+    await waitFor(() => bots.every(hostGone), 45000, 'hostConnected=false и grace во время рисования');
 
     for (const b of bots) {
       b.autoAct = true;
@@ -251,7 +261,8 @@ async function main(): Promise<void> {
     assert(drawAck.ok, 'комната принимает рисунки без ведущего');
     await waitFor(
       () => bots.every((b) => b.state?.game.fakeArtist?.drawingsCount === 6),
-      10000,
+      // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+      45000,
       'все 6 рисунков во время паузы',
     );
     const endsAtPaused2 = bots[0].state?.game.timerEndsAt;
@@ -269,7 +280,8 @@ async function main(): Promise<void> {
     assert(reclaim2.ok, 'ведущий вернулся во время рисования');
     const pause2Ms = Date.now() - pause2Start;
     pausePhase = null;
-    await waitFor(() => host3.states.some((x) => x.meta?.full), 10000, 'полное состояние на вернувшемся ТВ');
+    // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+    await waitFor(() => host3.states.some((x) => x.meta?.full), 45000, 'полное состояние на вернувшемся ТВ');
     const back2 = host3.state;
     assert(back2?.hostConnected === true && back2?.hostGraceEndsAt === null, 'hostConnected=true после второго возврата');
     assert(back2?.hostId === host3Socket.id, 'hostId снова обновлён');
@@ -277,8 +289,10 @@ async function main(): Promise<void> {
     const shift2 = (back2?.game.timerEndsAt ?? 0) - (endsAtPaused2 ?? 0);
     assert(shift2 >= pause2Ms - SHIFT_TOLERANCE_MS, `timerEndsAt сдвинут на ${shift2}ms ≥ паузы ${pause2Ms}ms (с допуском)`);
 
-    // Матч доигрывается ботами до results.
-    await waitFor(() => host3.state?.game.phase === 'results', 180000, 'results');
+    // Матч доигрывается ботами до results. 300с — тестовый запас на паузу
+    // машины (матч ~90с; 180с не хватило при заморозке в прогоне 2026-12-02),
+    // не длительность фазы.
+    await waitFor(() => host3.state?.game.phase === 'results', 300000, 'results');
     console.log('ok: матч дошёл до results после двух сбросов ТВ');
     if (!(await healthOk())) die('FAIL: health сервера не ok после матча');
 
@@ -298,7 +312,8 @@ async function main(): Promise<void> {
     });
     host3.socket.emit('room:leave');
     const logPath = path.join(recordDir, `${code}.json`);
-    await waitFor(() => closedSeen && fs.existsSync(logPath), 10000, 'room:closed и replay-лог после room:leave');
+    // Тестовый запас на паузу машины (~15–30с), не длительность фазы.
+    await waitFor(() => closedSeen && fs.existsSync(logPath), 45000, 'room:closed и replay-лог после room:leave');
     console.log('ok: явный уход ведущего закрыл комнату и записал лог');
 
     const log = JSON.parse(fs.readFileSync(logPath, 'utf8')) as {
