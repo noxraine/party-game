@@ -15,7 +15,8 @@
       "created_at": "2026-12-07T15:30:00+01:00",
       "status": "rejected",
       "round": 1,
-      "prompt_note": "decking ok; sun stayed top-right (not low): rejected as final, used as ref for sun fix"
+      "prompt_note": "decking ok; sun stayed top-right (not low): rejected as final, used as ref for sun fix",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "bg-pool-sunset-deck-r1b.png",
@@ -29,7 +30,8 @@
       "created_at": "2026-12-07T15:30:00+01:00",
       "status": "rejected",
       "round": 1,
-      "prompt_note": "sun top-right, stars remained: rejected"
+      "prompt_note": "sun top-right, stars remained: rejected",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "bg-pool-sunset-deck.png",
@@ -41,9 +43,11 @@
       "seed": 1355584458,
       "cost_usd": 0.04,
       "created_at": "2026-12-07T15:30:00+01:00",
-      "status": "raw",
+      "status": "accepted",
       "round": 2,
-      "prompt_note": "sun moved to the horizon, no stars, 5 characters intact; ref = fal CDN url of r1"
+      "prompt_note": "sun moved to the horizon, no stars, 5 characters intact; ref = fal CDN url of r1",
+      "approved": "assets/art/approved/style-test-v3d/bg-pool-sunset-deck.png",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "bg-pool-sunset-deck-r2b.png",
@@ -57,7 +61,8 @@
       "created_at": "2026-12-07T15:30:00+01:00",
       "status": "rejected",
       "round": 2,
-      "prompt_note": "sun low but two characters vanished: rejected"
+      "prompt_note": "sun low but two characters vanished: rejected",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "bg-pool-night-deck-r1.png",
@@ -71,7 +76,8 @@
       "created_at": "2026-12-07T15:30:00+01:00",
       "status": "rejected",
       "round": 1,
-      "prompt_note": "decking ok, moon without craters: used as ref for crater fix"
+      "prompt_note": "decking ok, moon without craters: used as ref for crater fix",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "bg-pool-night-deck-r1b.png",
@@ -85,7 +91,8 @@
       "created_at": "2026-12-07T15:30:00+01:00",
       "status": "rejected",
       "round": 1,
-      "prompt_note": "decking ok, moon without craters: used as ref for crater fix"
+      "prompt_note": "decking ok, moon without craters: used as ref for crater fix",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "bg-pool-night-deck-r2a.png",
@@ -99,7 +106,8 @@
       "created_at": "2026-12-07T15:30:00+01:00",
       "status": "rejected",
       "round": 2,
-      "prompt_note": "craters ok but the moon was redrawn bigger and moved onto the garland: rejected"
+      "prompt_note": "craters ok but the moon was redrawn bigger and moved onto the garland: rejected",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "bg-pool-night-deck.png",
@@ -111,9 +119,11 @@
       "seed": 1527277352,
       "cost_usd": 0.04,
       "created_at": "2026-12-07T15:30:00+01:00",
-      "status": "raw",
+      "status": "accepted",
       "round": 2,
-      "prompt_note": "moon stays in place, 3 outlined ochre craters, stars kept; ref = fal CDN url of r1b"
+      "prompt_note": "moon stays in place, 3 outlined ochre craters, stars kept; ref = fal CDN url of r1b",
+      "approved": "assets/art/approved/style-test-v3d/bg-pool-night-deck.png",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "char-fam-square.png",
@@ -125,9 +135,11 @@
       "seed": 3434068244,
       "cost_usd": 0.04,
       "created_at": "2026-12-07T15:30:00+01:00",
-      "status": "raw",
+      "status": "accepted",
       "round": 1,
-      "prompt_note": "square-head family (current), cream background"
+      "prompt_note": "square-head family (current), cream background",
+      "approved": "assets/art/approved/style-test-v3d/char-fam-square.png",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "char-fam-round.png",
@@ -139,9 +151,11 @@
       "seed": 2091649311,
       "cost_usd": 0.04,
       "created_at": "2026-12-07T15:30:00+01:00",
-      "status": "raw",
+      "status": "accepted",
       "round": 1,
-      "prompt_note": "round/drop blob family"
+      "prompt_note": "round/drop blob family",
+      "approved": "assets/art/approved/style-test-v3d/char-fam-round.png",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "char-fam-capsule-r1.png",
@@ -155,7 +169,8 @@
       "created_at": "2026-12-07T15:30:00+01:00",
       "status": "rejected",
       "round": 1,
-      "prompt_note": "came out as a square head again: rejected"
+      "prompt_note": "came out as a square head again: rejected",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "char-fam-capsule.png",
@@ -167,9 +182,11 @@
       "seed": 296575872,
       "cost_usd": 0.04,
       "created_at": "2026-12-07T15:30:00+01:00",
-      "status": "raw",
+      "status": "accepted",
       "round": 2,
-      "prompt_note": "pill/bean body; ref = fal CDN url of char-fam-square"
+      "prompt_note": "pill/bean body; ref = fal CDN url of char-fam-square",
+      "approved": "assets/art/approved/style-test-v3d/char-fam-capsule.png",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "char-fam-cube-r1.png",
@@ -183,7 +200,8 @@
       "created_at": "2026-12-07T15:30:00+01:00",
       "status": "rejected",
       "round": 1,
-      "prompt_note": "almost the same as square: rejected"
+      "prompt_note": "almost the same as square: rejected",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "char-fam-cube.png",
@@ -195,9 +213,11 @@
       "seed": 1074470291,
       "cost_usd": 0.04,
       "created_at": "2026-12-07T15:30:00+01:00",
-      "status": "raw",
+      "status": "accepted",
       "round": 2,
-      "prompt_note": "toy-block head+body; ref = fal CDN url of char-fam-square"
+      "prompt_note": "toy-block head+body; ref = fal CDN url of char-fam-square",
+      "approved": "assets/art/approved/style-test-v3d/char-fam-cube.png",
+      "review": "docs/art/reviews/style-test-v3d.md"
     },
     {
       "file": "char-fam-pershape.png",
@@ -209,9 +229,11 @@
       "seed": 3211514860,
       "cost_usd": 0.04,
       "created_at": "2026-12-07T15:30:00+01:00",
-      "status": "raw",
+      "status": "accepted",
       "round": 1,
-      "prompt_note": "4 players: circle/square/triangle/drop heads"
+      "prompt_note": "4 players: circle/square/triangle/drop heads",
+      "approved": "assets/art/approved/style-test-v3d/char-fam-pershape.png",
+      "review": "docs/art/reviews/style-test-v3d.md"
     }
   ]
 }
