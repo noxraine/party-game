@@ -42,6 +42,12 @@ def main():
     allowed |= set(pal["semantic"].values())
     allowed |= {x["hex"] for x in pal["players"]}
     allowed |= set(pal["svg"].get("extraAllowedColors", []))
+    for t in (pal.get("themes") or {}).values():
+        for k in ("surface", "panel", "text", "textMuted", "outline", "rim", "shadow"):
+            if t.get(k):
+                allowed.add(t[k])
+        allowed |= set(t.get("bands", []))
+        allowed |= set((t.get("accents") or {}).values())
     allowed = sorted({a.upper() for a in allowed})
     rgb = {a: hex_rgb(a) for a in allowed}
     maxd = pal["svg"].get("colorSnapMaxDistance", 90)

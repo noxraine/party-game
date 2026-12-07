@@ -310,6 +310,16 @@ assert(!serialFailResults[0].ok && serialFailResults[0].firstOut == null, 'seria
   bad2.textPairs.push({ fg: '#FFFFFF', bg: '#FFC900', min: 4.5, use: 'x' });
   assert(art.checkContrast(bad2).errors.length > 0, 'unreadable text pair is rejected');
 
+  // темы (время суток)
+  const themed = JSON.parse(JSON.stringify(pal));
+  themed.themes = { night: { surface: '#1B1A3A', panel: '#2B2A5C', text: '#FFF3DA', outline: '#FFF3DA', rim: null, shadow: '#000000', bands: ['#0F0E2A', '#1B1A4A', '#2A2868'],
+    textPairs: [{ fg: '#FFF3DA', bg: '#1B1A3A', min: 7, use: 'text' }], uiPairs: [{ a: '#FFF3DA', b: '#1B1A3A', min: 3, use: 'outline vs surface' }] } };
+  eq(art.checkContrast(themed).errors, [], 'good night theme passes');
+  const t2 = JSON.parse(JSON.stringify(themed)); t2.themes.night.bands[1] = t2.themes.night.bands[0];
+  assert(art.checkContrast(t2).errors.some((x) => x.includes('adjacent bands')), 'theme with identical adjacent bands fails');
+  const t3 = JSON.parse(JSON.stringify(themed)); t3.themes.night.outline = '#000000'; t3.themes.night.uiPairs = [{ a: '#000000', b: '#1B1A3A', min: 3, use: 'outline vs surface' }];
+  assert(art.checkContrast(t3).errors.some((x) => x.includes('ui contrast')), 'black outline on navy surface fails the 3:1 rule');
+
   // брифы
   const goodPrompt = 'Hard neo-brutalist flat vector illustration: thick black outline on everything, hard black shadow offset down-right with ZERO blur, solid colors, no gradients. A teal pot full of coins. No text, no logos.';
   const brief = (over = {}) => ({ batch: 'b-01', items: [{ id: 'pot-1', kind: 'pot', aspect_ratio: '1:1', count: 2, model_hint: 'recraft-v3', prompt: goodPrompt, ...over }] });

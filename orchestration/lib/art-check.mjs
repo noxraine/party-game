@@ -48,6 +48,15 @@ function lab([r, g, b]) {
 }
 export const deltaE = (a, b) => { const [p, q] = [lab(a), lab(b)]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
 
+export function themeColors(pal) {
+  const out = [];
+  for (const t of Object.values(pal.themes ?? {})) {
+    for (const k of ['surface', 'panel', 'text', 'textMuted', 'outline', 'rim', 'shadow']) if (t[k]) out.push(t[k]);
+    out.push(...(t.bands ?? []), ...Object.values(t.accents ?? {}));
+  }
+  return out;
+}
+
 export function checkContrast(pal) {
   const errors = [], warnings = [], info = [];
   for (const p of pal.textPairs) {
@@ -58,6 +67,33 @@ export function checkContrast(pal) {
   for (const p of pal.forbiddenTextPairs ?? []) {
     const r = contrastRatio(p.fg, p.bg);
     if (r >= 4.5) errors.push(`forbiddenTextPairs entry is actually readable (${r.toFixed(2)}): ${p.fg} on ${p.bg}; remove it from forbidden list`);
+  }
+  // Темы (время суток): palette.themes.{sunset,dusk,night,day}. Каждая тема со своими парами текста и UI-контрастами.
+  const themeIds = Object.keys(pal.themes ?? {});
+  for (const id of themeIds) {
+    const t = pal.themes[id];
+    const hexRe = /^#[0-9A-Fa-f]{6}$/;
+    for (const k of ['surface', 'panel', 'text', 'outline', 'shadow']) if (!hexRe.test(t[k] ?? '')) errors.push(`theme ${id}: ${k} must be #RRGGBB`);
+    if (t.rim != null && !hexRe.test(t.rim)) errors.push(`theme ${id}: rim must be #RRGGBB or null`);
+    if (!Array.isArray(t.bands) || t.bands.length < 3 || t.bands.length > 6 || !t.bands.every((b) => hexRe.test(b))) errors.push(`theme ${id}: bands must be 3..6 solid #RRGGBB steps (no gradients)`);
+    else for (let i = 1; i < t.bands.length; i++) if (t.bands[i].toUpperCase() === t.bands[i - 1].toUpperCase()) errors.push(`theme ${id}: adjacent bands ${i - 1}/${i} are identical`);
+    if (!Array.isArray(t.textPairs) || !t.textPairs.length) errors.push(`theme ${id}: textPairs required`);
+    for (const p of t.textPairs ?? []) {
+      const r = contrastRatio(p.fg, p.bg);
+      info.push(`[${id}] ${p.fg} on ${p.bg}: ${r.toFixed(1)}:1 (min ${p.min}${p.large ? ', large only' : ''}) — ${p.use}`);
+      if (r + 1e-9 < p.min) errors.push(`theme ${id}: contrast ${p.fg} on ${p.bg} = ${r.toFixed(2)} < ${p.min} (${p.use})`);
+      if (p.min < 4.5) errors.push(`theme ${id}: text pair min must be >= 4.5 (${p.fg} on ${p.bg})`);
+    }
+    for (const p of t.uiPairs ?? []) {
+      const r = contrastRatio(p.a, p.b);
+      info.push(`[${id}] ui ${p.a} vs ${p.b}: ${r.toFixed(1)}:1 (min ${p.min}) — ${p.use}`);
+      if (r + 1e-9 < p.min) errors.push(`theme ${id}: ui contrast ${p.a} vs ${p.b} = ${r.toFixed(2)} < ${p.min} (${p.use})`);
+    }
+    if (!(t.uiPairs ?? []).some((p) => /outline|rim/i.test(p.use ?? ''))) errors.push(`theme ${id}: uiPairs must include an outline/rim vs surface pair (outline-on-dark rule)`);
+    for (const pl of pal.players) {
+      const r = contrastRatio(pl.hex, t.surface);
+      if (r < 3) warnings.push(`theme ${id}: player ${pl.name} ${pl.hex} vs surface ${t.surface} = ${r.toFixed(1)}:1 < 3 (needs rim/outline)`);
+    }
   }
   const shapes = pal.players.map((p) => p.shape);
   if (new Set(shapes).size !== shapes.length) errors.push('player shapes are not unique');
@@ -138,7 +174,7 @@ export function lintSvg(svg, file, pal) {
   for (const t of pal.svg.forbiddenTags) if (new RegExp(`<${t}[\\s>/]`, 'i').test(svg)) e(`forbidden tag <${t}> (flat solid colors only)`);
   if (/\sstyle="[^"]*(blur|drop-shadow|gradient)/i.test(svg) || /\sfilter=/i.test(svg)) e('filter/blur/shadow style is forbidden');
   if (/\s(?:fill-|stroke-)?opacity="(?!1")/i.test(svg)) e('opacity < 1 is forbidden (solid colors only)');
-  const allowed = new Set([pal.paper, pal.surface, pal.ink, pal.ink2, ...Object.values(pal.semantic), ...pal.players.map((p) => p.hex), ...pal.svg.extraAllowedColors].map((c) => c.toUpperCase()));
+  const allowed = new Set([pal.paper, pal.surface, pal.ink, pal.ink2, ...Object.values(pal.semantic), ...pal.players.map((p) => p.hex), ...pal.svg.extraAllowedColors, ...themeColors(pal)].map((c) => c.toUpperCase()));
   const bad = new Set();
   for (const m of svg.matchAll(/(?:fill|stroke)="(#[0-9a-fA-F]{3,6})"/g)) {
     let c = m[1].toUpperCase();
