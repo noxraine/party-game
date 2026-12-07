@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "required": ["role", "status", "summary", "files_changed", "tests_run", "protocol_changed", "risks", "open_questions", "compaction"],
   "properties": {
-    "role": { "type": "string", "enum": ["backend-engineer", "frontend-engineer", "qa-engineer", "game-theory-analyst", "content-writer-ru"] },
+    "role": { "type": "string", "enum": ["backend-engineer", "frontend-engineer", "qa-engineer", "game-theory-analyst", "content-writer-ru", "art-director", "illustrator", "vector-artist", "ui-designer", "motion-designer", "visual-qa"] },
     "status": { "type": "string", "enum": ["done", "blocked", "escalate"], "description": "done — задача выполнена; blocked — не могу выполнить в рамках контракта (нужна информация/доступ); escalate — нужно решение человека (баланс, приватность, секреты, рассинхрон, протокол)." },
     "summary": { "type": "string", "minLength": 1, "maxLength": 2000 },
     "verdict": { "type": "string", "enum": ["confirmed", "not_reproduced", "fixed", "n/a"], "description": "Для задач-расследований: подтверждён ли баг. Для фиксов: fixed." },

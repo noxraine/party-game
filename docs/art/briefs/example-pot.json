@@ -1,0 +1,16 @@
+{
+  "batch": "example-pot",
+  "_comment": "Образец формата брифа (не для генерации): проверяется art:lint. Реальные пакеты пишет illustrator.",
+  "items": [
+    {
+      "id": "pot-normal",
+      "kind": "pot",
+      "aspect_ratio": "1:1",
+      "count": 2,
+      "model_hint": "recraft-v3",
+      "refs": ["assets/art/trial-v2/pot-normal.jpg"],
+      "prompt": "Hard neo-brutalist flat vector poster illustration: every character, object and UI shape has a thick consistent jet-black outline, plus a hard jet-black drop shadow offset down-right with ZERO blur (sticker / rubber-stamp look). Solid bright flat color fills only, no gradients, no soft shading, no airbrush, no 3D. Off-white paper background #F4F4F0. Palette only, solid fills: paper #F4F4F0, ink black #000000, sunflower yellow #FFC900, teal #23A094, lime #F1F333. A big chunky cooking pot filled solid teal, full of flat yellow coins and lime star tokens, centered. No text, no letters, no logos, no gradients, no soft or blurry shadows, no Gumroad logo.",
+      "notes": "P0. Ожидаем 1 принятый из 2."
+    }
+  ]
+}

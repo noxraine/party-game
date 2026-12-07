@@ -56,6 +56,62 @@
       "maxWallTime": "15m",
       "maxToolCalls": 40,
       "checks": ["typecheck", "build"]
+    },
+    "art-director": {
+      "_comment": "Креативный отдел. Библия, палитра, стайлгайд, чек-листы, шаблоны ревью. Картинки НЕ смотрит (Qwen не видит изображений): приёмку по картинке делает оркестратор по чек-листу art-director.",
+      "active": true,
+      "write": ["docs/art/*.md", "docs/art/palette.json", "docs/art/styleguide/**", "docs/art/reviews/**"],
+      "shell": true,
+      "maxWallTime": "15m",
+      "maxToolCalls": 50,
+      "checks": ["art:lint", "art:contrast"]
+    },
+    "illustrator": {
+      "_comment": "Пишет промпт-спеки и пакетные манифесты генерации (JSON). Сам НЕ генерирует: API генерации вызывает оркестратор (fal MCP). Результаты кладёт в assets/art/raw оркестратор.",
+      "active": true,
+      "write": ["docs/art/briefs/**", "docs/art/prompts/**"],
+      "shell": true,
+      "maxWallTime": "15m",
+      "maxToolCalls": 40,
+      "checks": ["art:lint"]
+    },
+    "vector-artist": {
+      "_comment": "Готовит docs/art/vector/manifest.json (src из assets/art/approved, dst в assets/art/svg, preset), запускает локальный art:vectorize (vtracer), чистит SVG текстовыми правками.",
+      "active": true,
+      "write": ["docs/art/vector/**", "assets/art/svg/**"],
+      "shell": true,
+      "maxWallTime": "15m",
+      "maxToolCalls": 50,
+      "checks": ["art:vectorize"]
+    },
+    "ui-designer": {
+      "_comment": "До этапа интеграции только спеки и статические HTML-макеты в docs/art/ui/**. Клиентские пути открываются флагом задачи allow_integration: true (после мёржа механики объявлений); тогда обязательны typecheck и build.",
+      "active": true,
+      "write": ["docs/art/ui/**"],
+      "integrationWrite": ["client-host/src/styles/**", "client-host/src/tokens/**", "client-player/src/styles/**", "client-player/src/tokens/**"],
+      "shell": true,
+      "maxWallTime": "15m",
+      "maxToolCalls": 60,
+      "checks": ["art:contrast", "art:lint"]
+    },
+    "motion-designer": {
+      "_comment": "Спеки движения, ключевые кадры JSON, CSS/SVG-анимации в assets/art/motion/**. Код в client-*/src/motion/** только с allow_integration: true.",
+      "active": true,
+      "write": ["docs/art/motion/**", "assets/art/motion/**"],
+      "integrationWrite": ["client-host/src/motion/**", "client-player/src/motion/**"],
+      "shell": true,
+      "maxWallTime": "15m",
+      "maxToolCalls": 50,
+      "checks": ["art:lint"]
+    },
+    "visual-qa": {
+      "_comment": "Локальные проверки без сети: контраст, дальтонизм, вес ассетов, SVG-lint, скриншоты статических макетов headless Chrome из tests/visual/*.mjs. Скриншоты экранов клиентов на этапе интеграции.",
+      "active": true,
+      "write": ["tests/visual/**", "docs/art/visual-qa/**"],
+      "shell": true,
+      "maxWallTime": "15m",
+      "maxToolCalls": 60,
+      "checks": ["art:contrast", "art:lint"]
     }
   }
 }
