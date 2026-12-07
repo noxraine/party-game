@@ -212,6 +212,25 @@ export function lintSvg(svg, file, pal) {
   return errors;
 }
 
+// ---------- UI mockups (html/css) ----------
+// Градиент — только небо (селектор или переменная с "sky"); без blur/filter/размытых теней/opacity<1; rim отвергнут (t53u).
+export function lintUiCss(text, file) {
+  const errs = [];
+  const e = (m) => errs.push(`${file}: ${m}`);
+  let sel = '';
+  text.split('\n').forEach((line, i) => {
+    const at = `line ${i + 1}`;
+    if (/[{]/.test(line)) sel = line.split('{')[0];
+    if (/(linear|radial|conic)-gradient\s*\(/i.test(line) && !(/sky/i.test(sel) || /--sky/i.test(line) || /\.sky|sky-/i.test(line))) e(`${at}: gradient outside the sky (only .sky / --sky-gradient may use gradients)`);
+    if (/\bblur\s*\(|\bfilter\s*:|backdrop-filter/i.test(line)) e(`${at}: blur/filter is forbidden`);
+    const sh = /box-shadow\s*:\s*(?:inset\s+)?(-?[\d.]+)(?:px|rem)?\s+(-?[\d.]+)(?:px|rem)?\s+([\d.]+)(?:px|rem)\b/i.exec(line);
+    if (sh && parseFloat(sh[3]) !== 0) e(`${at}: box-shadow with blur radius ${sh[3]} is forbidden (hard offset only)`);
+    if (/\bopacity\s*:\s*(0?\.\d+|0)\s*[;}]/i.test(line)) e(`${at}: opacity < 1 is forbidden`);
+    if (/\brim\b/i.test(line) && !/отверг/i.test(line)) e(`${at}: "rim" is rejected by the owner (t53u): black outline only`);
+  });
+  return errs;
+}
+
 function walk(dir, ext, out = []) {
   if (!fs.existsSync(dir)) return out;
   for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -229,6 +248,7 @@ function runLint() {
   for (const f of walk(path.join(ROOT, 'docs/art/briefs'), '.json')) { n++; try { errors.push(...lintBrief(JSON.parse(fs.readFileSync(f, 'utf8')), rel(f))); } catch (x) { errors.push(`${rel(f)}: ${x.message}`); } }
   for (const f of walk(path.join(ROOT, 'assets/art/raw'), 'manifest.json')) { n++; try { errors.push(...lintManifest(JSON.parse(fs.readFileSync(f, 'utf8')), rel(f))); } catch (x) { errors.push(`${rel(f)}: ${x.message}`); } }
   for (const f of walk(path.join(ROOT, 'assets/art/svg'), '.svg')) { n++; errors.push(...lintSvg(fs.readFileSync(f, 'utf8'), rel(f), pal)); }
+  for (const ext of ['.html', '.css']) for (const f of walk(path.join(ROOT, 'docs/art/ui/mockups'), ext)) { n++; errors.push(...lintUiCss(fs.readFileSync(f, 'utf8'), rel(f))); }
   console.log(`art:lint scanned ${n} files`);
   return errors;
 }

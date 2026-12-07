@@ -340,6 +340,15 @@ assert(!serialFailResults[0].ok && serialFailResults[0].firstOut == null, 'seria
   assert(art.lintBrief(brief({ prompt: goodPrompt + ' In the Gumroad logo style.' }), 't').some((x) => x.includes('Gumroad')), 'brief requesting Gumroad logo fails');
   assert(art.lintBrief(brief({ refs: ['../secret.png'] }), 't').length > 0, 'brief refs outside assets/art fail');
 
+
+  // UI mockups: gradient only for the sky, no blur/rim/opacity
+  eq(art.lintUiCss('.sky{\n  background: linear-gradient(to bottom, #000, #fff);\n}\n.btn{ box-shadow: 4px 4px 0 0 #000; opacity:1; }', 'm.css'), [], 'sky gradient + hard shadow pass');
+  assert(art.lintUiCss('.card{\n background: linear-gradient(#000,#fff);\n}', 'm.css').length > 0, 'UI gradient outside sky fails');
+  assert(art.lintUiCss('.btn{ box-shadow: 4px 4px 8px #000; }', 'm.css').length > 0, 'blurred shadow fails');
+  assert(art.lintUiCss('.x{ opacity: .5; }', 'm.css').length > 0, 'opacity<1 fails');
+  assert(art.lintUiCss('.x{ border:3px solid var(--rim); }', 'm.css').length > 0, 'rim fails');
+  eq(art.lintUiCss('/* rim отвергнут */', 'm.css'), [], 'rim rejected note passes');
+
   // SVG
   const goodSvg = '<svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h10v10z" fill="#FFC900" stroke="#000000"/><path d="M1 1h2v2z" fill="#000000"/></svg>';
   eq(art.lintSvg(goodSvg, 'a.svg', pal), [], 'flat palette SVG passes');
