@@ -3,7 +3,6 @@ id: art-review-style-test-v3b
 role: art-director
 allowed_paths:
   - docs/art/reviews/**
-  - assets/art/raw/style-test-v3b/manifest.json
 allow_shared: false
 allow_balance: false
 checks:
@@ -12,7 +11,7 @@ checks:
 
 ## Цель
 
-Оформить приёмку пакета `style-test-v3b` в `docs/art/reviews/style-test-v3b.md` (по образцу `docs/art/reviews/style-test-v3.md`) и проставить статусы в `assets/art/raw/style-test-v3b/manifest.json`. Утверждённые копии уже лежат в `assets/art/approved/style-test-v3b/`. Ты картинки не видишь — вердикты ниже это визуальная оценка оркестратора; оформи их как есть, ничего не додумывая.
+Оформить приёмку пакета `style-test-v3b` в `docs/art/reviews/style-test-v3b.md` (по образцу `docs/art/reviews/style-test-v3.md`). Утверждённые копии уже лежат в `assets/art/approved/style-test-v3b/`. Ты картинки не видишь — вердикты ниже это визуальная оценка оркестратора; оформи их как есть, ничего не додумывая.
 
 Решения владельца t53u: градиент только в небе; кремового rim нет, только чёрный контур; читаемость на тёмном — яркие плиты-стикеры (правило B библии v3.1).
 
@@ -39,4 +38,4 @@ checks:
 
 ## Манифест
 
-Для записей `assets/art/raw/style-test-v3b/manifest.json`: `accepted` для принятых (в том числе условных), `rejected` для `pot-explosion-night-norim-v1.png`; для принятых поле `approved_path` = `assets/art/approved/style-test-v3b/<file>` (без `-v1` для взрыва — это принятый раунд 2) и `review` = `docs/art/reviews/style-test-v3b.md`. Если схема манифеста требует других полей — посмотри существующий манифест `assets/art/raw/style-test-v3/manifest.json` и повтори его формат.
+Манифест не трогай: статусы проставит оркестратор после твоего ревью.
