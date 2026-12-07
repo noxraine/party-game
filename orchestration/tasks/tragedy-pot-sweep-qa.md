@@ -9,6 +9,8 @@ allow_balance: false
 checks:
   - typecheck
   - tests/balance/pot-margin-sweep-run.ts
+  - tests/balance/balance-aware-check-run.ts
+  - tests/balance/pot-limit-blind-check-run.ts
 max_wall_time: 35m
 max_tool_calls: 100
 max_turns: 60
@@ -54,3 +56,11 @@ max_turns: 60
 `docs/balance/sim/pot-margin-sweep.csv` (строка на матч×кандидат допустимо, если объём разумный; иначе агрегат)
 и `docs/balance/sim/pot-margin-sweep.json` (summary по всем кандидатам + список кандидатов, где выполнены все три sampled-критерия, по каждому пулу).
 Раннер печатает в конце короткую таблицу лучших кандидатов и `POT MARGIN SWEEP DONE`. Детерминированность: повторный запуск даёт тот же JSON.
+
+## Устаревшие раннеры (найдено предыдущим воркером)
+
+`tests/balance/pot-limit-nonlinear-run.ts` (и импортирующие его `balance-aware-check-run.ts`, `pot-limit-blind-check-run.ts`)
+сравнивают сумму запросов с L0 и держат эталоны старой механики t39u (47.0/60.4/65.0, 95.6) — под t40u они упадут.
+Не подгоняй эталоны. Переведи их в справочный режим: пересчёт sanity — против `pot` движка; эталоны t39u печатать как
+«справочно, старая механика (сумма vs L0)», без падения; явная пометка в шапке файла, что актуальный раннер — `pot-margin-sweep-run.ts`.
+Добавь `tests/balance/balance-aware-check-run.ts` в проверки этой задачи и убедись, что он зелёный.
