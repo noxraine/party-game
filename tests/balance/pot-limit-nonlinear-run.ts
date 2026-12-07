@@ -1,3 +1,9 @@
+// СПРАВОЧНЫЙ РЕЖИМ (t40u). Актуальный раннер котла — pot-margin-sweep-run.ts
+// (подбор TRAGEDY_POT_MARGIN / TRAGEDY_POT_MIN, «котёл с запасом»). Этот файл
+// оставлен для сравнения со старой механикой t39u: взрыв здесь считается как
+// сумма запросов vs L0 (а не vs pot движка). Эталоны t39u печатаются справочно
+// и НЕ валят прогон; sanity-пересчёт сверяется с pot движка (t40u).
+//
 // Раннер исследования нелинейного лимита котла (balance-pot-limit-nonlinear).
 // Запуск: node orchestration/lib/check.mjs tests/balance/pot-limit-nonlinear-run.ts
 //
@@ -108,6 +114,7 @@ interface MatchRecord {
   strategies: string;
   gap: number;
   totalRequests: number;
+  pot: number;
   explodedCurrent: boolean;
   limits: Record<string, number>;
   explodedByCandidate: Record<string, boolean>;
@@ -209,6 +216,7 @@ function playMatch(seed: number, n: number, opening: Opening, types: BalanceStra
     fireUntil(() => room(r.code).game.phase === 'results', 'results');
     const state = room(r.code);
     const totalRequests = state.game.tragedy?.totalRequests ?? 0;
+    const pot = state.game.tragedy?.pot ?? 0;
     const explodedCurrent = state.game.tragedy?.exploded === true;
     const limits: Record<string, number> = {};
     const explodedByCandidate: Record<string, boolean> = {};
@@ -219,7 +227,7 @@ function playMatch(seed: number, n: number, opening: Opening, types: BalanceStra
     }
     return {
       seed, n, opening, composition, strategies: types.join(','),
-      gap, totalRequests, explodedCurrent, limits, explodedByCandidate,
+      gap, totalRequests, pot, explodedCurrent, limits, explodedByCandidate,
     };
   } finally {
     destroySimRoom(r.code);
@@ -255,13 +263,16 @@ function main(): void {
     setFlow('manual');
   }
 
-  // Sanity: пересчёт 'current' обязан совпадать с флагом движка в каждом матче
-  // (та же формула, тот же gap, totalRequests уже с учётом double_request).
-  const recomputeMismatches = records.filter((r) => r.explodedCurrent !== r.explodedByCandidate.current);
+  // Sanity (t40u): флаг движка обязан совпадать с пересчётом против pot движка
+  // (totalRequests === 0 || totalRequests > pot; total уже с учётом double_request).
+  // Кандидатные формулы ниже (сумма vs L0) — справочная старая механика, не sanity.
+  const recomputeMismatches = records.filter(
+    (r) => r.explodedCurrent !== (r.totalRequests === 0 || r.totalRequests > r.pot),
+  );
   for (const r of recomputeMismatches.slice(0, 3)) {
     console.error(
       `RECOMPUTE MISMATCH: seed=${r.seed} n=${r.n} opening=${r.opening} ` +
-        `engine=${r.explodedCurrent} recompute=${r.explodedByCandidate.current} gap=${r.gap} total=${r.totalRequests}`,
+        `engine=${r.explodedCurrent} recomputeVsPot=${r.totalRequests === 0 || r.totalRequests > r.pot} pot=${r.pot} total=${r.totalRequests}`,
     );
   }
 
@@ -359,10 +370,12 @@ function main(): void {
 
   const json = {
     study: 'pot-limit-nonlinear',
+    referenceMode: true,
+    referenceNote: 'Справочно, старая механика (сумма vs L0). Актуальный раннер — pot-margin-sweep-run.ts. Эталоны t39u не enforced; sanity — против pot движка (t40u).',
     botPosition: BOT_POSITION,
-    blindReferenceEnforced: !POSITION_AWARE,
-    awareBaselinesEnforced: POSITION_AWARE,
-    baselinesDecision: 't39u (а)+(в): aware — ДИ Вальда, fixed без цели 50–70%',
+    blindReferenceEnforced: false,
+    awareBaselinesEnforced: false,
+    baselinesDecision: 't39u (а)+(в): справочно, без падения; актуальный подбор — pot-margin-sweep-run.ts',
     baseSeed: BASE_SEED,
     seeds: seedList,
     openings: [...OPENINGS],
@@ -401,15 +414,11 @@ function main(): void {
   }
   fs.writeFileSync(jsonPath, JSON.stringify(json, null, 2) + '\n');
 
-  console.log(`\nBot position mode: ${BOT_POSITION}`);
-  if (POSITION_AWARE) {
-    console.log('Эталоны aware (t39u, (а)+(в)): регрессия и дизайн-диапазон проверяются через 95% ДИ Вальда.');
-    console.log('fixed N=8 — стресс-тест, справочный эталон 95.6%, не дизайн-цель: диапазон 50–70% не применяется.');
-  }
-  console.log(`\nCalibration fixed N=8: ${(fixedShare * 100).toFixed(1)}% (expected ~${(FIXED_EXPECTED * 100).toFixed(1)}%, ok=${calibrationOk})`);
+  console.log(`\nBot position mode: ${BOT_POSITION} (СПРАВОЧНЫЙ режим, старая механика сумма vs L0; актуальный раннер — pot-margin-sweep-run.ts)`);
+  console.log(`\nСправочно fixed N=8: ${(fixedShare * 100).toFixed(1)}% (эталон t39u ~${(FIXED_EXPECTED * 100).toFixed(1)}%, в ДИ=${calibrationOk})`);
   for (const c of sampledChecks) {
     const ci = 'ci95' in c ? `, CI95 [${(c.ci95[0] * 100).toFixed(1)}; ${(c.ci95[1] * 100).toFixed(1)}]` : '';
-    console.log(`Sampled ${c.key} current: ${(c.share * 100).toFixed(1)}% (expected ~${(c.expected * 100).toFixed(1)}%${ci}, ok=${c.ok})`);
+    console.log(`Справочно sampled ${c.key}: ${(c.share * 100).toFixed(1)}% (эталон t39u ~${(c.expected * 100).toFixed(1)}%${ci}, ok=${c.ok})`);
   }
   for (const [key, ss] of Object.entries(summary)) {
     console.log(`\n${key} (${ss.matches} matches, gap mean=${ss.gapMean.toFixed(1)}, total mean=${ss.totalMean.toFixed(1)}):`);
@@ -419,27 +428,18 @@ function main(): void {
     }
   }
   console.log(`\nArtifacts: ${OUT_DIR}/pot-limit-nonlinear.{csv,json} (${records.length} matches, ${Date.now() - t0}ms)`);
+  // Sanity против pot движка (t40u) — единственная жёсткая проверка.
   if (recomputeMismatches.length > 0) {
-    console.error(`CURRENT RECOMPUTE MISMATCH in ${recomputeMismatches.length}/${records.length} matches`);
+    console.error(`CURRENT RECOMPUTE MISMATCH (vs pot) in ${recomputeMismatches.length}/${records.length} matches`);
     process.exit(1);
   }
-  if (!calibrationOk) {
-    console.error(
-      POSITION_AWARE
-        ? 'AWARE CALIBRATION MISMATCH — эталон fixed N=8 95.6% вне 95% ДИ Вальда (t39u)'
-        : 'CALIBRATION MISMATCH — investigate before trusting candidate results',
-    );
-    process.exit(1);
-  }
-  if (!sampledOk) {
-    console.error(
-      POSITION_AWARE
-        ? 'AWARE SAMPLED MISMATCH — регрессия к эталону или весь ДИ вне дизайн-диапазона (t39u)'
-        : 'SAMPLED CURRENT SHARE MISMATCH — детерминированные доли разошлись с исследованием',
-    );
-    process.exit(1);
-  }
-  console.log('POT-LIMIT NONLINEAR RUN PASSED');
+  // Эталоны t39u — справочно, старая механика (сумма vs L0), без падения.
+  console.log(
+    `Справочно, старая механика (сумма vs L0), эталоны t39u: fixed N=8 ${(fixedShare * 100).toFixed(1)}% ` +
+      `(эталон ~${(FIXED_EXPECTED * 100).toFixed(1)}%, в ДИ=${calibrationOk}); sampled ok=${sampledOk}. ` +
+      'Актуальный подбор котла — pot-margin-sweep-run.ts.',
+  );
+  console.log('POT-LIMIT NONLINEAR RUN PASSED (reference mode)');
 }
 
 try {

@@ -1,4 +1,4 @@
-// Бот-игрок для сокет-тестов: стратегии greedy/cooperator/random/chaotic,
+// Бот-игрок для сокет-тестов: стратегии greedy/cooperator/random/chaotic/pot-aware,
 // SyncTracker с маркером DESYNC, проверки приватности на каждом room:state.
 // Вынесено из tests/bots/bot-match.ts; поведение по умолчанию не изменилось.
 import type { Socket } from 'socket.io-client';
@@ -7,7 +7,7 @@ import { checkPrivacy } from './privacy';
 import { activeNow, connect, die, emit, mulberry32, wait, PNG } from './net';
 import { tragedyDeclare, tragedyRequest, type BotPosition } from '../balance/strategies';
 
-export type Strategy = 'greedy' | 'cooperator' | 'random' | 'chaotic';
+export type Strategy = 'greedy' | 'cooperator' | 'random' | 'chaotic' | 'pot-aware';
 
 export class Bot {
   socket!: Socket;
@@ -30,6 +30,12 @@ export class Bot {
   // Позиция с экрана tragedy_position: приходит только этому игроку и только
   // в этой фазе, запоминается для declare/request. Чужих данных не хранит.
   tragedyPosition?: BotPosition;
+  // Публичный котёл и своё объявление со стадии reveal (t40u) — для request.
+  tragedyPot: number | null = null;
+  tragedyDeclaration: number | null = null;
+  // Ключ стадии declare, на которой объявление уже отправлено: повтор сервер
+  // отклоняет, после переподключения не шлём второй раз.
+  declareSentKey = '';
   rng: () => number;
 
   constructor(
@@ -62,6 +68,8 @@ export class Bot {
     this.inspect?.(s, meta);
     if (s.game.phase === 'tragedy_position') {
       this.tragedyPosition = s.game.tragedy?.position;
+      this.tragedyPot = null;
+      this.tragedyDeclaration = null;
     }
     if (this.autoAct) this.act(s);
   }
@@ -85,7 +93,8 @@ export class Bot {
     const me = s.players.find((p) => p.id === this.playerId);
     const others = s.players.filter((p) => p.id !== this.playerId);
     const greedy = this.strategy === 'greedy';
-    const coop = this.strategy === 'cooperator';
+    // pot-aware вне трагедии ведёт себя как кооператор (саботаж — только в запросе).
+    const coop = this.strategy === 'cooperator' || this.strategy === 'pot-aware';
     const randish = this.strategy === 'random' || this.strategy === 'chaotic';
 
     switch (g.phase) {
@@ -152,16 +161,29 @@ export class Bot {
       }
       case 'act3_tragedy': {
         // Поведение как в симуляции (tests/balance/strategies.ts): chaotic
-        // бросает как random; без позиции — старое поведение, тот же rng.
+        // бросает как random; порядок бросков rng — объявление, потом запрос.
         const bal = this.strategy === 'chaotic' ? 'random' : this.strategy;
         const n = s.players.length;
-        const share =
-          g.tragedy?.stage === 'declare'
-            ? tragedyDeclare(bal, this.rng, n, this.tragedyPosition)
-            : tragedyRequest(bal, this.rng, n, undefined, this.tragedyPosition);
-        if (g.tragedy?.stage === 'declare') {
-          this.send('tragedy:declare', { share });
-        } else {
+        const stage = g.tragedy?.stage;
+        if (stage === 'declare') {
+          // Объявление фиксируется один раз: повторный room:state или
+          // переподключение не должны слать второе (сервер его отклонит).
+          if (this.declareSentKey !== key) {
+            this.declareSentKey = key;
+            this.send('tragedy:declare', { share: tragedyDeclare(bal, this.rng, n, this.tragedyPosition) });
+          }
+        } else if (stage === 'reveal') {
+          // Reveal: ничего не шлём, запоминаем публичный котёл и своё объявление.
+          this.tragedyPot = g.tragedy?.pot ?? null;
+          this.tragedyDeclaration =
+            g.tragedy?.declarations.find((d) => d.playerId === this.playerId)?.share ?? null;
+        } else if (stage === 'request') {
+          const pot = this.tragedyPot ?? g.tragedy?.pot ?? 0;
+          const myDeclaration =
+            this.tragedyDeclaration ??
+            g.tragedy?.declarations.find((d) => d.playerId === this.playerId)?.share ??
+            0;
+          const share = tragedyRequest(bal, this.rng, n, undefined, this.tragedyPosition, { pot, myDeclaration });
           this.send('tragedy:request', { share });
           if (me?.artifact === 'soul_gaze' && others[0]) {
             this.send('tragedy:peek', { targetId: others[0].id });

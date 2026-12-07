@@ -216,13 +216,15 @@
     "two-sneak",
     "two-greedy-two-sneak",
     "leader-protect",
-    "zero-plus-sneak"
+    "zero-plus-sneak",
+    "pot-aware",
+    "two-pot-aware"
   ],
   "starts": [
     "equal",
     "leader20"
   ],
-  "runs": 11400,
+  "runs": 13800,
   "explodeFrequency": {
     "all-zero": 1,
     "fair": 0,
@@ -232,6 +234,8 @@
     "two-greedy-two-sneak": 1,
     "leader-protect": 1,
     "zero-plus-sneak": 0,
+    "pot-aware": 0,
+    "two-pot-aware": 0,
     "all-zero-shield_chaos": 1,
     "greedy-shield_chaos": 1,
     "sneak-shield_chaos": 1,
@@ -272,10 +276,10 @@
       "detail": "double_request удваивает effective"
     },
     {
-      "id": "declarations-cheap-talk",
+      "id": "declarations-form-pot",
       "kind": "code",
       "status": "pass",
-      "detail": "объявления 0 vs 100 при одинаковых запросах и сиде дают идентичный исход"
+      "detail": "t40u: объявления формируют котёл — при одинаковых запросах (4×40=160) объявления 0 vs 100 меняют pot (MIN=100 vs L0=180) и exploded (взрыв vs невзрыв), limit (L0) не меняется"
     }
   ],
   "verdict": "pass"

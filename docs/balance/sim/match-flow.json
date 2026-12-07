@@ -229,7 +229,7 @@
     "profit-sharing": 200
   },
   "layer": "B",
-  "explodeFrequency": 0.956,
+  "explodeFrequency": 0.977,
   "thresholds": [
     {
       "id": "match-reaches-results",

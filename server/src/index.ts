@@ -86,6 +86,14 @@ function viewFor(room: Room, socket: GameSocket): Room {
   const hidePositionBanks = room.game.phase === 'tragedy_position';
   const position =
     viewerId === undefined ? undefined : tragedy.getPositionFor(room.code, viewerId);
+  // Своё зафиксированное объявление на стадии declare — только самому игроку.
+  // Чужие значения до reveal не приходят никому (в общем состоянии их нет).
+  const myDeclaration =
+    viewerId !== undefined &&
+    room.game.phase === 'act3_tragedy' &&
+    room.game.tragedy?.stage === 'declare'
+      ? tragedy.getMyDeclaration(room.code, viewerId)
+      : undefined;
   return {
     ...room,
     players: room.players.map((p) => {
@@ -118,11 +126,12 @@ function viewFor(room: Room, socket: GameSocket): Room {
           ? { ...room.game.profit, dictatorId: viewerId }
           : room.game.profit,
       tragedy:
-        room.game.tragedy && (seePulse || position)
+        room.game.tragedy && (seePulse || position || myDeclaration !== undefined)
           ? {
               ...room.game.tragedy,
               ...(seePulse ? { requestSum: tragedy.getRequestSum(room.code) } : {}),
               ...(position ? { position } : {}),
+              ...(myDeclaration !== undefined ? { myDeclaration } : {}),
             }
           : room.game.tragedy,
     },

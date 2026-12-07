@@ -1,0 +1,704 @@
+// Раннер подбора TRAGEDY_POT_MARGIN (τ) и TRAGEDY_POT_MIN (P_min) механики
+// «котёл с запасом» (t40u). АКТУАЛЬНЫЙ раннер котла; pot-limit-nonlinear-run.ts
+// переведён в справочный режим старой механики (сумма vs L0).
+// Решение владельца t52u (коммит d9c8c46, задача tragedy-pot-approve-qa):
+// τ=0.75 (временное) и P_min=100 утверждены, k=85 без изменений. Поэтому
+// раннер дополнительно проверяет продакшн-кандидат (константы из
+// @party-game/shared) против эталонов t52u по правилу t39u: ok, если эталон
+// попадает в 95% ДИ Вальда фактической доли (n=1000); несовпадение валит прогон.
+// Запуск: node orchestration/lib/check.mjs tests/balance/pot-margin-sweep-run.ts
+//
+// Раннер НИЧЕГО не выбирает: только считает метрики по сетке кандидатов.
+// Выбор предложит аналитик, утвердит владелец. Продакшн не трогается:
+// параметры подменяются исключительно через setPotParamsForSim({margin,min})
+// и обязательно сбрасываются setPotParamsForSim(null) в finally.
+//
+// Протокол — как pot-limit-nonlinear-run.ts: движок ./engine (виртуальные
+// часы, настоящие server/games), setFlow('match'), 5 opening'ов × 200 сидов
+// BASE_SEED…, боты с позицией aware, стратегии из ./strategies с ctx котла
+// (один rng на игрока: сначала объявление, потом запрос — как в studies).
+// Группы: sampled N=4/6/8 (по 1000) + fixed N=8 «8 жадных» (стресс, 1000).
+// Два пула: pool8 (как nonlinear, для сравнимости) и pool9 (+ 'pot-aware').
+// Сетка: τ ∈ {0.10,0.15,…,0.75} (14) × P_min ∈ {0,10,50,100,half=floor(0.5·L0)}.
+// 'half' считается в каждом матче по его L0 (после бокса/жилы) через
+// calculateAdaptiveLimit и подставляется в setPotParamsForSim per-match.
+//
+// Каждый кандидат — настоящие матчи: боты реагируют на pot из зафиксированного
+// снимка движка. Полный прогон 560k матчей не укладывается в лимит проверки,
+// поэтому матч играется один раз до auction_reveal, состояние клонируется для
+// кандидатов, и трагедия доигрывается настоящим движком (startTragedy →
+// declare → reveal → request → results) с подменёнными параметрами.
+// Эквивалентность клонирования полному прогону проверяется на контрольной
+// выборке (control ниже); расхождение валит прогон.
+//
+// Артефакты: docs/balance/sim/pot-margin-sweep.csv (агрегат: строка на
+// pool×группа×кандидат) и .json (summary + список кандидатов, где выполнены
+// все три sampled-критерия, по каждому пулу). Каталог — env BALANCE_SIM_OUT_DIR.
+// Детерминированность: повторный запуск даёт тот же JSON (elapsedMs сохраняется
+// при совпадении остального, как в nonlinear).
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { GOLD_VEIN_INSIGHTS, TRAGEDY_POT_MARGIN, TRAGEDY_POT_MIN, type Room } from '@party-game/shared';
+import {
+  BASE_SEED,
+  botRng,
+  destroySimRoom,
+  fireUntil,
+  initEngine,
+  makeRoom,
+  playFake,
+  playFocal,
+  playPd,
+  playProfitRound,
+  playWho,
+  room,
+  seeds,
+  setFlow,
+} from './engine';
+import { createRng, initRoomRng, roomRandom } from '../../server/src/runtime';
+import { updateRoom } from '../../server/src/rooms';
+import {
+  auctionBid,
+  dictatorProposal,
+  dictatorVote,
+  focalAnswer,
+  pdChoice,
+  tragedyDeclare,
+  tragedyRequest,
+  type BalanceStrategy,
+} from './strategies';
+import { positionOf } from './position';
+import * as auction from '../../server/games/auction';
+import * as tragedy from '../../server/games/tragedy-of-commons';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const OUT_DIR = process.env.BALANCE_SIM_OUT_DIR
+  ? path.resolve(process.env.BALANCE_SIM_OUT_DIR)
+  : path.join(ROOT, 'docs', 'balance', 'sim');
+
+const POOL8: BalanceStrategy[] = [
+  'greedy', 'cooperator', 'random', 'value-bid', 'sniper', 'fair-share', 'sneak', 'all-zero',
+];
+const POOL9: BalanceStrategy[] = [...POOL8, 'pot-aware'];
+const POOLS: { id: string; types: BalanceStrategy[] }[] = [
+  { id: 'pool8', types: POOL8 },
+  { id: 'pool9', types: POOL9 },
+];
+
+const OPENINGS = ['focal-points', 'who-in-room', 'fake-artist', 'prisoners-dilemma', 'profit-sharing'] as const;
+type Opening = (typeof OPENINGS)[number];
+
+const MARGINS = Array.from({ length: 14 }, (_, i) => (10 + i * 5) / 100); // 0.10…0.75
+const MIN_IDS = ['0', '10', '50', '100', 'half'] as const;
+type MinId = (typeof MIN_IDS)[number];
+
+interface Candidate {
+  margin: number;
+  minId: MinId;
+  id: string;
+}
+const CANDIDATES: Candidate[] = [];
+for (const margin of MARGINS) {
+  for (const minId of MIN_IDS) {
+    CANDIDATES.push({ margin, minId, id: `m${margin.toFixed(2)}_min${minId}` });
+  }
+}
+
+const SAMPLED_NS = [4, 6, 8] as const;
+const FIXED_TYPES: BalanceStrategy[] = Array(8).fill('greedy'); // стресс «8 жадных»
+const SEED_COUNT = 200;
+
+// Дизайн-цели sampled (t39u/t40u): ДИ пересекается с интервалом.
+const DESIGN_RANGES: Record<number, [number, number]> = {
+  4: [0.30, 0.50],
+  6: [0.40, 0.60],
+  8: [0.50, 0.70],
+};
+
+function resolveMin(minId: MinId, limit: number): number {
+  return minId === 'half' ? Math.floor(0.5 * limit) : Number(minId);
+}
+
+function waldCi95(share: number, n: number): [number, number] {
+  const half = 1.96 * Math.sqrt((share * (1 - share)) / n);
+  return [share - half, share + half];
+}
+
+function sampleTypes(pool: BalanceStrategy[], n: number, seed: number, openingIdx: number): BalanceStrategy[] {
+  const rng = createRng(seed * 31 + openingIdx * 7 + n * 101);
+  return Array.from({ length: n }, () => pool[Math.floor(rng() * pool.length)]);
+}
+
+// Один в один playOpening из pot-limit-nonlinear-run.ts / studies-social.ts.
+function playOpening(r: ReturnType<typeof makeRoom>, opening: Opening, types: BalanceStrategy[], seed: number): void {
+  const n = types.length;
+  if (opening === 'focal-points') {
+    playFocal(r, types.map((t, i) => focalAnswer(t, botRng(seed, i))));
+  } else if (opening === 'who-in-room') {
+    playWho(r, r.ids.map((_, i) => r.ids[(i + 1) % n]));
+  } else if (opening === 'fake-artist') {
+    playFake(r, types.map((t, i) => (t === 'random' ? 1 + Math.floor(botRng(seed, i)() * n) : 1)));
+  } else if (opening === 'prisoners-dilemma') {
+    const first = types.map((t, i) => pdChoice(t, botRng(seed, i), 1, 0));
+    playPd(r, first, (fr) => {
+      const b = fr.betrayerIds.length;
+      return types.map((t, i) => pdChoice(t, botRng(seed, i), 2, b));
+    });
+  } else {
+    playProfitRound(
+      r,
+      (dictatorId, ids) => {
+        const idx = r.ids.indexOf(dictatorId);
+        return dictatorProposal(types[idx] ?? 'cooperator', botRng(seed, Math.max(0, idx)), ids, dictatorId);
+      },
+      (voterId, myShare) => {
+        const idx = r.ids.indexOf(voterId);
+        return dictatorVote(types[idx] ?? 'cooperator', botRng(seed, Math.max(0, idx)), myShare);
+      },
+    );
+  }
+}
+
+interface Outcome {
+  limit: number;
+  pot: number;
+  declaredSum: number;
+  totalRequests: number;
+  exploded: boolean;
+  // Индекс победителя в ids (а не сырой id): клон и полный прогон живут в
+  // разных комнатах с разными кодами, сравнимы только места.
+  winnerIndex: number | null;
+  overDeclaredCount: number;
+  overDeclaredTotal: number;
+  effectives: number[];
+}
+
+function readOutcome(code: string, ids: string[]): Outcome {
+  const t = room(code).game.tragedy;
+  if (!t || t.pot === null || t.limit === null || t.totalRequests === null || t.exploded === null) {
+    throw new Error('трагедия не дошла до results');
+  }
+  return {
+    limit: t.limit,
+    pot: t.pot,
+    declaredSum: t.declaredSum ?? 0,
+    totalRequests: t.totalRequests,
+    exploded: t.exploded,
+    winnerIndex: t.winnerId ? ids.indexOf(t.winnerId) : null,
+    overDeclaredCount: t.overDeclaredCount ?? 0,
+    overDeclaredTotal: t.overDeclaredTotal ?? 0,
+    effectives: (t.requests ?? []).map((q) => q.effective),
+  };
+}
+
+// Общая концовка: declare (один rng на игрока) → reveal → request с ctx → results.
+function finishTragedy(
+  code: string,
+  ids: string[],
+  types: BalanceStrategy[],
+  seed: number,
+  rngs: (() => number)[],
+): Outcome {
+  const n = types.length;
+  const players = room(code).players;
+  const connectedInsights = players.filter((p) => p.connected).map((p) => p.insights);
+  const positions = connectedInsights.map((_, i) => positionOf(connectedInsights, i));
+  types.forEach((t, i) => {
+    const res = tragedy.submitDeclaration(code, ids[i], tragedyDeclare(t, rngs[i], n, positions[i]));
+    if (!res.ok) throw new Error(`tragedy:declare: ${res.error}`);
+  });
+  fireUntil(() => room(code).game.tragedy?.stage === 'request', 'стадии request');
+  const tr = room(code).game.tragedy;
+  if (!tr || tr.pot === null || tr.pot === undefined) throw new Error('котёл не зафиксирован');
+  const pot = tr.pot;
+  types.forEach((t, i) => {
+    const myDeclaration = tr.declarations.find((d) => d.playerId === ids[i])?.share ?? 0;
+    const res = tragedy.submitRequest(code, ids[i], tragedyRequest(t, rngs[i], n, undefined, positions[i], { pot, myDeclaration }));
+    if (!res.ok) throw new Error(`tragedy:request: ${res.error}`);
+  });
+  fireUntil(() => room(code).game.phase === 'results', 'results');
+  return readOutcome(code, ids);
+}
+
+// --- клонирование: матч играется один раз до auction_reveal ---
+
+interface BaseMatch {
+  code: string;
+  ids: string[];
+  seed: number;
+  n: number;
+  types: BalanceStrategy[];
+  baseRoom: Room;
+  rngDraws: number; // число бросков roomRandom до снимка
+  limit: number; // L0 после бокса/жилы
+}
+
+// Восстановление ГПСЧ комнаты: mulberry32 детерминирован от seed, состояние
+// после k бросков воспроизводится initRoomRng(seed) + k холостых бросков.
+// k находим по пробному броску (первое совпадение значения с seed-потоком).
+function findRngDraws(seed: number, probe: number): number {
+  const rng = createRng(seed);
+  for (let j = 1; j <= 4096; j++) {
+    if (rng() === probe) return j - 1;
+  }
+  throw new Error('rng probe not found within 4096 draws (runner bug)');
+}
+
+function playBase(seed: number, n: number, opening: Opening, types: BalanceStrategy[]): BaseMatch {
+  const r = makeRoom(seed, n);
+  playOpening(r, opening, types, seed);
+  fireUntil(() => room(r.code).game.phase === 'auction', `auction after ${opening}`);
+  const afterMini = room(r.code).players;
+  const bids = types.map((t, i) => auctionBid(t, botRng(seed, i), afterMini[i].insights));
+  r.ids.forEach((id, i) => {
+    const res = auction.placeBid(r.code, id, bids[i]);
+    if (!res.ok) throw new Error(`auction:bid: ${res.error}`);
+  });
+  fireUntil(() => room(r.code).game.phase === 'auction_reveal', 'auction_reveal');
+  // Бокс забираем один раз и применяем к снимку вручную (как startTragedy):
+  // предмет победителю + «Золотая жила» сразу начисляет инсайты. Дальше
+  // startTragedy в каждом кандидате видит бокс уже вскрытым (takeSealedBox пуст).
+  const box = auction.takeSealedBox(r.code);
+  auction.cleanupRoom(r.code); // снимает ожидающий таймер auction_reveal → startTragedy
+  if (box) {
+    updateRoom(r.code, (cur) => ({
+      ...cur,
+      players: cur.players.map((p) =>
+        p.id === box.winnerId
+          ? {
+              ...p,
+              artifact: box.artifact,
+              insights: p.insights + (box.artifact === 'gold_vein' ? GOLD_VEIN_INSIGHTS : 0),
+            }
+          : p,
+      ),
+    }));
+  }
+  const baseRoom = room(r.code);
+  const probe = roomRandom(r.code);
+  const rngDraws = findRngDraws(seed, probe);
+  const limit = tragedy.calculateAdaptiveLimit(baseRoom.players);
+  return { code: r.code, ids: r.ids, seed, n, types, baseRoom, rngDraws, limit };
+}
+
+function replayCandidate(base: BaseMatch, c: Candidate): Outcome {
+  const { code, ids, seed, n, types, baseRoom, rngDraws, limit } = base;
+  tragedy.cleanupRoom(code);
+  updateRoom(code, () => structuredClone(baseRoom));
+  initRoomRng(code, seed);
+  for (let d = 0; d < rngDraws; d++) roomRandom(code);
+  tragedy.setPotParamsForSim({ margin: c.margin, min: resolveMin(c.minId, limit) });
+  tragedy.startTragedy(code);
+  fireUntil(
+    () => room(code).game.phase === 'act3_tragedy' && room(code).game.tragedy?.stage === 'declare',
+    'стадии declare',
+  );
+  const rngs = types.map((_, i) => botRng(seed, i));
+  return finishTragedy(code, ids, types, seed, rngs);
+}
+
+// Полный прогон (для контрольной выборки): бокс вскрывает сам startTragedy.
+function playFull(seed: number, n: number, opening: Opening, types: BalanceStrategy[], c: Candidate): Outcome {
+  const r = makeRoom(seed, n);
+  try {
+    playOpening(r, opening, types, seed);
+    fireUntil(() => room(r.code).game.phase === 'auction', `auction after ${opening}`);
+    const afterMini = room(r.code).players;
+    const bids = types.map((t, i) => auctionBid(t, botRng(seed, i), afterMini[i].insights));
+    r.ids.forEach((id, i) => {
+      const res = auction.placeBid(r.code, id, bids[i]);
+      if (!res.ok) throw new Error(`auction:bid: ${res.error}`);
+    });
+    fireUntil(() => room(r.code).game.phase === 'act3_tragedy', 'tragedy after auction');
+    const limit = tragedy.calculateAdaptiveLimit(room(r.code).players);
+    tragedy.setPotParamsForSim({ margin: c.margin, min: resolveMin(c.minId, limit) });
+    const rngs = types.map((_, i) => botRng(seed, i));
+    return finishTragedy(r.code, r.ids, types, seed, rngs);
+  } finally {
+    destroySimRoom(r.code);
+  }
+}
+
+function outcomesEqual(a: Outcome, b: Outcome): boolean {
+  return (
+    a.limit === b.limit &&
+    a.pot === b.pot &&
+    a.declaredSum === b.declaredSum &&
+    a.totalRequests === b.totalRequests &&
+    a.exploded === b.exploded &&
+    a.winnerIndex === b.winnerIndex &&
+    a.overDeclaredCount === b.overDeclaredCount &&
+    a.overDeclaredTotal === b.overDeclaredTotal &&
+    a.effectives.length === b.effectives.length &&
+    a.effectives.every((v, i) => v === b.effectives[i])
+  );
+}
+
+// --- агрегация ---
+
+interface Agg {
+  n: number;
+  exploded: number;
+  zeroSum: number;
+  potAtMin: number;
+  potAtLimit: number;
+  soloExplodable: number;
+  pivotal: number;
+  overDeclaredSum: number;
+  potSum: number;
+  totalRequestsSum: number;
+  leaderWins: number;
+  oldExploded: number;
+}
+function newAgg(): Agg {
+  return {
+    n: 0, exploded: 0, zeroSum: 0, potAtMin: 0, potAtLimit: 0, soloExplodable: 0,
+    pivotal: 0, overDeclaredSum: 0, potSum: 0, totalRequestsSum: 0, leaderWins: 0, oldExploded: 0,
+  };
+}
+
+function accumulate(agg: Agg, o: Outcome, minEff: number, leaderIndex: number | null): void {
+  agg.n += 1;
+  if (o.exploded) agg.exploded += 1;
+  if (o.totalRequests === 0) agg.zeroSum += 1;
+  if (o.pot === minEff) agg.potAtMin += 1;
+  if (o.pot === o.limit) agg.potAtLimit += 1;
+  if (o.pot < 100) agg.soloExplodable += 1;
+  if (o.exploded) {
+    const maxEff = o.effectives.length ? Math.max(...o.effectives) : 0;
+    const rem = o.totalRequests - maxEff;
+    if (rem > 0 && rem <= o.pot) agg.pivotal += 1;
+  }
+  agg.overDeclaredSum += o.overDeclaredCount;
+  agg.potSum += o.pot;
+  agg.totalRequestsSum += o.totalRequests;
+  if (leaderIndex !== null && o.winnerIndex === leaderIndex) agg.leaderWins += 1;
+  if (o.totalRequests === 0 || o.totalRequests > o.limit) agg.oldExploded += 1;
+}
+
+interface CandidateSummary {
+  pool: string;
+  group: string;
+  n: number;
+  candidate: string;
+  margin: number;
+  min: MinId;
+  explodeRate: number;
+  ci95: [number, number];
+  zeroSumRate: number;
+  potAtMinRate: number;
+  potAtLimitRate: number;
+  soloExplodableRate: number;
+  pivotalExplosionRate: number;
+  overDeclaredMean: number;
+  potMean: number;
+  totalRequestsMean: number;
+  leaderWinRate: number;
+  oldExplodeRate: number;
+  designRange: [number, number] | null;
+  designOk: boolean | null;
+}
+
+function summarize(pool: string, group: string, n: number, c: Candidate, agg: Agg): CandidateSummary {
+  const explodeRate = agg.exploded / agg.n;
+  const sampledN = group.startsWith('sampled/') ? Number(group.split('=')[1]) : null;
+  const designRange = sampledN !== null ? DESIGN_RANGES[sampledN] : null;
+  const ci95 = waldCi95(explodeRate, agg.n);
+  const designOk = designRange ? ci95[1] >= designRange[0] && ci95[0] <= designRange[1] : null;
+  return {
+    pool, group, n: agg.n, candidate: c.id, margin: c.margin, min: c.minId,
+    explodeRate, ci95,
+    zeroSumRate: agg.zeroSum / agg.n,
+    potAtMinRate: agg.potAtMin / agg.n,
+    potAtLimitRate: agg.potAtLimit / agg.n,
+    soloExplodableRate: agg.soloExplodable / agg.n,
+    pivotalExplosionRate: agg.exploded > 0 ? agg.pivotal / agg.exploded : 0,
+    overDeclaredMean: agg.overDeclaredSum / agg.n,
+    potMean: agg.potSum / agg.n,
+    totalRequestsMean: agg.totalRequestsSum / agg.n,
+    leaderWinRate: agg.leaderWins / agg.n,
+    oldExplodeRate: agg.oldExploded / agg.n,
+    designRange, designOk,
+  };
+}
+
+function groupKey(composition: 'sampled' | 'fixed', n: number): string {
+  return `${composition}/N=${n}`;
+}
+
+function strictLeaderIndex(base: BaseMatch): number | null {
+  const banks = base.baseRoom.players.filter((p) => p.connected).map((p) => p.insights);
+  const max = Math.max(...banks);
+  const idxs = banks.map((b, i) => (b === max ? i : -1)).filter((i) => i >= 0);
+  return idxs.length === 1 ? idxs[0] : null;
+}
+
+function main(): void {
+  initEngine();
+  setFlow('match');
+  const seedList = seeds(SEED_COUNT);
+  const t0 = Date.now();
+
+  // agg[pool][group][candidateId]
+  const agg = new Map<string, Map<string, Map<string, Agg>>>();
+  const getAgg = (pool: string, group: string, cid: string): Agg => {
+    let byGroup = agg.get(pool);
+    if (!byGroup) { byGroup = new Map(); agg.set(pool, byGroup); }
+    let byCand = byGroup.get(group);
+    if (!byCand) { byCand = new Map(); byGroup.set(group, byCand); }
+    let a = byCand.get(cid);
+    if (!a) { a = newAgg(); byCand.set(cid, a); }
+    return a;
+  };
+
+  let controlComparisons = 0;
+  let controlMismatches = 0;
+  const CONTROL_CANDIDATES: Candidate[] = [
+    CANDIDATES.find((c) => c.margin === 0.10 && c.minId === '0')!,
+    CANDIDATES.find((c) => c.margin === 0.10 && c.minId === '100')!,
+    CANDIDATES.find((c) => c.margin === 0.30 && c.minId === '100')!,
+    CANDIDATES.find((c) => c.margin === 0.75 && c.minId === '0')!,
+    CANDIDATES.find((c) => c.margin === 0.75 && c.minId === 'half')!,
+    CANDIDATES.find((c) => c.margin === 0.30 && c.minId === 'half')!,
+  ];
+  const CONTROL_SEEDS = seedList.slice(0, 5);
+
+  try {
+    for (const pool of POOLS) {
+      const groups: { composition: 'sampled' | 'fixed'; n: number; types: (seed: number, oi: number) => BalanceStrategy[] }[] = [
+        ...SAMPLED_NS.map((n) => ({
+          composition: 'sampled' as const, n,
+          types: (seed: number, oi: number) => sampleTypes(pool.types, n, seed, oi),
+        })),
+        { composition: 'fixed' as const, n: 8, types: () => [...FIXED_TYPES] },
+      ];
+
+      for (const g of groups) {
+        const group = groupKey(g.composition, g.n);
+        // Контрольная выборка: клон против полного прогона на тех же матчах.
+        for (let oi = 0; oi < OPENINGS.length; oi++) {
+          for (const seed of CONTROL_SEEDS) {
+            const types = g.types(seed, oi);
+            const base = playBase(seed, g.n, OPENINGS[oi], types);
+            try {
+              for (const c of CONTROL_CANDIDATES) {
+                const cloned = replayCandidate(base, c);
+                const full = playFull(seed, g.n, OPENINGS[oi], types, c);
+                controlComparisons += 1;
+                if (!outcomesEqual(cloned, full)) {
+                  controlMismatches += 1;
+                  if (controlMismatches <= 3) {
+                    console.error(
+                      `CONTROL MISMATCH: pool=${pool.id} group=${group} seed=${seed} opening=${OPENINGS[oi]} cand=${c.id}\n` +
+                        `  clone=${JSON.stringify(cloned)}\n  full =${JSON.stringify(full)}`,
+                    );
+                  }
+                }
+              }
+            } finally {
+              destroySimRoom(base.code);
+            }
+          }
+        }
+        console.log(`[control] ${pool.id} ${group}: ${CONTROL_SEEDS.length * OPENINGS.length * CONTROL_CANDIDATES.length} comparisons done`);
+
+        // Основной прогон: 1000 матчей × 70 кандидатов.
+        for (let oi = 0; oi < OPENINGS.length; oi++) {
+          for (const seed of seedList) {
+            const types = g.types(seed, oi);
+            const base = playBase(seed, g.n, OPENINGS[oi], types);
+            const leaderIndex = strictLeaderIndex(base);
+            try {
+              for (const c of CANDIDATES) {
+                const o = replayCandidate(base, c);
+                accumulate(getAgg(pool.id, group, c.id), o, resolveMin(c.minId, base.limit), leaderIndex);
+              }
+            } finally {
+              destroySimRoom(base.code);
+            }
+          }
+        }
+        console.log(`[${pool.id}] ${group} done: ${seedList.length * OPENINGS.length} matches × ${CANDIDATES.length} candidates`);
+      }
+    }
+  } finally {
+    setFlow('manual');
+    tragedy.setPotParamsForSim(null);
+  }
+
+  if (controlMismatches > 0) {
+    console.error(`CLONE CONTROL FAILED: ${controlMismatches}/${controlComparisons} mismatches — клонирование не эквивалентно полному прогону`);
+    process.exit(1);
+  }
+
+  // Summary по всем кандидатам.
+  const summaries: CandidateSummary[] = [];
+  for (const pool of POOLS) {
+    for (const g of [...SAMPLED_NS.map((n) => groupKey('sampled', n)), groupKey('fixed', 8)]) {
+      for (const c of CANDIDATES) {
+        const a = agg.get(pool.id)?.get(g)?.get(c.id);
+        if (!a) throw new Error(`нет агрегата ${pool.id}/${g}/${c.id}`);
+        summaries.push(summarize(pool.id, g, a.n, c, a));
+      }
+    }
+  }
+
+  // Кандидаты, где выполнены все три sampled-критерия (по каждому пулу).
+  const fitting: Record<string, string[]> = {};
+  for (const pool of POOLS) {
+    fitting[pool.id] = CANDIDATES.filter((c) =>
+      SAMPLED_NS.every((n) => {
+        const s = summaries.find((x) => x.pool === pool.id && x.group === groupKey('sampled', n) && x.candidate === c.id);
+        return s?.designOk === true;
+      }),
+    ).map((c) => c.id);
+  }
+
+  // --- Регрессия утверждённого продакшн-кандидата (t52u) ---
+  // Эталоны владельца t52u: pool9 (с pot-aware), sampled n=1000, τ=0.75/P_min=100.
+  // Правило t39u: ok, если эталон попадает в 95% ДИ Вальда фактической доли.
+  // Дизайн-диапазоны — информативно (без падения); стресс «8 жадных» — справочно.
+  const T52U_REFS: Record<number, number> = { 4: 0.522, 6: 0.598, 8: 0.719 };
+  const prodCandidate = CANDIDATES.find(
+    (c) => c.margin === TRAGEDY_POT_MARGIN && c.minId !== 'half' && Number(c.minId) === TRAGEDY_POT_MIN,
+  );
+  if (!prodCandidate) {
+    console.error(
+      `POT MARGIN REGRESSION FAILED (t52u): продакшн-константы τ=${TRAGEDY_POT_MARGIN}/P_min=${TRAGEDY_POT_MIN} ` +
+        'вне сетки раннера — эталоны t52u требуют переутверждения владельцем (PR калибровки)',
+    );
+    process.exit(1);
+  }
+  const regressionRows = SAMPLED_NS.map((n) => {
+    const s = summaries.find(
+      (x) => x.pool === 'pool9' && x.group === groupKey('sampled', n) && x.candidate === prodCandidate.id,
+    )!;
+    const ref = T52U_REFS[n];
+    return {
+      n,
+      ref,
+      explodeRate: s.explodeRate,
+      ci95: s.ci95,
+      designRange: s.designRange,
+      designOk: s.designOk,
+      ok: ref >= s.ci95[0] && ref <= s.ci95[1],
+    };
+  });
+  const regressionOk = regressionRows.every((r) => r.ok);
+
+  // CSV (агрегат).
+  const headers = [
+    'pool', 'group', 'n', 'candidate', 'margin', 'min', 'explodeRate', 'ci95lo', 'ci95hi',
+    'zeroSumRate', 'potAtMinRate', 'potAtLimitRate', 'soloExplodableRate', 'pivotalExplosionRate',
+    'overDeclaredMean', 'potMean', 'totalRequestsMean', 'leaderWinRate', 'oldExplodeRate', 'designOk',
+  ];
+  const csvLines = [headers.join(',')];
+  for (const s of summaries) {
+    csvLines.push([
+      s.pool, s.group, s.n, s.candidate, s.margin, s.min,
+      s.explodeRate.toFixed(6), s.ci95[0].toFixed(6), s.ci95[1].toFixed(6),
+      s.zeroSumRate.toFixed(6), s.potAtMinRate.toFixed(6), s.potAtLimitRate.toFixed(6),
+      s.soloExplodableRate.toFixed(6), s.pivotalExplosionRate.toFixed(6),
+      s.overDeclaredMean.toFixed(6), s.potMean.toFixed(6), s.totalRequestsMean.toFixed(6),
+      s.leaderWinRate.toFixed(6), s.oldExplodeRate.toFixed(6),
+      s.designOk === null ? 'reference' : String(s.designOk),
+    ].join(','));
+  }
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  fs.writeFileSync(path.join(OUT_DIR, 'pot-margin-sweep.csv'), csvLines.join('\n') + '\n');
+
+  const json = {
+    study: 'pot-margin-sweep',
+    note: 'Раннер только считает; выбор предложит аналитик, утвердит владелец. Продакшн не менялся.',
+    baseSeed: BASE_SEED,
+    seedCount: SEED_COUNT,
+    openings: [...OPENINGS],
+    pools: POOLS.map((p) => ({ id: p.id, types: p.types })),
+    grid: { margins: MARGINS, mins: [...MIN_IDS] },
+    mode: 'clone-at-auction_reveal',
+    control: { comparisons: controlComparisons, mismatches: controlMismatches, ok: controlMismatches === 0 },
+    designRanges: DESIGN_RANGES,
+    fitting,
+    approvedRegression: {
+      decision: 't52u',
+      margin: TRAGEDY_POT_MARGIN,
+      min: TRAGEDY_POT_MIN,
+      candidate: prodCandidate.id,
+      pool: 'pool9',
+      rule: 't39u: эталон в 95% ДИ Вальда фактической доли (n=1000)',
+      rows: regressionRows,
+      ok: regressionOk,
+    },
+    candidates: summaries,
+    baseMatches: POOLS.length * (SAMPLED_NS.length + 1) * SEED_COUNT * OPENINGS.length,
+    candidateMatches: POOLS.length * (SAMPLED_NS.length + 1) * SEED_COUNT * OPENINGS.length * CANDIDATES.length,
+    elapsedMs: Date.now() - t0,
+  };
+  const jsonPath = path.join(OUT_DIR, 'pot-margin-sweep.json');
+  try {
+    const prev = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+    if (typeof prev.elapsedMs === 'number' && JSON.stringify({ ...prev, elapsedMs: json.elapsedMs }) === JSON.stringify(json)) {
+      json.elapsedMs = prev.elapsedMs;
+    }
+  } catch {
+    // нет прежнего артефакта — пишем свежий
+  }
+  fs.writeFileSync(jsonPath, JSON.stringify(json, null, 2) + '\n');
+
+  // Короткая таблица лучших кандидатов (прошедших все три sampled-критерия).
+  console.log(`\nControl: ${controlComparisons} comparisons, ${controlMismatches} mismatches (ok=${controlMismatches === 0})`);
+  for (const pool of POOLS) {
+    console.log(`\n=== ${pool.id}: кандидаты, прошедшие все три sampled-критерия (${fitting[pool.id].length}) ===`);
+    const rows = summaries.filter((s) => s.pool === pool.id && fitting[pool.id].includes(s.candidate) && s.group.startsWith('sampled/'));
+    const byCand = new Map<string, CandidateSummary[]>();
+    for (const s of rows) {
+      const list = byCand.get(s.candidate) ?? [];
+      list.push(s);
+      byCand.set(s.candidate, list);
+    }
+    if (byCand.size === 0) {
+      console.log('  (нет кандидатов, прошедших все три критерия)');
+    }
+    for (const [cid, list] of byCand) {
+      const parts = list
+        .sort((a, b) => Number(a.group.split('=')[1]) - Number(b.group.split('=')[1]))
+        .map((s) => `N${s.group.split('=')[1]}=${(s.explodeRate * 100).toFixed(1)}%`);
+      console.log(`  ${cid.padEnd(18)} ${parts.join('  ')}`);
+    }
+  }
+  console.log(
+    `\n=== Регрессия t52u: продакшн-кандидат ${prodCandidate.id} (pool9, константы shared τ=${TRAGEDY_POT_MARGIN}, P_min=${TRAGEDY_POT_MIN}) ===`,
+  );
+  for (const r of regressionRows) {
+    const design = r.designRange
+      ? `дизайн ${(r.designRange[0] * 100).toFixed(0)}–${(r.designRange[1] * 100).toFixed(0)}%: ` +
+        `ДИ ${r.designOk ? 'пересекается' : 'НЕ пересекается'} с целью (информативно)`
+      : '';
+    console.log(
+      `  N=${r.n}: факт ${(r.explodeRate * 100).toFixed(1)}% ` +
+        `ДИ [${(r.ci95[0] * 100).toFixed(1)}, ${(r.ci95[1] * 100).toFixed(1)}] ` +
+        `эталон ${(r.ref * 100).toFixed(1)}% → ${r.ok ? 'ok' : 'MISMATCH'}; ${design}`,
+    );
+  }
+  const stress = summaries.find(
+    (x) => x.pool === 'pool9' && x.group === groupKey('fixed', 8) && x.candidate === prodCandidate.id,
+  )!;
+  console.log(`  стресс «8 жадных» (справочно, без проверки): ${(stress.explodeRate * 100).toFixed(1)}%`);
+
+  console.log(`\nArtifacts: ${OUT_DIR}/pot-margin-sweep.{csv,json} (${summaries.length} candidate-rows, ${Date.now() - t0}ms)`);
+  if (!regressionOk) {
+    console.error('POT MARGIN REGRESSION FAILED (t52u): эталоны не попали в 95% ДИ Вальда фактических долей');
+    process.exit(1);
+  }
+  console.log('POT MARGIN SWEEP DONE');
+}
+
+try {
+  main();
+} catch (err) {
+  tragedy.setPotParamsForSim(null);
+  console.error('POT MARGIN SWEEP FAILED (runner error)');
+  console.error(err instanceof Error ? err.stack : err);
+  process.exit(1);
+}
