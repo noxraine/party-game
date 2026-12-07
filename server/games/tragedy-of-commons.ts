@@ -14,6 +14,9 @@ import {
   TRAGEDY_DECLARE_DURATION_MS,
   TRAGEDY_EARLY_DELAY_MS,
   TRAGEDY_POSITION_DURATION_MS,
+  TRAGEDY_POT_MARGIN,
+  TRAGEDY_POT_MIN,
+  TRAGEDY_POT_REVEAL_DURATION_MS,
   TRAGEDY_REQUEST_DURATION_MS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
@@ -29,10 +32,35 @@ export interface FinalePlayer {
   readonly effectiveRequest: number;
 }
 
+// Участник снимка declare → reveal: только подключённые в момент фиксации,
+// в порядке room.players. declaration — сырая доля (null = не подал).
+export interface PotEntry {
+  readonly playerId: string;
+  readonly insights: number;
+  readonly hasDoubleRequest: boolean;
+  readonly declaration: number | null;
+}
+
+export interface PotCalculation {
+  readonly limit: number;
+  readonly pot: number;
+  readonly sum: number;
+  readonly declarations: readonly TragedyDeclaration[];
+}
+
 const declarations = new Map<string, Map<string, number>>();
 const requests = new Map<string, Map<string, number>>();
+const potSnapshots = new Map<string, PotCalculation>();
 const peekUsed = new Set<string>();
 const stageTimers = new Map<string, TimerHandle>();
+
+let potParamsOverride: { margin: number; min: number } | null = null;
+
+// Только для tests/balance: переопределяет margin/min котла для симуляций
+// (null = константы из shared). В продакшн-пути не вызывается.
+export function setPotParamsForSim(params: { margin: number; min: number } | null): void {
+  potParamsOverride = params;
+}
 
 function clearTimer(code: string): void {
   const timer = stageTimers.get(code);
@@ -44,18 +72,51 @@ export function cleanupRoom(code: string): void {
   clearTimer(code);
   declarations.delete(code);
   requests.delete(code);
+  potSnapshots.delete(code);
   peekUsed.delete(code);
 }
 
-export function calculateAdaptiveLimit(players: readonly Player[]): number {
-  const connected = players.filter((p) => p.connected);
-  if (connected.length === 0) return 0;
-  const insights = connected.map((p) => p.insights);
+function adaptiveLimitFromInsights(insights: readonly number[]): number {
+  if (insights.length === 0) return 0;
   const gap = Math.max(...insights) - Math.min(...insights);
   return (
-    POT_LIMIT_SQRT_COEFF * Math.sqrt(connected.length) +
+    POT_LIMIT_SQRT_COEFF * Math.sqrt(insights.length) +
     gap * POT_LIMIT_GAP_FACTOR
   );
+}
+
+export function calculateAdaptiveLimit(players: readonly Player[]): number {
+  return adaptiveLimitFromInsights(
+    players.filter((p) => p.connected).map((p) => p.insights),
+  );
+}
+
+// Чистая функция снимка (без часов и случайности): L0 = 85·√N + gap/2,
+// S = Σ эффективных объявлений (не подавшим — справедливая доля floor(L0/N),
+// double_request удваивает поданное объявление, но не дефолт),
+// pot = clamp(floor((1+margin)·S), min, L0). Порядок суммирования — порядок
+// entries (room.players). Если min > L0 — котёл = L0.
+export function calculatePot(
+  snapshot: readonly PotEntry[],
+  params?: { margin: number; min: number },
+): PotCalculation {
+  const { margin, min } = params ?? { margin: TRAGEDY_POT_MARGIN, min: TRAGEDY_POT_MIN };
+  const limit = adaptiveLimitFromInsights(snapshot.map((e) => e.insights));
+  const fairShare = snapshot.length > 0 ? Math.floor(limit / snapshot.length) : 0;
+  const listed: TragedyDeclaration[] = [];
+  let sum = 0;
+  for (const entry of snapshot) {
+    const defaulted = entry.declaration === null;
+    const share = entry.declaration ?? fairShare;
+    sum += defaulted ? share : entry.hasDoubleRequest ? share * 2 : share;
+    listed.push(
+      defaulted
+        ? { playerId: entry.playerId, share, defaulted: true }
+        : { playerId: entry.playerId, share },
+    );
+  }
+  const pot = Math.min(limit, Math.max(min, Math.floor((1 + margin) * sum)));
+  return { limit, pot, sum, declarations: listed };
 }
 
 function pickRandom<T>(code: string, items: readonly T[]): T {
@@ -66,12 +127,12 @@ export function determineWinner(
   code: string,
   players: readonly FinalePlayer[],
   totalRequests: number,
-  limit: number,
+  pot: number,
 ): string | null {
   if (players.length === 0) return null;
   // Все промолчали (сумма запросов 0) — котёл взрывается, победителя нет.
   if (totalRequests === 0) return null;
-  if (totalRequests <= limit) {
+  if (totalRequests <= pot) {
     const maxCapital = Math.max(...players.map((p) => p.capital));
     return pickRandom(code, players.filter((p) => p.capital === maxCapital)).id;
   }
@@ -100,6 +161,7 @@ export function startTragedy(code: string): Room | undefined {
   clearTimer(code);
   declarations.set(code, new Map());
   requests.set(code, new Map());
+  potSnapshots.delete(code);
   peekUsed.delete(code);
   // Вскрытие бокса: предмет достаётся победителю аукциона, «Золотая жила»
   // сразу и перманентно начисляет инсайты — до расчёта капитала и лимита.
@@ -131,13 +193,18 @@ export function startTragedy(code: string): Room | undefined {
         stage: 'position',
         totalPlayers: connected.length,
         declarations: [],
+        declaredCount: 0,
         requestsCount: 0,
         limit: null,
+        pot: null,
+        declaredSum: null,
         totalRequests: null,
         exploded: null,
         winnerId: null,
         requests: null,
         legacyTransfers: null,
+        overDeclaredCount: null,
+        overDeclaredTotal: null,
       },
     },
   }));
@@ -168,7 +235,7 @@ function beginDeclareStage(code: string): void {
   }
   clearTimer(code);
   const now = getClock().now();
-  stageTimers.set(code, getClock().setTimer(code, () => beginRequestStage(code), TRAGEDY_DECLARE_DURATION_MS));
+  stageTimers.set(code, getClock().setTimer(code, () => beginRevealStage(code), TRAGEDY_DECLARE_DURATION_MS));
   updateRoom(code, (r) => ({
     ...r,
     game: {
@@ -196,16 +263,17 @@ export function submitDeclaration(code: string, playerId: string, raw: number): 
   if (!room.players.some((p) => p.id === playerId)) {
     return { ok: false, error: 'Игрок не в комнате' };
   }
-  const share = clampShare(raw);
-  if (share === null) return { ok: false, error: 'Некорректная доля' };
-
   const roomDeclarations = declarations.get(code);
   if (!roomDeclarations) return { ok: false, error: 'Акт не активен' };
+  // Одна кнопка: объявление фиксируется один раз, перезаписи нет.
+  if (roomDeclarations.has(playerId)) {
+    return { ok: false, error: 'Объявление уже зафиксировано' };
+  }
+  const share = clampShare(raw);
+  if (share === null) return { ok: false, error: 'Некорректная доля' };
   roomDeclarations.set(playerId, share);
 
-  const listed: TragedyDeclaration[] = [...roomDeclarations.entries()].map(
-    ([pid, value]) => ({ playerId: pid, share: value }),
-  );
+  // Значения скрыты до reveal: в общее состояние идёт только счётчик.
   updateRoom(code, (r) =>
     r.game.tragedy
       ? {
@@ -213,7 +281,7 @@ export function submitDeclaration(code: string, playerId: string, raw: number): 
           game: {
             ...r.game,
             serverTime: getClock().now(),
-            tragedy: { ...r.game.tragedy, declarations: listed },
+            tragedy: { ...r.game.tragedy, declaredCount: roomDeclarations.size },
           },
         }
       : r,
@@ -222,9 +290,55 @@ export function submitDeclaration(code: string, playerId: string, raw: number): 
   return { ok: true };
 }
 
-function beginRequestStage(code: string): void {
+// Своё зафиксированное объявление для viewFor игрока (стадия declare).
+export function getMyDeclaration(code: string, playerId: string): number | undefined {
+  return declarations.get(code)?.get(playerId);
+}
+
+// Фиксация снимка declare → reveal: только подключённые в этот момент,
+// в порядке room.players. Котёл дальше не пересчитывается.
+function beginRevealStage(code: string): void {
   const room = getRoom(code);
   if (!room || room.game.phase !== 'act3_tragedy' || room.game.tragedy?.stage !== 'declare') {
+    return;
+  }
+  clearTimer(code);
+  const roomDeclarations = declarations.get(code) ?? new Map<string, number>();
+  const entries: PotEntry[] = room.players
+    .filter((p) => p.connected)
+    .map((p) => ({
+      playerId: p.id,
+      insights: p.insights,
+      hasDoubleRequest: p.artifact === 'double_request',
+      declaration: roomDeclarations.get(p.id) ?? null,
+    }));
+  const snapshot = calculatePot(entries, potParamsOverride ?? undefined);
+  potSnapshots.set(code, snapshot);
+  const now = getClock().now();
+  stageTimers.set(code, getClock().setTimer(code, () => beginRequestStage(code), TRAGEDY_POT_REVEAL_DURATION_MS));
+  updateRoom(code, (r) => ({
+    ...r,
+    game: {
+      ...r.game,
+      timerEndsAt: now + TRAGEDY_POT_REVEAL_DURATION_MS,
+      serverTime: now,
+      tragedy: r.game.tragedy
+        ? {
+            ...r.game.tragedy,
+            stage: 'reveal',
+            declarations: snapshot.declarations,
+            limit: snapshot.limit,
+            pot: snapshot.pot,
+            declaredSum: snapshot.sum,
+          }
+        : null,
+    },
+  }));
+}
+
+function beginRequestStage(code: string): void {
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'act3_tragedy' || room.game.tragedy?.stage !== 'reveal') {
     return;
   }
   clearTimer(code);
@@ -276,6 +390,8 @@ function maybeEarlyAdvance(code: string): void {
   const room = getRoom(code);
   if (!room || room.game.phase !== 'act3_tragedy' || !room.game.tragedy) return;
   const stage = room.game.tragedy.stage;
+  // reveal не пропускается досрочно.
+  if (stage !== 'declare' && stage !== 'request') return;
   const submitted = stage === 'declare' ? declarations.get(code) : requests.get(code);
   if (!submitted) return;
   const connected = room.players.filter((p) => p.connected);
@@ -287,7 +403,7 @@ function maybeEarlyAdvance(code: string): void {
     return;
   }
   clearTimer(code);
-  const advance = stage === 'declare' ? beginRequestStage : resolve;
+  const advance = stage === 'declare' ? beginRevealStage : resolve;
   stageTimers.set(code, getClock().setTimer(code, () => advance(code), TRAGEDY_EARLY_DELAY_MS));
   const endsAt = getClock().now() + TRAGEDY_EARLY_DELAY_MS;
   updateRoom(code, (r) => ({
@@ -329,7 +445,13 @@ export function peekRequest(code: string, playerId: string, targetId: string): P
 
 function resolve(code: string): void {
   const room = getRoom(code);
-  if (!room || room.game.phase !== 'act3_tragedy' || room.game.tragedy?.stage !== 'request') {
+  const snapshot = potSnapshots.get(code);
+  if (
+    !room ||
+    room.game.phase !== 'act3_tragedy' ||
+    room.game.tragedy?.stage !== 'request' ||
+    !snapshot
+  ) {
     return;
   }
   clearTimer(code);
@@ -347,10 +469,24 @@ function resolve(code: string): void {
     };
   });
 
-  const limit = calculateAdaptiveLimit(room.players);
+  // Сравнение с котлом из снимка (строгое >: равенство безопасно), лимит L0
+  // и котёл после фиксации не пересчитываются.
+  const { limit, pot } = snapshot;
   const totalRequests = finalePlayers.reduce((sum, p) => sum + p.effectiveRequest, 0);
-  const exploded = totalRequests === 0 || totalRequests > limit;
-  const winnerId = determineWinner(code, finalePlayers, totalRequests, limit);
+  const exploded = totalRequests === 0 || totalRequests > pot;
+  const winnerId = determineWinner(code, finalePlayers, totalRequests, pot);
+
+  // Агрегат без имён: сырые запросы против сырых объявлений снимка
+  // (для defaulted — против подставленной справедливой доли).
+  let overDeclaredCount = 0;
+  let overDeclaredTotal = 0;
+  for (const declaration of snapshot.declarations) {
+    const request = roomRequests.get(declaration.playerId) ?? 0;
+    if (request > declaration.share) {
+      overDeclaredCount += 1;
+      overDeclaredTotal += request - declaration.share;
+    }
+  }
 
   const transfers: LegacyTransfer[] = [];
   const insightDelta = new Map<string, number>();
@@ -399,11 +535,14 @@ function resolve(code: string): void {
         ? {
             ...r.game.tragedy,
             limit,
+            pot,
             totalRequests,
             exploded,
             winnerId,
             requests: revealedRequests,
             legacyTransfers: transfers,
+            overDeclaredCount,
+            overDeclaredTotal,
           }
         : null,
     },

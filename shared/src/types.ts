@@ -27,7 +27,7 @@ export interface Player {
 
 // Автомат матча: lobby → раунды ротации (act1_focal → reveal,
 // who_vote → who_reveal, …) → auction → auction_reveal
-// → tragedy_position → act3_tragedy (declare → request) → results.
+// → tragedy_position → act3_tragedy (declare → reveal → request) → results.
 export type GamePhase =
   | 'lobby'
   | 'act1_focal'
@@ -78,11 +78,14 @@ export interface AuctionState {
   readonly burnedTotal: number | null;
 }
 
-export type TragedyStage = 'position' | 'declare' | 'request';
+export type TragedyStage = 'position' | 'declare' | 'reveal' | 'request';
 
 export interface TragedyDeclaration {
   readonly playerId: string;
+  // Сырая доля 0–100 (без ×2 за double_request). defaulted — игрок не подал
+  // объявление, подставлена справедливая доля floor(L0 / N).
   readonly share: number;
+  readonly defaulted?: boolean;
 }
 
 export interface TragedyRequest {
@@ -115,6 +118,20 @@ export interface TragedyState {
   // (подключённого), в общем состоянии комнаты и хосту не приходит.
   // gap — неотрицательное целое.
   readonly position?: { role: 'leader' | 'tied' | 'behind'; gap: number };
+  // «Котёл с запасом» (t40u). На стадии declare значения объявлений скрыты:
+  // declarations пуст, виден только счётчик зафиксировавших (из totalPlayers).
+  readonly declaredCount?: number;
+  // Со стадии reveal — публично: котёл = clamp(floor((1+MARGIN)·S), MIN, L0),
+  // declaredSum = S по снимку подключённых на момент declare → reveal.
+  readonly pot?: number | null;
+  readonly declaredSum?: number | null;
+  // Агрегат в results без имён: сколько игроков из снимка запросили больше
+  // объявленного (сравнение сырых значений) и сумма превышений.
+  readonly overDeclaredCount?: number | null;
+  readonly overDeclaredTotal?: number | null;
+  // Своё зафиксированное объявление: только в viewFor самого игрока на
+  // стадии declare, хосту и другим не приходит.
+  readonly myDeclaration?: number;
 }
 
 export interface WhoResult {
@@ -274,6 +291,13 @@ export const POT_LIMIT_BASE = 0;
 export const POT_LIMIT_PER_PLAYER = 0;
 export const POT_LIMIT_SQRT_COEFF = 85;
 export const POT_LIMIT_GAP_FACTOR = 0.5;
+// «Котёл с запасом» (t40u): pot = clamp(floor((1+MARGIN)·S), MIN, L0),
+// S — сумма эффективных объявлений по снимку. MARGIN = 0.3 — стартовое
+// значение, утверждено владельцем как старт; финал подберёт аналитик.
+export const TRAGEDY_POT_MARGIN = 0.3;
+// ВРЕМЕННОЕ значение, не утверждено: предложит аналитик по симуляциям.
+export const TRAGEDY_POT_MIN = 100;
+export const TRAGEDY_POT_REVEAL_DURATION_MS = 12_000;
 
 export const WHO_VOTE_DURATION_MS = 20_000;
 export const WHO_REVEAL_DURATION_MS = 12_000;
