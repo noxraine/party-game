@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Детерминированные проверки для пайплайна воркеров.
 // Использование: node orchestration/lib/check.mjs <check> [<check> ...]
-//   typecheck | build | smoke | smoke:fake | smoke:profit | tests/<path>.(mjs|ts) | server/scripts/<name>.mjs
+//   typecheck | build | smoke | smoke:fake | smoke:profit | art:lint | art:contrast | art:vectorize | tests/<path>.(mjs|ts) | server/scripts/<name>.mjs
 // Скрипты и тесты запускаются через tsx, поэтому могут импортировать TS из shared/ и server/.
 // Проверки, которым нужен сервер (smoke*, tests/*), поднимают СВОЙ сервер на
 // свободном порту и передают его адрес через SMOKE_URL — поэтому они идут
@@ -24,6 +24,10 @@ const NAMED = {
   smoke: { cmd: [TSX, 'server/scripts/smoke.mjs'], server: true },
   'smoke:fake': { cmd: [TSX, 'server/scripts/smoke-fake-artist.mjs'], server: true },
   'smoke:profit': { cmd: [TSX, 'server/scripts/smoke-profit-sharing.mjs'], server: true },
+  // Креативный отдел: локальные проверки без сети и без API генерации (orchestration/lib/art-check.mjs)
+  'art:lint': { cmd: ['node', 'orchestration/lib/art-check.mjs', 'lint'], server: false },
+  'art:contrast': { cmd: ['node', 'orchestration/lib/art-check.mjs', 'contrast'], server: false },
+  'art:vectorize': { cmd: ['node', 'orchestration/lib/art-check.mjs', 'vectorize'], server: false },
 };
 const FILE_RE = /^(tests\/[A-Za-z0-9_\-/]+(\.[A-Za-z0-9_\-]+)*\.(mjs|ts)|server\/scripts\/[A-Za-z0-9_\-]+\.mjs)$/;
 
@@ -174,7 +178,7 @@ export function formatCheckLog(x) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const names = process.argv.slice(2);
   if (names.length === 0) {
-    console.error('usage: node orchestration/lib/check.mjs <typecheck|build|smoke|smoke:fake|smoke:profit|tests/<file>.(mjs|ts)|server/scripts/<file>.mjs> ...');
+    console.error('usage: node orchestration/lib/check.mjs <typecheck|build|smoke|smoke:fake|smoke:profit|art:lint|art:contrast|art:vectorize|tests/<file>.(mjs|ts)|server/scripts/<file>.mjs> ...');
     process.exit(2);
   }
   const results = await runChecks(names);

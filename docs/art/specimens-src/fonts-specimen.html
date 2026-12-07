@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<title>ГУРТ — образцы шрифтов</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;800&family=Manrope:wght@400;600;800&family=Onest:wght@400;700;900&family=Rubik:wght@400;700;900&family=Unbounded:wght@700;900&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #F4F4F0;
+    --ink: #000;
+    --pink: #FF90E8;
+    --yellow: #FFC900;
+    --teal: #23A094;
+    --tomato: #DC341E;
+    --lime: #F1F333;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Golos Text", sans-serif;
+    padding: 48px 56px 64px;
+    width: 1600px;
+  }
+  h1.hero {
+    font-family: Unbounded, sans-serif;
+    font-weight: 900;
+    font-size: 72px;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    margin-bottom: 12px;
+  }
+  .sub {
+    font-size: 22px;
+    font-weight: 400;
+    margin-bottom: 36px;
+    max-width: 1200px;
+  }
+  .grid { display: flex; flex-direction: column; gap: 28px; }
+  .card {
+    background: #fff;
+    border: 6px solid #000;
+    box-shadow: 10px 10px 0 0 #000;
+    border-radius: 12px;
+    padding: 28px 32px 32px;
+    position: relative;
+  }
+  .badge {
+    display: inline-block;
+    border: 4px solid #000;
+    box-shadow: 4px 4px 0 0 #000;
+    border-radius: 8px;
+    padding: 4px 12px;
+    font-family: Unbounded, sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 0.02em;
+    margin-bottom: 16px;
+  }
+  .rec { background: var(--lime); }
+  .alt { background: var(--pink); }
+  .one { background: var(--yellow); }
+  .warn { background: #fff; }
+  .pair-name {
+    font-family: Unbounded, sans-serif;
+    font-weight: 700;
+    font-size: 28px;
+    margin: 0 0 6px;
+  }
+  .pair-why { font-size: 18px; margin-bottom: 18px; }
+  .word {
+    letter-spacing: -0.04em;
+    line-height: 1;
+    margin: 8px 0 18px;
+    color: var(--yellow);
+    -webkit-text-stroke: 5px #000;
+    paint-order: stroke fill;
+    text-shadow: 8px 8px 0 #000;
+  }
+  .a .word { font-family: Unbounded, sans-serif; font-weight: 900; font-size: 120px; }
+  .b .word { font-family: Rubik, sans-serif; font-weight: 900; font-size: 120px; }
+  .c .word { font-family: Onest, sans-serif; font-weight: 900; font-size: 120px; }
+  .lines { display: flex; flex-direction: column; gap: 8px; }
+  .display-line { font-weight: 700; font-size: 42px; letter-spacing: -0.02em; line-height: 1.15; }
+  .a .display-line { font-family: Unbounded, sans-serif; }
+  .b .display-line { font-family: Rubik, sans-serif; }
+  .c .display-line { font-family: Onest, sans-serif; }
+  .body-line { font-size: 28px; font-weight: 400; line-height: 1.35; }
+  .a .body-line, .b .body-line, .c .body-line { font-family: "Golos Text", sans-serif; }
+  .glyphs {
+    margin-top: 16px;
+    padding: 14px 16px;
+    background: var(--paper);
+    border: 4px solid #000;
+    border-radius: 8px;
+    font-size: 26px;
+    font-weight: 600;
+  }
+  .sizes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-top: 28px;
+  }
+  .boom {
+    font-family: Unbounded, sans-serif;
+    font-weight: 900;
+    font-size: 48px;
+    color: #fff;
+    background: var(--tomato);
+    border: 6px solid #000;
+    box-shadow: 8px 8px 0 0 #000;
+    border-radius: 12px;
+    display: inline-block;
+    padding: 10px 22px;
+    letter-spacing: -0.03em;
+  }
+  .note { margin-top: 12px; font-size: 16px; }
+  .manrope-cmp .row { display: flex; gap: 24px; margin-top: 12px; }
+  .manrope-cmp .col { flex: 1; }
+  .manrope-cmp .sample { font-size: 36px; font-weight: 800; line-height: 1.3; }
+</style>
+</head>
+<body>
+  <h1 class="hero">Шрифты для «ГУРТ»</h1>
+  <p class="sub">Реальные строки игры, набор настоящими Google Fonts (не картинка из модели). Проверка кириллицы: ё, й, Ъ/ъ, «ёлочки», №, длинное тире —.</p>
+
+  <div class="grid">
+    <section class="card a">
+      <span class="badge rec">Пара A · рекомендую</span>
+      <p class="pair-name">Unbounded + Golos Text</p>
+      <p class="pair-why">Широкий плакатный заголовок уже есть в игре; Golos Text — экранный гротеск для русского набора (высокий x-height, табличные цифры).</p>
+      <div class="word">ГУРТ</div>
+      <div class="lines">
+        <p class="display-line">Ты впереди на 12 Инсайтов</p>
+        <p class="display-line" style="color:#DC341E">Котёл взорвался!</p>
+        <p class="body-line">Зафиксировали 5 из 8. «Скромный» берёт банк — это не №1 жадности.</p>
+      </div>
+      <div class="glyphs" style="font-family:Unbounded,sans-serif;font-weight:700">Unbounded: ёжик, йод, Ъъ, «кавычки», № 7, тире —</div>
+      <div class="glyphs" style="font-family:'Golos Text',sans-serif;font-weight:600">Golos Text: ёжик, йод, Ъъ, «кавычки», № 7, тире —</div>
+    </section>
+
+    <section class="card b">
+      <span class="badge alt">Пара B</span>
+      <p class="pair-name">Rubik + Golos Text</p>
+      <p class="pair-why">Ближе к спокойному гротеску. Кириллица приемлемая, но «ГУРТ» и числа на ТВ звучат мягче, чем в Unbounded.</p>
+      <div class="word">ГУРТ</div>
+      <div class="lines">
+        <p class="display-line">Ты впереди на 12 Инсайтов</p>
+        <p class="display-line" style="color:#DC341E">Котёл взорвался!</p>
+        <p class="body-line">Зафиксировали 5 из 8. «Скромный» берёт банк — это не №1 жадности.</p>
+      </div>
+      <div class="glyphs" style="font-family:Rubik,sans-serif;font-weight:700">Rubik: ёжик, йод, Ъъ, «кавычки», № 7, тире —</div>
+    </section>
+
+    <section class="card c">
+      <span class="badge one">Пара C</span>
+      <p class="pair-name">Onest + Golos Text</p>
+      <p class="pair-why">Если нужен один гротеск на всё, как Favorit у Gumroad — бери Onest (100–900) и им же набирай текст. Здесь показан Onest в заголовке и Golos в теле.</p>
+      <div class="word">ГУРТ</div>
+      <div class="lines">
+        <p class="display-line">Ты впереди на 12 Инсайтов</p>
+        <p class="display-line" style="color:#DC341E">Котёл взорвался!</p>
+        <p class="body-line">Зафиксировали 5 из 8. «Скромный» берёт банк — это не №1 жадности.</p>
+      </div>
+      <div class="glyphs" style="font-family:Onest,sans-serif;font-weight:700">Onest: ёжик, йод, Ъъ, «кавычки», № 7, тире —</div>
+    </section>
+
+    <section class="card">
+      <span class="badge rec">Размеры · пара A</span>
+      <p class="pair-name">Как это читается на ТВ и на телефоне</p>
+      <div class="sizes">
+        <div>
+          <p class="pair-why">ТВ 1080p, с ~3 метров (минимумы из библии)</p>
+          <p style="font-family:Unbounded,sans-serif;font-weight:900;font-size:72px;letter-spacing:-0.03em;line-height:1.1">Заголовок 72</p>
+          <p style="font-family:'Golos Text',sans-serif;font-size:42px;margin:8px 0">Текст 42: Ты впереди на 12 Инсайтов</p>
+          <p style="font-family:Unbounded,sans-serif;font-weight:900;font-size:120px;letter-spacing:-0.04em;line-height:1;color:#FFC900;-webkit-text-stroke:4px #000;paint-order:stroke fill;text-shadow:8px 8px 0 #000">120</p>
+        </div>
+        <div>
+          <p class="pair-why">Телефон (кнопка и тело)</p>
+          <p style="font-family:Unbounded,sans-serif;font-weight:700;font-size:20px;margin-bottom:8px">Кнопка 20: Зафиксировать</p>
+          <p style="font-family:'Golos Text',sans-serif;font-size:16px;max-width:360px">Тело 16: Зафиксировали 5 из 8. Не мельче 14 px.</p>
+          <p style="font-family:Unbounded,sans-serif;font-weight:900;font-size:56px;margin-top:12px;letter-spacing:-0.03em">56</p>
+          <div style="margin-top:16px"><span class="boom">Котёл взорвался!</span></div>
+        </div>
+      </div>
+      <p class="note">Тень и обводка — только у героя (логотип, суперчисло, вспышка). Обычный текст без тени, иначе на ТВ он «дрожит».</p>
+    </section>
+
+    <section class="card manrope-cmp">
+      <span class="badge warn">Почему не Manrope в теле</span>
+      <p class="pair-name">Golos Text vs Manrope, спорные кириллические знаки</p>
+      <p class="pair-why">Оба есть на Google Fonts с подмножеством cyrillic. У Manrope слабее формы Ф, К, Д, Ц, б и Ъ — для игры на русском лучше Golos.</p>
+      <div class="row">
+        <div class="col">
+          <p class="pair-why">Golos Text 800</p>
+          <p class="sample" style="font-family:'Golos Text',sans-serif;font-weight:800">Фёдор, йод, Ъ, ДЦЩ, б, ёлка</p>
+        </div>
+        <div class="col">
+          <p class="pair-why">Manrope 800</p>
+          <p class="sample" style="font-family:Manrope,sans-serif;font-weight:800">Фёдор, йод, Ъ, ДЦЩ, б, ёлка</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

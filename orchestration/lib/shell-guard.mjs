@@ -34,7 +34,7 @@ function decide(decision, reason) {
 }
 
 const SHELL_ALLOW = [
-  /^node orchestration\/lib\/check\.mjs( (typecheck|build|smoke|smoke:fake|smoke:profit|tests\/[A-Za-z0-9_\-/]+(\.[A-Za-z0-9_\-]+)*\.(mjs|ts)|server\/scripts\/[A-Za-z0-9_\-]+\.mjs))+$/,
+  /^node orchestration\/lib\/check\.mjs( (typecheck|build|smoke|smoke:fake|smoke:profit|art:(lint|contrast|vectorize)|tests\/[A-Za-z0-9_\-/]+(\.[A-Za-z0-9_\-]+)*\.(mjs|ts)|server\/scripts\/[A-Za-z0-9_\-]+\.mjs))+$/,
   /^git (status|diff|log|show)( [A-Za-z0-9_\-./:=@^~]+)*$/,
 ];
 
@@ -45,7 +45,7 @@ if (tool === 'run_shell_command') {
     decide('deny', `shell metacharacters are not allowed: "${cmd}". Allowed: "node orchestration/lib/check.mjs <check...>" and read-only "git status|diff|log|show".`);
   }
   if (!SHELL_ALLOW.some((re) => re.test(cmd))) {
-    decide('deny', `command not in worker shell allowlist: "${cmd}". Allowed: "node orchestration/lib/check.mjs <typecheck|build|smoke|smoke:fake|smoke:profit|tests/<file>.(mjs|ts)|server/scripts/<file>.mjs>" and "git status|diff|log|show".`);
+    decide('deny', `command not in worker shell allowlist: "${cmd}". Allowed: "node orchestration/lib/check.mjs <typecheck|build|smoke|smoke:fake|smoke:profit|art:lint|art:contrast|art:vectorize|tests/<file>.(mjs|ts)|server/scripts/<file>.mjs>" and "git status|diff|log|show".`);
   }
   decide('allow', 'allowlisted command');
 }

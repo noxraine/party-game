@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@600&family=Unbounded:wght@900&display=swap" rel="stylesheet" />
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    width: 1400px; height: 800px;
+    background: #F4F4F0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-family: "Golos Text", sans-serif;
+  }
+  .row { display: flex; align-items: center; gap: 48px; }
+  .mark {
+    font-family: Unbounded, sans-serif;
+    font-weight: 900;
+    font-size: 240px;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    color: #FFC900;
+    -webkit-text-stroke: 8px #000;
+    paint-order: stroke fill;
+    text-shadow: 16px 16px 0 #000;
+  }
+  .cap {
+    margin-top: 48px;
+    font-size: 22px;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+  <div class="row">
+    <svg width="280" height="280" viewBox="0 0 280 280" aria-hidden="true">
+      <!-- hard shadow -->
+      <g transform="translate(14,14)">
+        <rect x="28" y="118" width="200" height="122" rx="24" fill="#000"/>
+        <rect x="8" y="150" width="40" height="28" rx="14" fill="#000"/>
+        <rect x="208" y="150" width="40" height="28" rx="14" fill="#000"/>
+        <ellipse cx="128" cy="118" rx="100" ry="22" fill="#000"/>
+        <polygon points="108,70 148,70 158,118 98,118" fill="#000"/>
+      </g>
+      <!-- pot -->
+      <rect x="28" y="118" width="200" height="122" rx="24" fill="#23A094" stroke="#000" stroke-width="8"/>
+      <rect x="8" y="150" width="40" height="28" rx="14" fill="#23A094" stroke="#000" stroke-width="8"/>
+      <rect x="208" y="150" width="40" height="28" rx="14" fill="#23A094" stroke="#000" stroke-width="8"/>
+      <ellipse cx="128" cy="118" rx="100" ry="22" fill="#23A094" stroke="#000" stroke-width="8"/>
+      <!-- steam / star token -->
+      <polygon points="128,46 136,68 160,70 140,86 146,110 128,96 110,110 116,86 96,70 120,68" fill="#F1F333" stroke="#000" stroke-width="6"/>
+    </svg>
+    <div class="mark">ГУРТ</div>
+  </div>
+  <p class="cap">Концепт 3 · слово + маскот-котёл (SVG, не нейросеть) · Unbounded 900</p>
+</body>
+</html>

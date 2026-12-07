@@ -1,0 +1,54 @@
+{
+  "_comment": "Машиночитаемая палитра ГУРТ (источник правды для art:contrast / art:lint / art:vectorize). Значения — из docs/art/creative-bible.md v2. Меняет только арт-директор по решению владельца.",
+  "paper": "#F4F4F0",
+  "surface": "#FFFFFF",
+  "ink": "#000000",
+  "ink2": "#242423",
+  "semantic": {
+    "insights": "#FFC900",
+    "pot": "#23A094",
+    "danger": "#DC341E",
+    "success": "#F1F333",
+    "action": "#FF90E8"
+  },
+  "players": [
+    { "id": 1, "name": "pink", "hex": "#FF90E8", "shape": "circle" },
+    { "id": 2, "name": "yellow", "hex": "#FFC900", "shape": "square" },
+    { "id": 3, "name": "teal", "hex": "#23A094", "shape": "drop" },
+    { "id": 4, "name": "tomato", "hex": "#DC341E", "shape": "diamond" },
+    { "id": 5, "name": "lime", "hex": "#F1F333", "shape": "hexagon" },
+    { "id": 6, "name": "periwinkle", "hex": "#90A8ED", "shape": "oval" },
+    { "id": 7, "name": "orange", "hex": "#FF7A00", "shape": "semicircle" },
+    { "id": 8, "name": "violet", "hex": "#6C4CFF", "shape": "star" }
+  ],
+  "textPairs": [
+    { "fg": "#000000", "bg": "#F4F4F0", "min": 7, "use": "основной текст на бумаге" },
+    { "fg": "#000000", "bg": "#FFFFFF", "min": 7, "use": "текст на карточке" },
+    { "fg": "#000000", "bg": "#FF90E8", "min": 7, "use": "кнопка / плашка розовая" },
+    { "fg": "#000000", "bg": "#FFC900", "min": 7, "use": "инсайты / жёлтая плашка" },
+    { "fg": "#000000", "bg": "#F1F333", "min": 7, "use": "лайм" },
+    { "fg": "#000000", "bg": "#90A8ED", "min": 7, "use": "перивинкль" },
+    { "fg": "#000000", "bg": "#FF7A00", "min": 7, "use": "оранж" },
+    { "fg": "#000000", "bg": "#23A094", "min": 4.5, "use": "бирюза (котёл), только чёрный текст" },
+    { "fg": "#F4F4F0", "bg": "#000000", "min": 7, "use": "текст на чёрном холсте (взрыв)" },
+    { "fg": "#FFFFFF", "bg": "#DC341E", "min": 4.5, "large": true, "use": "кнопка опасности, только крупный текст (ТВ ≥ 42 px, телефон ≥ 24 px bold)" },
+    { "fg": "#FFFFFF", "bg": "#6C4CFF", "min": 4.5, "large": true, "use": "фиолетовый, только крупный текст" }
+  ],
+  "forbiddenTextPairs": [
+    { "fg": "#FFFFFF", "bg": "#23A094", "use": "белый на бирюзе (3,2:1)" },
+    { "fg": "#FFFFFF", "bg": "#FF90E8", "use": "белый на розовом (2,0:1)" },
+    { "fg": "#FFFFFF", "bg": "#FFC900", "use": "белый на жёлтом (1,5:1)" }
+  ],
+  "colorblind": {
+    "modes": ["protanopia", "deuteranopia", "tritanopia"],
+    "minDeltaE": 12,
+    "requireUniqueShape": true,
+    "_comment": "Пары игроков с ΔE76 ниже порога после симуляции допустимы только если у них разные формы (warning). Одинаковые формы — fail."
+  },
+  "svg": {
+    "maxFileKB": 150,
+    "forbiddenTags": ["linearGradient", "radialGradient", "filter", "feGaussianBlur", "feDropShadow", "image", "text", "script", "foreignObject"],
+    "extraAllowedColors": ["#FFFFFF", "#000000", "#242423", "#F4F4F0"],
+    "colorSnapMaxDistance": 140
+  }
+}

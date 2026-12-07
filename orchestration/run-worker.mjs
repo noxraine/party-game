@@ -204,6 +204,12 @@ function effectiveWrite(policy, task, role) {
   const roleWrite = policy.roles[role].write;
   let w = Array.isArray(task.allowed_paths) && task.allowed_paths.length ? task.allowed_paths : roleWrite;
   if (task.allow_shared === true) w = [...w, ...policy.global.protocolPaths];
+  // Креативный отдел: клиентские пути (токены, motion) открываются только флагом задачи allow_integration: true,
+  // когда начался этап интеграции. Без флага роль пишет только в docs/art/** и assets/art/**.
+  if (task.allow_integration === true) {
+    const extra = policy.roles[role].integrationWrite ?? [];
+    w = Array.isArray(task.allowed_paths) && task.allowed_paths.length ? w : [...w, ...extra];
+  }
   return w;
 }
 
@@ -249,7 +255,8 @@ async function main() {
   const task = taskDoc.meta;
   if (task.role && task.role !== role) { console.error(`task is for role ${task.role}, not ${role}`); return EXIT.usage; }
   if (Array.isArray(task.allowed_paths)) {
-    const bad = task.allowed_paths.filter((p) => !rp.write.some((w) => p === w || matchesAny(p.replace(/\*+.*$/, 'x'), [w])));
+    const roleGlobs = task.allow_integration === true ? [...rp.write, ...(rp.integrationWrite ?? [])] : rp.write;
+    const bad = task.allowed_paths.filter((p) => !roleGlobs.some((w) => p === w || matchesAny(p.replace(/\*+.*$/, 'x'), [w])));
     if (bad.length) { console.error(`task allowed_paths outside role whitelist: ${bad.join(', ')}`); return EXIT.usage; }
   }
 
@@ -304,14 +311,14 @@ async function main() {
   const maxTurns = cap(task.max_turns, Number(contract.meta.maxTurns) || 30);
   rp.maxToolCalls = cap(task.max_tool_calls, rp.maxToolCalls);
   if (task.max_wall_time) rp.maxWallTime = `${Math.min(parseDuration(task.max_wall_time), parseDuration(rp.maxWallTime) * 2) / 1000}s`;
-  const checks = [...new Set([...(rp.checks ?? []), ...(Array.isArray(task.checks) ? task.checks : [])])];
+  const checks = [...new Set([...(rp.checks ?? []), ...(Array.isArray(task.checks) ? task.checks : []), ...(task.allow_integration === true ? ['typecheck', 'build'] : [])])];
 
   const sharedRules = fs.readFileSync(path.join(ORCH, 'shared-rules.md'), 'utf8');
   const runtimeBlock = (iter) => [
     '## Рантайм-блок этого запуска (выставлен оркестратором)',
     `- Роль: ${role}`,
     `- Белый список записи: ${writeGlobs.join(', ')}`,
-    `- allow_shared: ${task.allow_shared === true}; allow_balance: ${task.allow_balance === true}`,
+    `- allow_shared: ${task.allow_shared === true}; allow_balance: ${task.allow_balance === true}; allow_integration: ${task.allow_integration === true}`,
     `- Обязательные проверки, которые прогонит оркестратор после тебя: ${checks.join(', ') || 'нет'}`,
     `- Лимиты: ${maxTurns} turns, ${rp.maxWallTime} wall-time, ${rp.maxToolCalls} tool calls. Итерация ${iter} из ${policy.global.maxIterations}.`,
     `- Схема отчёта: orchestration/report.schema.json (вызов structured_output).`,

@@ -33,6 +33,7 @@ node orchestration/run-worker.mjs <role> orchestration/tasks/<task>.md [--dry-ru
 | qa-engineer | active | `tests/**`, `server/scripts/smoke*`, `server/src/replay/**`, `docs/replays/**` | check.mjs, read-only git |
 | game-theory-analyst | active | `docs/balance/**` (отчёты; код игр не трогает) | check.mjs (`tests/balance/run.ts`), read-only git |
 | content-writer-ru | inactive | `shared/content/**` | нет |
+| art-director, illustrator, vector-artist, ui-designer, motion-designer, visual-qa | active | `docs/art/**`, `assets/art/**`, `tests/visual/**` (см. «Креативный отдел») | check.mjs (+`art:*`), read-only git |
 
 `shared/src/**` (протокол) — ни одной роли по умолчанию; открывается флагом задачи `allow_shared: true`
 и всегда включает protocol gate. Отдельного Protocol Designer нет — см. ADR 0001.
@@ -97,3 +98,36 @@ Flaky-pass: в `out` попадает только успешный повтор
 
 Воркеры идут последовательно в одной ветке: QA (воспроизведение) → backend → frontend.
 Между запусками Grok коммитит результат (обёртка требует чистое дерево и считает дифф от HEAD).
+
+## Креативный отдел
+
+Шесть ролей делают визуальную обёртку игры: жёсткий неообрутализм Gumroad (толстые чёрные обводки, жёсткие тени без размытия,
+агрессивный контраст, сплошные цвета, без градиентов). Источник стиля — `docs/art/creative-bible.md`, машинная палитра — `docs/art/palette.json`.
+Правила для всех креативных ролей — раздел «Креативный отдел» в `shared-rules.md`. Звук — позже, отдельной ролью.
+
+**Ключевое ограничение: Qwen-воркеры не вызывают API генерации и не видят изображений.** Они пишут текст (брифы, JSON, SVG, HTML/CSS, тесты);
+генерацию и просмотр картинок делает оркестратор (Grok) через коннектор fal (MCP). Остальное проверяется локальным кодом (`art:*`).
+
+| Роль | Что делает | Пишет | Проверки |
+| --- | --- | --- | --- |
+| `art-director` | библия, палитра, стайлгайд, чек-листы приёмки; вопросы владельцу | `docs/art/*.md`, `docs/art/palette.json`, `docs/art/styleguide/**`, `docs/art/reviews/**` | `art:lint`, `art:contrast` |
+| `illustrator` | промпт-спеки и пакетные манифесты генерации (JSON), фиксированные префиксы стиля, референсы для единства персонажей | `docs/art/briefs/**`, `docs/art/prompts/**` | `art:lint` |
+| `vector-artist` | манифест векторизации, запуск локального vtracer, чистка SVG | `docs/art/vector/**`, `assets/art/svg/**` | `art:vectorize` (+`art:lint`) |
+| `ui-designer` | токены, компоненты, раскладка ТВ/телефон, статические макеты; с `allow_integration` — файлы токенов в клиентах | `docs/art/ui/**`; интеграция: `client-*/src/styles/**`, `client-*/src/tokens/**` | `art:contrast`, `art:lint`; интеграция: +`typecheck`, `build` |
+| `motion-designer` | спеки и ресурсы движения (штамп, удар, взрыв, шторки), reduced-motion; с `allow_integration` — хуки | `docs/art/motion/**`, `assets/art/motion/**`; интеграция: `client-*/src/motion/**` | `art:lint`; интеграция: +`typecheck`, `build` |
+| `visual-qa` | контраст, дальтонизм, вес ассетов, SVG-lint, скриншоты статических макетов headless Chrome из `tests/visual/*.mjs` | `tests/visual/**`, `docs/art/visual-qa/**` | `art:contrast`, `art:lint`, `tests/visual/<file>.mjs` |
+
+Клиентские пути открываются только флагом задачи `allow_integration: true` (после мёржа механики объявлений) и автоматически добавляют обязательные `typecheck` и `build`.
+Без флага `allowed_paths` с `client-*` отклоняются (exit 2). Остальные файлы клиентов правит `frontend-engineer`.
+
+### Поток генерации ассетов
+
+1. **Бриф.** `illustrator` пишет `docs/art/briefs/<batch>.json`: элементы (`id`, `kind`, `aspect_ratio`, `count` ≤ 8, `model_hint`, `refs`, `prompt`). Промпт = STYLE_PREFIX + PALETTE_LOCK + сцена + NEGATIVE из `docs/art/prompts.md` дословно. `art:lint` проверяет обязательные фразы (thick outline, hard shadow, ZERO blur, no gradients, no text), запрещённые слова без отрицания и допустимые модели (`recraft-v3`, `flux-kontext`, `ideogram`, `flux-lora`, `birefnet`, `esrgan`); ≤ 12 элементов на пакет.
+2. **Генерация (оркестратор, не Qwen).** Grok называет владельцу лимит расходов, затем вызывает fal (MCP) по брифу и сохраняет результат в `assets/art/raw/<batch>/` вместе с `manifest.json`: `file`, `brief`, `item`, `model`, `prompt`, `seed`, `cost_usd`, `created_at`, `status`. `art:lint` проверяет поля и существование файлов.
+3. **Приёмка (оркестратор).** Grok смотрит картинки и заполняет `docs/art/reviews/<batch>.md` по чек-листу art-director. Принятые копируются в `assets/art/approved/`, в манифесте `status: accepted`, `approved`, `review`; отклонённые — `rejected` + причина, правка промпта уходит `illustrator`.
+4. **Вектор.** `vector-artist` пишет `docs/art/vector/manifest.json` (`src` из `approved`, `dst` в `assets/art/svg`, `preset`: `character|icon|background`) и запускает `art:vectorize`: vtracer (локально, `ART_PYTHON` или `/workspace/gro8/art-venv`), притяжка цветов к палитре, затем `art:lint` SVG (≤ 150 KB, без градиентов/фильтров/текста/opacity, цвета только из палитры, есть чёрный контур).
+5. **Проверка.** `visual-qa`: `art:contrast`, тесты `tests/visual/*.mjs`, скриншоты статических макетов; в отчёте разделяет «проверено кодом» и «нужен просмотр глазами оркестратора».
+6. **Интеграция** (после мёржа объявлений): `ui-designer` и `motion-designer` с `allow_integration: true`, затем `frontend-engineer` подключает токены и компоненты.
+
+Локальные инструменты: `art:lint`, `art:contrast`, `art:vectorize` — `orchestration/lib/art-check.mjs`; векторизация — `orchestration/lib/art-vectorize.py` (vtracer). Венв создаётся один раз: `python3 -m venv /workspace/gro8/art-venv && /workspace/gro8/art-venv/bin/pip install vtracer`.
+Самотесты: `npm run test:orchestration`.
