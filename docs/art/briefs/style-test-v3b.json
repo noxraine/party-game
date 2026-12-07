@@ -1,0 +1,79 @@
+{
+  "batch": "style-test-v3b",
+  "_comment": "Регенерация по решениям владельца t53u (библия v3.1): градиент ТОЛЬКО в небе (sky_gradient: true у трёх background), кремовый/белый rim отвергнут — только чёрный контур; читаемость на тёмном — правило B (яркая плита-стикер на поверхности #1E1C42). Метод — правка утверждённых эталонов Flux Kontext (шаблон правки из docs/art/prompts.md, раздел уроков v3 + v3.1); оркестратор подаёт refs публичными URL. NEGATIVE — дословно из prompts.md (для неба первое слово заменено на «No gradients except the sky»). Хексы — намерение, финальный цвет гарантирует colorSnap при векторизации. Сумма count = 7. Генерацию и приёмку делает оркестратор.",
+  "items": [
+    {
+      "id": "bg-pool-sunset-grad",
+      "kind": "background",
+      "aspect_ratio": "16:9",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "sky_gradient": true,
+      "refs": ["assets/art/approved/style-test-v3/bg-pool-sunset.png"],
+      "prompt": "Edit the reference image: redraw this backyard pool party in the exact same flat neo-brutalist sticker style, every character and object keeps a thick jet-black outline and a hard black offset shadow down-right with ZERO blur. Change only the sky: the sky is a smooth vertical gradient (only the sky), top to bottom #4B2A8A at the top, #D6336C at 35%, #FF7A00 at 68%, #FFC900 at the horizon; no gradients except the sky — the pool, characters, lounge chairs, garland, palms and sun all stay solid flat colors with thick black outlines and hard black shadows. Keep the low flat yellow sun disc #FFC900 with a thick black outline sitting on the horizon. Replace the green ground with a flat warm cream #FFF1D6 ground plane with a thick black outline, or a flat dark silhouette ground; no green ground. Keep the pool a flat turquoise #19C3C0 plate with thick black outline and 2-3 flat white highlight dashes. Remove any cream or white outer border around characters: thick black outline only, no rim. Keep the top third of the frame as simple empty sky reserved for UI panels. No gradients except the sky, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P0. Фон лобби (тема sunset), правка принятого эталона bg-pool-sunset.png. Ожидаем 1 принятый из 1. Проверка: плавный градиент только в небе (остановки themes.sunset.sky.stops), земля не зелёная (крем #FFF1D6 или тёмный силуэт), солнце низкое плоское, всё остальное плоское с чёрным контуром, rim нет. Небо при необходимости собирается кодом из sky.stops; хексы — намерение, финал через colorSnap."
+    },
+    {
+      "id": "bg-pool-dusk-grad",
+      "kind": "background",
+      "aspect_ratio": "16:9",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "sky_gradient": true,
+      "refs": ["assets/art/approved/style-test-v3/bg-pool-sunset.png"],
+      "prompt": "Edit the reference image: keep this backyard pool party in the exact same flat neo-brutalist sticker style, every character and object keeps a thick jet-black outline and a hard black offset shadow down-right with ZERO blur, but turn the scene into dusk. The sky is a smooth vertical gradient (only the sky), top to bottom #1E1650 at the top, #5B2F8F at 40%, #C2417D at 75%, #FF7A59 at the horizon; no gradients except the sky — everything else stays solid flat colors with thick black outlines and hard black shadows. Remove the sun completely: it has set. The string garland is now lit: plain flat yellow bulb circles #FFC900 with thick black outlines on a cream #FFF3DA wire, flat solid fills only, no glow. Ground becomes a flat dark dusk surface #221A4E with a thick black outline. Keep the pool a flat turquoise #19C3C0 plate with thick black outline. Every character keeps bright flat fills and a thick black outline, standing on a bright flat sticker tile (a solid lime #F1F333 or cream #FFF3DA blob with its own thick black outline and hard black shadow). Remove any cream or white outer border around characters: thick black outline only, no rim. Keep the top third of the frame as simple empty sky reserved for UI panels. No gradients except the sky, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P0. Фон середины партии (тема dusk), правка того же эталона sunset. Ожидаем 1 принятый из 1. Проверка: градиент неба themes.dusk.sky.stops, солнца нет, гирлянда горит плоскими жёлтыми кругами (без свечения), персонажи на ярких плитах-стикерах (правило B), rim нет. Хексы — намерение, финал через colorSnap; небо запасно собирается кодом."
+    },
+    {
+      "id": "bg-pool-night-grad",
+      "kind": "background",
+      "aspect_ratio": "16:9",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "sky_gradient": true,
+      "refs": ["assets/art/approved/style-test-v3/bg-pool-night.png"],
+      "prompt": "Edit the reference image: keep this backyard pool party at night in the exact same flat neo-brutalist sticker style, every character and object keeps a thick jet-black outline and a hard black offset shadow down-right with ZERO blur. Replace the cloudy sky with one smooth vertical gradient (only the sky), top to bottom #0A0920 at the top, #17163F at 55%, #3A2F7E at the horizon; no gradients except the sky — everything else stays solid flat colors with thick black outlines and hard black shadows. Scatter a few tiny flat cross-shaped stars, solid cream #FFF3DA, no halo. Keep the moon a flat yellow disc #FFC900 with a thick black outline, no halo. The pool is a flat turquoise #14B8B8 plate with thick black outline and 2-3 flat white highlight dashes, flat solid color, not light emission. Keep the garland bulbs flat yellow #FFC900, hot pink #FF90E8 and orange #FF7A00 circles with black outlines. Every character keeps bright flat fills and a thick black outline, standing on a bright flat sticker tile (a solid lime #F1F333 or cream #FFF3DA blob with its own thick black outline and hard black shadow) or on a bright scene object. Remove any cream or white outer border around characters: thick black outline only, no rim. Keep the top third of the frame as simple empty sky reserved for UI panels. No gradients except the sky, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P0. Фон финала (тема night), правка принятого эталона bg-pool-night.png. Ожидаем 1 принятый из 1. Проверка: градиент неба themes.night.sky.stops вместо облаков, звёзды — мелкие плоские крестики, луна — плоский диск #FFC900 с чёрным контуром (разрешена ревью v3), бассейн #14B8B8 плоский без свечения, персонажи без белой/кремовой окантовки, на плитах или ярких объектах. Хексы — намерение, финал через colorSnap."
+    },
+    {
+      "id": "avatar-pink-plate-night",
+      "kind": "avatar",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/trial-v2/avatar-1-pink.jpg"],
+      "prompt": "Keep the character from the reference image exactly the same: same pose, face and accessories, flat hot pink #FF90E8 body and head, thick black outline. Replace the off-white background with a solid flat dark indigo-violet #1E1C42 filling the whole image edge to edge, not black and not blue. Remove any cream or white outer border around the figure: thick black outline only, no rim. Place the character on a large bright flat sticker tile: a solid lime #F1F333 circle plate bigger than the figure, with its own thick black outline and hard black offset shadow down-right. Keep the hard black offset shadow with ZERO blur. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. Centered, square composition, generous empty dark background around the tile. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P0. Ожидаем 1 принятый из 1. Правка эталона trial-v2/avatar-1-pink.jpg по шаблону Kontext v3.1: фон #1E1C42 (индиго-фиолетовый, не чёрный и не синий — урок ревью v3 про слишком синий фон), плита-круг лайм #F1F333 больше фигуры, собственный контур и тень плиты (правило B), rim убрать. Аксессуары сохраняем из эталона осознанно. Хексы — намерение, финал через colorSnap к themes.night."
+    },
+    {
+      "id": "avatar-teal-plate-night",
+      "kind": "avatar",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/trial-v2/avatar-2-teal.jpg"],
+      "prompt": "Keep the character from the reference image exactly the same: same pose, face and accessories, flat teal #23A094 body and head, thick black outline. Replace the off-white background with a solid flat dark indigo-violet #1E1C42 filling the whole image edge to edge, not black and not blue. Remove any cream or white outer border around the figure: thick black outline only, no rim. Place the character on a large bright flat sticker tile: a solid cream #FFF3DA blob plate bigger than the figure, with its own thick black outline and hard black offset shadow down-right. Keep the hard black offset shadow with ZERO blur. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. Centered, square composition, generous empty dark background around the tile. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P0. Ожидаем 1 принятый из 1. Правка эталона trial-v2/avatar-2-teal.jpg: фон #1E1C42, плита-блоб кремовая #FFF3DA (крем допустим как заливка плиты, не как ободок фигуры), rim убрать. Аксессуары эталона сохраняем осознанно. Хексы — намерение, финал через colorSnap к themes.night."
+    },
+    {
+      "id": "pot-normal-plate-night",
+      "kind": "pot",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/trial-v2/pot-normal.jpg"],
+      "prompt": "Keep the cooking pot from the reference image exactly the same silhouette: chunky pot full of flat yellow coins #FFC900 and lime star tokens #F1F333, each coin and star with a thick black outline, a few coins floating around. Make the pot body strictly one flat solid teal #23A094 fill with a thick black outline: remove any tonal transition or shading on the body, one single flat color. Replace the off-white background with a solid flat dark indigo-violet #1E1C42 filling the whole image edge to edge, not black and not blue. Remove any cream or white outer border around the pot: thick black outline only, no rim. Place the pot on a large bright flat sticker tile: a solid yellow #FFC900 circle plate bigger than the pot, with its own thick black outline and hard black offset shadow down-right. Keep the hard black offset shadow with ZERO blur. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. Centered, square composition. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P0. Ожидаем 1 принятый из 1. Правка эталона trial-v2/pot-normal.jpg: фон #1E1C42, плита-круг жёлтая #FFC900, rim убрать, корпус котла строго плоский (условие ревью v3 — тональный переход выровнять). Котёл семантический #23A094, не путать с бассейном #14B8B8. Хексы — намерение, финал через colorSnap к themes.night."
+    },
+    {
+      "id": "pot-explosion-night-norim",
+      "kind": "effect",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/trial-v2/pot-explosion.jpg"],
+      "prompt": "Keep the exploding pot from the reference image exactly the same composition: chunky teal pot #23A094 bursting, lid flying off, jagged flat starburst shards and flying coins in yellow #FFC900, tomato red #DC341E and hot pink #FF90E8, a big flat tomato-red #DC341E jagged burst behind the pot, every element a flat solid shape with a thick black outline. Replace the background with a pure flat black #000000 canvas filling the whole image edge to edge. Remove any cream or white outer border around every element (pot, lid, shards, coins, burst): thick black outline only, no rim. Remove the gray smoke puffs entirely, or recolor them as flat lime #F1F333 and hot pink #FF90E8 outlined circles; no gray smoke. Inversion rule on the black canvas: the hero pot's hard offset shadow is solid tomato red #DC341E instead of black, still ZERO blur. Keep every other hard black offset shadow with no blur. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. Dramatic, funny, aggressive contrast, centered. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P0. Ожидаем 1 принятый из 1. Правка эталона trial-v2/pot-explosion.jpg: холст #000000, инверсия тени героя — томатная #DC341E (библия раздел 5, D), кремовую окантовку убрать у всех элементов (лучший результат раунда 2 был с rim — теперь отвергнут t53u), серый дым убрать или перекрасить в лайм/розовый (условие ревью v3). Хексы — намерение, финал через colorSnap."
+    }
+  ]
+}
