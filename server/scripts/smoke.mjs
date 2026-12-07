@@ -1,5 +1,5 @@
 import { io } from 'socket.io-client';
-import { TRAGEDY_POT_MARGIN, TRAGEDY_POT_MIN } from '@party-game/shared';
+import { POT_LIMIT_SQRT_COEFF, TRAGEDY_POT_MARGIN, TRAGEDY_POT_MIN } from '@party-game/shared';
 
 const URL = process.env.SMOKE_URL ?? 'http://localhost:3000';
 const ARTIFACT_IDS = ['shield_chaos', 'soul_gaze', 'raccoon_legacy', 'gold_vein', 'pot_pulse'];
@@ -138,11 +138,11 @@ assert(
   'стадия reveal после declare (досрочно, все зафиксировали)',
 );
 const gap = Math.max(...banksAtFinale) - Math.min(...banksAtFinale);
-const limitA = 85 * Math.sqrt(3) + gap / 2;
+const limitA = POT_LIMIT_SQRT_COEFF * Math.sqrt(3) + gap / 2;
 const expectedPotA = Math.min(limitA, Math.max(TRAGEDY_POT_MIN, Math.floor((1 + TRAGEDY_POT_MARGIN) * 100)));
 const reveal = hostState.game.tragedy;
 assert(reveal.declaredSum === 100, 'declaredSum = 30+30+40 = 100');
-assert(reveal.limit === limitA, `limit = L0 = 85·√3 + gap/2 = ${limitA}`);
+assert(reveal.limit === limitA, `limit = L0 = ${POT_LIMIT_SQRT_COEFF}·√3 + gap/2 = ${limitA}`);
 assert(reveal.pot === expectedPotA, `pot = clamp(floor((1+MARGIN)·100), MIN, L0) = ${expectedPotA}`);
 assert(
   reveal.declarations.length === 3 &&
@@ -167,7 +167,7 @@ await wait(2600);
 assert(hostState.game.phase === 'results', 'RESULTS');
 assert(
   hostState.game.tragedy.limit === limitA && hostState.game.tragedy.exploded === false,
-  `котел стабилен (сумма 30 ≤ pot ${expectedPotA}), лимит 85·√N + gap/2 = ${limitA}`,
+  `котел стабилен (сумма 30 ≤ pot ${expectedPotA}), лимит ${POT_LIMIT_SQRT_COEFF}·√N + gap/2 = ${limitA}`,
 );
 assert(hostState.game.tragedy.pot === expectedPotA, 'pot сохранён в results');
 assert(

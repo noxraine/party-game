@@ -287,15 +287,15 @@ export const GOLD_VEIN_INSIGHTS = 8;
 // Лимит котла: SQRT_COEFF * √N + gap * GAP_FACTOR (gap = max−min инсайтов
 // среди подключённых). утверждено владельцем (t27u)
 export const POT_LIMIT_BASE = 0;
-// выведено, t27u: лимит = 85·√N + gap/2
+// выведено, t27u: лимит = k·√N + gap/2 (k = POT_LIMIT_SQRT_COEFF)
 export const POT_LIMIT_PER_PLAYER = 0;
-export const POT_LIMIT_SQRT_COEFF = 85;
+// утверждено владельцем t58u (было 85, t27u); лимит = 110·√N + gap/2
+export const POT_LIMIT_SQRT_COEFF = 110;
 export const POT_LIMIT_GAP_FACTOR = 0.5;
 // «Котёл с запасом» (t40u): pot = clamp(floor((1+MARGIN)·S), MIN, L0),
 // S — сумма эффективных объявлений по снимку.
-// временное значение, утверждено владельцем t52u; калибровка τ (1.1–1.5)
-// продолжится отдельным PR.
-export const TRAGEDY_POT_MARGIN = 0.75;
+// утверждено владельцем t58u (было 0.75 временно, t52u).
+export const TRAGEDY_POT_MARGIN = 0.5;
 // утверждено владельцем t52u: защита от взрыва при нулевых объявлениях;
 // один игрок (запрос ≤ 100) не может взорвать котёл.
 export const TRAGEDY_POT_MIN = 100;
