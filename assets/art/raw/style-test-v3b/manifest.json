@@ -14,8 +14,10 @@
    "seed": 1443301701,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T12:45:00+01:00",
-   "status": "raw",
-   "round": 1
+   "status": "accepted",
+   "round": 1,
+   "approved": "assets/art/approved/style-test-v3b/bg-pool-sunset-grad.png",
+   "review": "docs/art/reviews/style-test-v3b.md"
   },
   {
    "file": "bg-pool-dusk-grad.png",
@@ -28,8 +30,10 @@
    "seed": 3088422098,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T12:45:00+01:00",
-   "status": "raw",
-   "round": 1
+   "status": "accepted",
+   "round": 1,
+   "approved": "assets/art/approved/style-test-v3b/bg-pool-dusk-grad.png",
+   "review": "docs/art/reviews/style-test-v3b.md"
   },
   {
    "file": "bg-pool-night-grad.png",
@@ -42,8 +46,10 @@
    "seed": 2965415595,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T12:45:00+01:00",
-   "status": "raw",
-   "round": 1
+   "status": "accepted",
+   "round": 1,
+   "approved": "assets/art/approved/style-test-v3b/bg-pool-night-grad.png",
+   "review": "docs/art/reviews/style-test-v3b.md"
   },
   {
    "file": "avatar-pink-plate-night.png",
@@ -56,8 +62,10 @@
    "seed": 1820973411,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T12:45:00+01:00",
-   "status": "raw",
-   "round": 1
+   "status": "accepted",
+   "round": 1,
+   "approved": "assets/art/approved/style-test-v3b/avatar-pink-plate-night.png",
+   "review": "docs/art/reviews/style-test-v3b.md"
   },
   {
    "file": "avatar-teal-plate-night.png",
@@ -70,8 +78,10 @@
    "seed": 2103828041,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T12:45:00+01:00",
-   "status": "raw",
-   "round": 1
+   "status": "accepted",
+   "round": 1,
+   "approved": "assets/art/approved/style-test-v3b/avatar-teal-plate-night.png",
+   "review": "docs/art/reviews/style-test-v3b.md"
   },
   {
    "file": "pot-normal-plate-night.png",
@@ -84,8 +94,10 @@
    "seed": 4214698322,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T12:45:00+01:00",
-   "status": "raw",
-   "round": 1
+   "status": "accepted",
+   "round": 1,
+   "approved": "assets/art/approved/style-test-v3b/pot-normal-plate-night.png",
+   "review": "docs/art/reviews/style-test-v3b.md"
   },
   {
    "file": "pot-explosion-night-norim-v1.png",
@@ -111,8 +123,10 @@
    "seed": 2244087042,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T12:45:00+01:00",
-   "status": "raw",
-   "round": 2
+   "status": "accepted",
+   "round": 2,
+   "approved": "assets/art/approved/style-test-v3b/bg-pool-sunset-grad-r2.png",
+   "review": "docs/art/reviews/style-test-v3b.md"
   },
   {
    "file": "pot-explosion-night-norim.png",
@@ -124,8 +138,10 @@
    "seed": 2356186523,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T12:45:00+01:00",
-   "status": "raw",
-   "round": 2
+   "status": "accepted",
+   "round": 2,
+   "approved": "assets/art/approved/style-test-v3b/pot-explosion-night-norim.png",
+   "review": "docs/art/reviews/style-test-v3b.md"
   }
  ]
 }
