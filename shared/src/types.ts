@@ -292,10 +292,12 @@ export const POT_LIMIT_PER_PLAYER = 0;
 export const POT_LIMIT_SQRT_COEFF = 85;
 export const POT_LIMIT_GAP_FACTOR = 0.5;
 // «Котёл с запасом» (t40u): pot = clamp(floor((1+MARGIN)·S), MIN, L0),
-// S — сумма эффективных объявлений по снимку. MARGIN = 0.3 — стартовое
-// значение, утверждено владельцем как старт; финал подберёт аналитик.
-export const TRAGEDY_POT_MARGIN = 0.3;
-// ВРЕМЕННОЕ значение, не утверждено: предложит аналитик по симуляциям.
+// S — сумма эффективных объявлений по снимку.
+// временное значение, утверждено владельцем t52u; калибровка τ (1.1–1.5)
+// продолжится отдельным PR.
+export const TRAGEDY_POT_MARGIN = 0.75;
+// утверждено владельцем t52u: защита от взрыва при нулевых объявлениях;
+// один игрок (запрос ≤ 100) не может взорвать котёл.
 export const TRAGEDY_POT_MIN = 100;
 export const TRAGEDY_POT_REVEAL_DURATION_MS = 12_000;
 

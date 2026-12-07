@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client';
+import { TRAGEDY_POT_MARGIN, TRAGEDY_POT_MIN } from '@party-game/shared';
 
 const URL = process.env.SMOKE_URL ?? 'http://localhost:3000';
 const ARTIFACT_IDS = ['shield_chaos', 'soul_gaze', 'raccoon_legacy', 'gold_vein', 'pot_pulse'];
@@ -138,10 +139,11 @@ assert(
 );
 const gap = Math.max(...banksAtFinale) - Math.min(...banksAtFinale);
 const limitA = 85 * Math.sqrt(3) + gap / 2;
+const expectedPotA = Math.min(limitA, Math.max(TRAGEDY_POT_MIN, Math.floor((1 + TRAGEDY_POT_MARGIN) * 100)));
 const reveal = hostState.game.tragedy;
 assert(reveal.declaredSum === 100, 'declaredSum = 30+30+40 = 100');
 assert(reveal.limit === limitA, `limit = L0 = 85·√3 + gap/2 = ${limitA}`);
-assert(reveal.pot === 130, 'pot = clamp(floor(1.3·100), 100, L0) = 130');
+assert(reveal.pot === expectedPotA, `pot = clamp(floor((1+MARGIN)·100), MIN, L0) = ${expectedPotA}`);
 assert(
   reveal.declarations.length === 3 &&
     reveal.declarations.every((d, i) => d.playerId === idsA[i] && d.share === [30, 30, 40][i] && !d.defaulted),
@@ -150,14 +152,14 @@ assert(
 const revealLeft = hostState.game.timerEndsAt - hostState.game.serverTime;
 assert(revealLeft > 10000 && revealLeft <= 12000, `таймер reveal 12с (${revealLeft}ms)`);
 assert(
-  [p1State, p2State, p3State].every((s) => s.game.tragedy.pot === 130 && s.game.tragedy.declaredSum === 100),
+  [p1State, p2State, p3State].every((s) => s.game.tragedy.pot === expectedPotA && s.game.tragedy.declaredSum === 100),
   'телефоны видят котёл и сумму объявлений',
 );
 const earlyRequest = await emit(p1, 'tragedy:request', { share: 10 });
 assert(!earlyRequest.ok, 'запрос на стадии reveal отклоняется');
 await wait(12500);
 assert(hostState.game.tragedy.stage === 'request', 'стадия request после reveal (без досрочного пропуска)');
-assert(hostState.game.tragedy.pot === 130, 'котёл остаётся в состоянии на стадии request');
+assert(hostState.game.tragedy.pot === expectedPotA, 'котёл остаётся в состоянии на стадии request');
 await emit(p1, 'tragedy:request', { share: 10 });
 await emit(p2, 'tragedy:request', { share: 10 });
 await emit(p3, 'tragedy:request', { share: 10 });
@@ -165,9 +167,9 @@ await wait(2600);
 assert(hostState.game.phase === 'results', 'RESULTS');
 assert(
   hostState.game.tragedy.limit === limitA && hostState.game.tragedy.exploded === false,
-  `котел стабилен (сумма 30 ≤ pot 130), лимит 85·√N + gap/2 = ${limitA}`,
+  `котел стабилен (сумма 30 ≤ pot ${expectedPotA}), лимит 85·√N + gap/2 = ${limitA}`,
 );
-assert(hostState.game.tragedy.pot === 130, 'pot сохранён в results');
+assert(hostState.game.tragedy.pot === expectedPotA, 'pot сохранён в results');
 assert(
   hostState.game.tragedy.overDeclaredCount === 0 && hostState.game.tragedy.overDeclaredTotal === 0,
   'запросы 10/10/10 не превышают объявлений: агрегат 0/0',
