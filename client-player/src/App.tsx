@@ -5,6 +5,7 @@ import {
   ARTIFACTS,
   PLAYER_NAME_MAX_LENGTH,
   ROOM_CODE_LENGTH,
+  TRAGEDY_POT_MARGIN,
 } from '@party-game/shared';
 import { socket } from './lib/socket';
 import { useRoomSync } from './lib/sync';
@@ -389,14 +390,22 @@ export default function App() {
           <TragedyPositionScreen room={room} offset={offset} />
         ) : room.game.phase === 'act3_tragedy' ? (
           room.game.tragedy?.stage === 'declare' ? (
-            declaredRound === room.game.round ? (
-              <ShareWaitingScreen
-                title="Объявление принято! 📣"
-                emoji="📣"
-                detail={`Твоя публичная доля: ${myDeclaration}%`}
-                progress={`${room.game.tragedy.declarations.length} из ${room.game.tragedy.totalPlayers} объявили`}
-                hint="Дальше — тайный запрос на смартфоне 🤫"
-              />
+            declaredRound === room.game.round ||
+            room.game.tragedy.myDeclaration !== undefined ? (
+              <>
+                <ShareWaitingScreen
+                  title="Объявление зафиксировано 🔒"
+                  emoji="🔒"
+                  detail={`Ты объявил ${room.game.tragedy.myDeclaration ?? myDeclaration}% · изменить нельзя`}
+                  progress={`Зафиксировали ${room.game.tragedy.declaredCount ?? 0} из ${room.game.tragedy.totalPlayers}`}
+                  hint="Скоро котёл раскроется на телевизоре 📺"
+                />
+                {error && (
+                  <p className="w-full rounded-2xl border-3 border-black bg-sunset-dark/40 px-4 py-3 text-center font-semibold">
+                    {error}
+                  </p>
+                )}
+              </>
             ) : (
               <DeclareScreen
                 room={room}
@@ -406,6 +415,8 @@ export default function App() {
                 onSubmit={submitDeclaration}
               />
             )
+          ) : room.game.tragedy?.stage === 'reveal' ? (
+            <TragedyPotRevealScreen room={room} me={me} offset={offset} />
           ) : requestedRound === room.game.round ? (
             <>
               <ShareWaitingScreen
@@ -1035,8 +1046,11 @@ function DeclareScreen({
       {me.artifact && <ArtifactChip artifact={me.artifact} />}
       <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-5 text-center">
         <h1 className="font-display text-xl font-bold leading-snug">
-          Какую долю ты хочешь? Объяви публично 📣
+          Какую долю ты объявишь? 📣
         </h1>
+        <p className="mt-2 text-sm font-semibold text-cream/70">
+          Котёл = сумма объявлений + запас {Math.round(TRAGEDY_POT_MARGIN * 100)}%
+        </p>
         <p
           className={`mt-3 font-display text-4xl font-black ${
             seconds <= 5 ? 'text-sunset-dark' : 'text-sunset'
@@ -1067,7 +1081,7 @@ function DeclareScreen({
           <span>100%</span>
         </div>
         <p className="mt-3 text-center text-sm font-semibold text-cream/60">
-          Это увидят все на телевизоре 📺
+          Один раз — изменить нельзя 🔒 Значение раскроется со всеми 📺
         </p>
       </div>
       {error && (
@@ -1076,8 +1090,59 @@ function DeclareScreen({
         </p>
       )}
       <TactileButton variant="grass" onClick={() => onSubmit(share)}>
-        Объявить 📣
+        Зафиксировать 🔒
       </TactileButton>
+    </>
+  );
+}
+
+function TragedyPotRevealScreen({
+  room,
+  me,
+  offset,
+}: {
+  room: Room;
+  me: Player;
+  offset: number;
+}) {
+  const remaining = useRemainingMs(room.game.timerEndsAt, offset);
+  const seconds = Math.ceil(remaining / 1000);
+  const tragedy = room.game.tragedy;
+  if (!tragedy) return null;
+  const mine = tragedy.declarations.find((d) => d.playerId === me.id);
+  const potLabel = Math.round((tragedy.pot ?? 0) * 10) / 10;
+  return (
+    <>
+      <p className="font-display text-sm font-bold uppercase tracking-widest text-grass-light">
+        Акт 3 · Котёл раскрыт 🍲
+      </p>
+      <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-6 text-center">
+        <p className="font-display text-sm font-bold uppercase tracking-widest text-cream/60">
+          Котёл
+        </p>
+        <p className="mt-1 font-display text-7xl font-black text-sunset">{potLabel}%</p>
+        <p
+          className={`mt-3 font-display text-3xl font-black ${
+            seconds <= 5 ? 'text-sunset-dark' : 'text-sunset'
+          }`}
+        >
+          {seconds} ⏳
+        </p>
+      </div>
+      <div className="card w-full p-5 text-center">
+        <p className="font-semibold text-cream/70">Твоё объявление</p>
+        <p className="mt-1 font-display text-4xl font-black text-grass-light">
+          {mine?.share ?? 0}%
+        </p>
+        {mine?.defaulted && (
+          <p className="mt-1 text-sm font-semibold text-cream/60">
+            не успел — подставлена честная доля
+          </p>
+        )}
+      </div>
+      <p className="text-center text-sm font-semibold text-cream/50">
+        Скоро — тайный запрос 🤫
+      </p>
     </>
   );
 }
@@ -1101,10 +1166,17 @@ function RequestScreen({
   onPeek: (target: Player) => void;
   onSubmit: (share: number) => void;
 }) {
-  const [share, setShare] = useState(myDeclaration);
+  const tragedy = room.game.tragedy;
+  const declaredShare =
+    tragedy?.declarations.find((d) => d.playerId === me.id)?.share ?? myDeclaration;
+  const [share, setShare] = useState(declaredShare);
   const remaining = useRemainingMs(room.game.timerEndsAt, offset);
   const seconds = Math.ceil(remaining / 1000);
   const opponents = room.players.filter((p) => p.id !== me.id && p.connected);
+  const pot = tragedy?.pot ?? 0;
+  const potLabel = Math.round(pot * 10) / 10;
+  const fairShare =
+    tragedy && tragedy.totalPlayers > 0 ? Math.floor(pot / tragedy.totalPlayers) : 0;
   return (
     <>
       <p className="font-display text-sm font-bold uppercase tracking-widest text-grass-light">
@@ -1113,7 +1185,7 @@ function RequestScreen({
       {me.artifact && <ArtifactChip artifact={me.artifact} />}
       <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-5 text-center">
         <h1 className="font-display text-lg font-bold leading-snug">
-          Ты объявил {myDeclaration}%. Сколько запросишь на самом деле?
+          Ты объявил {declaredShare}%. Сколько запросишь на самом деле?
         </h1>
         <p
           className={`mt-3 font-display text-4xl font-black ${
@@ -1123,6 +1195,9 @@ function RequestScreen({
           {seconds} ⏳
         </p>
       </div>
+      <p className="w-full text-center font-display text-lg font-bold text-grass-light">
+        🍲 Котёл: {potLabel}% · честная доля ≈ {fairShare}%
+      </p>
       <div className="card w-full p-5">
         <p className="text-center font-display text-6xl font-black text-sunset">{share}%</p>
         <input
@@ -1247,7 +1322,7 @@ function TragedyResultScreen({
   const iWon = tragedy.winnerId === me.id;
   const capital = me.insights;
   const myTransfer = tragedy.legacyTransfers?.find((t) => t.toId === me.id);
-  const limitLabel = Math.round((tragedy.limit ?? 100) * 10) / 10;
+  const potLabel = Math.round((tragedy.pot ?? tragedy.limit ?? 100) * 10) / 10;
   return (
     <>
       <h1 className="text-center font-display text-3xl font-black text-sunset drop-shadow-[3px_3px_0_#000]">
@@ -1255,7 +1330,7 @@ function TragedyResultScreen({
       </h1>
       <div className={`card w-full p-6 text-center ${iWon ? 'bg-grass-dark/50' : ''}`}>
         <p className="font-semibold text-cream/70">
-          Сумма запросов {tragedy.totalRequests}% · лимит {limitLabel}%
+          Сумма запросов {tragedy.totalRequests}% · котёл {potLabel}%
         </p>
         <p className="mt-2 font-display text-2xl font-bold">
           Твой запрос: {myRequest}%
