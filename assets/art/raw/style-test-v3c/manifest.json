@@ -13,9 +13,11 @@
    "seed": 1398701554,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T14:20:00+01:00",
-   "status": "raw",
+   "status": "accepted",
    "round": 1,
-   "prompt_note": "Condensed from the brief prompt (NEGATIVE tail omitted: Kontext edits); refs by public URL"
+   "prompt_note": "Condensed from the brief prompt (NEGATIVE tail omitted: Kontext edits); refs by public URL",
+   "approved": "assets/art/approved/style-test-v3c/bg-pool-night-sand.png",
+   "review": "docs/art/reviews/style-test-v3c.md"
   },
   {
    "file": "bg-pool-sunset-sand-1.png",
@@ -55,9 +57,11 @@
    "seed": 3927453998,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T14:20:00+01:00",
-   "status": "raw",
+   "status": "accepted",
    "round": 1,
-   "prompt_note": "Condensed from the brief prompt (NEGATIVE tail omitted: Kontext edits); refs by public URL"
+   "prompt_note": "Condensed from the brief prompt (NEGATIVE tail omitted: Kontext edits); refs by public URL",
+   "approved": "assets/art/approved/style-test-v3c/bg-pool-dusk-sand.png",
+   "review": "docs/art/reviews/style-test-v3c.md"
   },
   {
    "file": "bg-pool-sunset-sand-square-1.png",
@@ -97,9 +101,11 @@
    "seed": 4279639503,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T14:20:00+01:00",
-   "status": "raw",
+   "status": "accepted",
    "round": 1,
-   "prompt_note": "Condensed from the brief prompt (NEGATIVE tail omitted: Kontext edits); refs by public URL"
+   "prompt_note": "Condensed from the brief prompt (NEGATIVE tail omitted: Kontext edits); refs by public URL",
+   "approved": "assets/art/approved/style-test-v3c/avatar-sq-teal-yellow.png",
+   "review": "docs/art/reviews/style-test-v3c.md"
   },
   {
    "file": "avatar-sq-tomato-periwinkle.png",
@@ -125,9 +131,11 @@
    "seed": 3587135793,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T14:20:00+01:00",
-   "status": "raw",
+   "status": "accepted",
    "round": 2,
-   "prompt_note": "Round 2/3 fix prompt written by the orchestrator; reference is a previous fal result (public fal CDN URL)"
+   "prompt_note": "Round 2/3 fix prompt written by the orchestrator; reference is a previous fal result (public fal CDN URL)",
+   "approved": "assets/art/approved/style-test-v3c/bg-pool-sunset-sand-r2a.png",
+   "review": "docs/art/reviews/style-test-v3c.md"
   },
   {
    "file": "bg-pool-sunset-sand-r2b.png",
@@ -139,9 +147,11 @@
    "seed": 1558688713,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T14:20:00+01:00",
-   "status": "raw",
+   "status": "accepted",
    "round": 2,
-   "prompt_note": "Round 2/3 fix prompt written by the orchestrator; reference is a previous fal result (public fal CDN URL)"
+   "prompt_note": "Round 2/3 fix prompt written by the orchestrator; reference is a previous fal result (public fal CDN URL)",
+   "approved": "assets/art/approved/style-test-v3c/bg-pool-sunset-sand-r2b.png",
+   "review": "docs/art/reviews/style-test-v3c.md"
   },
   {
    "file": "bg-pool-sunset-sand-square-r2.png",
@@ -153,9 +163,11 @@
    "seed": 3925145896,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T14:20:00+01:00",
-   "status": "raw",
+   "status": "accepted",
    "round": 2,
-   "prompt_note": "Round 2/3 fix prompt written by the orchestrator; reference is a previous fal result (public fal CDN URL)"
+   "prompt_note": "Round 2/3 fix prompt written by the orchestrator; reference is a previous fal result (public fal CDN URL)",
+   "approved": "assets/art/approved/style-test-v3c/bg-pool-sunset-sand-square-r2.png",
+   "review": "docs/art/reviews/style-test-v3c.md"
   },
   {
    "file": "bg-pool-night-sand-square-r2.png",
@@ -223,9 +235,11 @@
    "seed": 3424983133,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T14:20:00+01:00",
-   "status": "raw",
+   "status": "accepted",
    "round": 3,
-   "prompt_note": "Round 2/3 fix prompt written by the orchestrator; reference is a previous fal result (public fal CDN URL)"
+   "prompt_note": "Round 2/3 fix prompt written by the orchestrator; reference is a previous fal result (public fal CDN URL)",
+   "approved": "assets/art/approved/style-test-v3c/bg-pool-night-sand-square.png",
+   "review": "docs/art/reviews/style-test-v3c.md"
   },
   {
    "file": "avatar-sq-pink-lime-r3.png",
@@ -237,9 +251,11 @@
    "seed": 3374328933,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T14:20:00+01:00",
-   "status": "raw",
+   "status": "accepted",
    "round": 3,
-   "prompt_note": "Round 2/3 fix prompt written by the orchestrator; reference is a previous fal result (public fal CDN URL)"
+   "prompt_note": "Round 2/3 fix prompt written by the orchestrator; reference is a previous fal result (public fal CDN URL)",
+   "approved": "assets/art/approved/style-test-v3c/avatar-sq-pink-lime-r3.png",
+   "review": "docs/art/reviews/style-test-v3c.md"
   },
   {
    "file": "avatar-sq-tomato-periwinkle-r3.png",
@@ -251,9 +267,11 @@
    "seed": 3645188768,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T14:20:00+01:00",
-   "status": "raw",
+   "status": "accepted",
    "round": 3,
-   "prompt_note": "Round 2/3 fix prompt written by the orchestrator; reference is a previous fal result (public fal CDN URL)"
+   "prompt_note": "Round 2/3 fix prompt written by the orchestrator; reference is a previous fal result (public fal CDN URL)",
+   "approved": "assets/art/approved/style-test-v3c/avatar-sq-tomato-periwinkle-r3.png",
+   "review": "docs/art/reviews/style-test-v3c.md"
   }
  ]
 }
