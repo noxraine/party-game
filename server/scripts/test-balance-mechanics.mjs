@@ -15,6 +15,7 @@ import {
   POT_LIMIT_PER_PLAYER,
   POT_LIMIT_SQRT_COEFF,
   PROFIT_POOL,
+  RACCOON_SHARE_PERCENT,
   TRAGEDY_DECLARE_DURATION_MS,
   TRAGEDY_POSITION_DURATION_MS,
   TRAGEDY_POT_MARGIN,
@@ -205,7 +206,7 @@ assert(
   );
 }
 
-// ===== Трагедия: сумма запросов 0 → взрыв, победителя нет =====
+// ===== Трагедия: явные запросы 0 → взрыв, победителя нет =====
 {
   const r = makeRoom(105, 3);
   updateRoom(r.code, (room) => ({
@@ -217,10 +218,12 @@ assert(
   fire(r.code); // position → declare
   fire(r.code); // declare → reveal (молчание)
   fire(r.code); // reveal → request
-  fire(r.code); // request → resolve (все запросы 0)
+  // Молчание больше не даёт 0 (R2): для суммы 0 все подают явный 0.
+  r.conns.forEach((c) => tragedy.submitRequest(r.code, c.playerId, 0));
+  fire(r.code); // request → resolve (все явные запросы 0)
   const t = getRoom(r.code).game.tragedy;
   assert(getRoom(r.code).game.phase === 'results', 'трагедия раскрыта');
-  assert(t.totalRequests === 0 && t.exploded === true && t.winnerId === null, 'сумма запросов 0 → взрыв, winnerId null');
+  assert(t.totalRequests === 0 && t.exploded === true && t.winnerId === null, 'явные запросы 0 → взрыв, winnerId null');
   const l0Silence = POT_LIMIT_SQRT_COEFF * Math.sqrt(3) + 10 / 2;
   const fairSilence = Math.floor(l0Silence / 3);
   assert(t.limit === l0Silence, `лимит: ${POT_LIMIT_SQRT_COEFF}·√3 + gap/2`);
@@ -404,7 +407,7 @@ assert(
   fire(r.code); // position → declare
   fire(r.code); // declare → reveal (молчание)
   fire(r.code); // reveal → request
-  fire(r.code); // request → resolve (взрыв)
+  fire(r.code); // request → resolve (дефолты R2)
   const t = getRoom(r.code).game.tragedy;
   assert(t.limit === POT_LIMIT_SQRT_COEFF * Math.sqrt(3) + 3 / 2, `лимит после вскрытия: банки 14/11/12 → ${POT_LIMIT_SQRT_COEFF}·√3 + 3/2`);
 }
@@ -625,7 +628,7 @@ assert(
   assert(playToReveal(115).pot === expectedPot(60, POT_LIMIT_SQRT_COEFF * Math.sqrt(2)), 'после null снова константы: pot = clamp(floor((1+MARGIN)·60), MIN, L0)');
 }
 
-// ===== Отключение после фиксации: котёл не пересчитывается, запрос отключённого = 0 =====
+// ===== Отключение после фиксации: котёл не пересчитывается, запрос отключённого = его объявление (R2) =====
 {
   const r = makeRoom(116, 2);
   updateRoom(r.code, (room) => ({
@@ -645,8 +648,124 @@ assert(
   tragedy.submitRequest(r.code, r.ids[0], 60);
   fire(r.code); // request → resolve
   const t = getRoom(r.code).game.tragedy;
-  assert(t.pot === pot && t.exploded === false, 'сумма 60 ≤ pot, котёл прежний');
-  assert(t.requests.find((q) => q.playerId === r.ids[1]).request === 0, 'запрос отключённого = 0');
+  assert(t.pot === pot && t.exploded === false, 'сумма 90 ≤ pot, котёл прежний');
+  assert(t.totalRequests === 90, 'R5: сумма включает дефолт отключённого: 60+30 = 90');
+  const dropped = t.requests.find((q) => q.playerId === r.ids[1]);
+  assert(
+    dropped.request === 30 && dropped.effective === 30 && dropped.defaulted === true,
+    'R2: запрос отключённого = его объявление 30, defaulted',
+  );
+  assert(t.requests.find((q) => q.playerId === r.ids[0]).defaulted === undefined, 'явный запрос без defaulted');
+  assert(t.winnerId === r.ids[0] || t.winnerId === r.ids[1], 'D4: отключённый — полноправный кандидат (равные банки)');
+}
+
+// ===== R2/D2: молчание (AFK) → запрос = справедливая доля, сумма = S, без взрыва =====
+{
+  const r = makeRoom(117, 3);
+  updateRoom(r.code, (room) => ({
+    ...room,
+    players: room.players.map((p, i) => ({ ...p, insights: 10 + i * 5 })),
+    game: { ...room.game, phase: 'auction_reveal' },
+  }));
+  tragedy.startTragedy(r.code);
+  fire(r.code); // position → declare
+  fire(r.code); // declare → reveal (молчание, дефолтные объявления 50)
+  fire(r.code); // reveal → request
+  assert(getRoom(r.code).game.tragedy.requestsCount === 0, 'R6: requestsCount считает только явные подачи');
+  fire(r.code); // request → resolve (никто не подал)
+  const t = getRoom(r.code).game.tragedy;
+  assert(t.totalRequests === 150 && t.exploded === false, 'R2/R5: дефолты 50×3 = S = 150 ≤ pot = L0, без взрыва');
+  assert(
+    t.requests.every((q) => q.request === 50 && q.effective === 50 && q.defaulted === true),
+    'R2: неподавшим подставлена справедливая доля 50, defaulted',
+  );
+  assert(t.winnerId === r.ids[2], 'победитель — макс. капитал (банк 20), молчание не даёт бесплатный 0');
+  assert(t.overDeclaredCount === 0 && t.overDeclaredTotal === 0, 'R5: дефолт не превышает свою долю');
+}
+
+// ===== R3: вне снимка без запроса → 0/0, вне кандидатов победы (капитал и щит) =====
+{
+  // Без взрыва: у отключённого до фиксации макс. капитал, но он вне снимка.
+  const r = makeRoom(118, 3);
+  updateRoom(r.code, (room) => ({
+    ...room,
+    players: room.players.map((p, i) => ({ ...p, insights: [10, 10, 100][i] })),
+    game: { ...room.game, phase: 'auction_reveal' },
+  }));
+  tragedy.startTragedy(r.code);
+  fire(r.code); // position → declare
+  setPlayerConnected(r.code, r.ids[2], false);
+  tragedy.submitDeclaration(r.code, r.ids[0], 30);
+  tragedy.submitDeclaration(r.code, r.ids[1], 30);
+  fire(r.code); // declare → reveal (снимок N=2)
+  fire(r.code); // reveal → request
+  tragedy.submitRequest(r.code, r.ids[0], 10);
+  tragedy.submitRequest(r.code, r.ids[1], 10);
+  fire(r.code); // request → resolve
+  const t = getRoom(r.code).game.tragedy;
+  assert(t.exploded === false && (t.winnerId === r.ids[0] || t.winnerId === r.ids[1]), 'R3: вне-снимочный богач не побеждает по капиталу');
+  const out = t.requests.find((q) => q.playerId === r.ids[2]);
+  assert(out.request === 0 && out.effective === 0 && out.defaulted === undefined, 'R3: вне снимка без запроса → 0/0 в раскрытии');
+}
+{
+  // Взрыв: щит хаоса у вне-снимочного не сужает пул — он исключён (R3).
+  const r = makeRoom(119, 3);
+  updateRoom(r.code, (room) => ({
+    ...room,
+    players: room.players.map((p, i) => ({
+      ...p,
+      insights: 10,
+      artifact: i === 2 ? 'shield_chaos' : null,
+    })),
+    game: { ...room.game, phase: 'auction_reveal' },
+  }));
+  tragedy.startTragedy(r.code);
+  fire(r.code); // position → declare
+  setPlayerConnected(r.code, r.ids[2], false);
+  tragedy.submitDeclaration(r.code, r.ids[0], 30);
+  tragedy.submitDeclaration(r.code, r.ids[1], 30);
+  fire(r.code); // declare → reveal (снимок N=2)
+  fire(r.code); // reveal → request
+  tragedy.submitRequest(r.code, r.ids[0], 60);
+  tragedy.submitRequest(r.code, r.ids[1], 60);
+  fire(r.code); // request → resolve (сумма 120 > pot → взрыв)
+  const t = getRoom(r.code).game.tragedy;
+  assert(t.exploded === true && (t.winnerId === r.ids[0] || t.winnerId === r.ids[1]), 'R3: щит вне снимка не даёт победу при взрыве');
+}
+
+// ===== R7: енот берёт жертву только среди кандидатов, вне-снимочный защищён =====
+{
+  const r = makeRoom(120, 3);
+  updateRoom(r.code, (room) => ({
+    ...room,
+    players: room.players.map((p, i) => ({
+      ...p,
+      insights: [50, 100, 20][i],
+      artifact: i === 1 ? 'raccoon_legacy' : null,
+    })),
+    game: { ...room.game, phase: 'auction_reveal' },
+  }));
+  tragedy.startTragedy(r.code);
+  fire(r.code); // position → declare
+  setPlayerConnected(r.code, r.ids[2], false);
+  tragedy.submitDeclaration(r.code, r.ids[0], 30);
+  tragedy.submitDeclaration(r.code, r.ids[1], 30);
+  fire(r.code); // declare → reveal (снимок N=2, банки 50/100)
+  fire(r.code); // reveal → request
+  tragedy.submitRequest(r.code, r.ids[0], 10);
+  tragedy.submitRequest(r.code, r.ids[1], 10);
+  fire(r.code); // request → resolve (без взрыва, победитель — банк 100)
+  const t = getRoom(r.code).game.tragedy;
+  assert(t.winnerId === r.ids[1], 'победитель — макс. капитал среди кандидатов');
+  // Беднейший среди кандидатов — p0 (50); вне-снимочный p2 (20) не жертва.
+  assert(
+    t.legacyTransfers.length === 1 && t.legacyTransfers[0].fromId === r.ids[0] && t.legacyTransfers[0].toId === r.ids[1],
+    'R7: жертва енота — беднейший кандидат, не вне-снимочный',
+  );
+  assert(
+    t.legacyTransfers[0].amount === Math.floor((50 * RACCOON_SHARE_PERCENT) / 100),
+    'доля енота = 20% капитала жертвы',
+  );
 }
 
 tragedy.setPotParamsForSim(null);

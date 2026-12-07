@@ -92,6 +92,9 @@ export interface TragedyRequest {
   readonly playerId: string;
   readonly request: number;
   readonly effective: number;
+  // Запрос подставлен в resolve (правило R2): игрок не подал запрос, взято его
+  // объявление из снимка или справедливая доля floor(L0/N). Только в results.
+  readonly defaulted?: boolean;
 }
 
 export interface LegacyTransfer {
