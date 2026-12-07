@@ -10,7 +10,7 @@
 //
 // Раннер НИЧЕГО не выбирает: только считает метрики по сетке кандидатов.
 // Выбор предложит аналитик, утвердит владелец. Продакшн не трогается:
-// параметры подменяются исключительно через setPotParamsForSim({margin,min})
+// параметры подменяются исключительно через setPotParamsForSim({margin,min,k})
 // и обязательно сбрасываются setPotParamsForSim(null) в finally.
 //
 // Протокол — как pot-limit-nonlinear-run.ts: движок ./engine (виртуальные
@@ -30,10 +30,19 @@
 //   SWEEP_MINS     — P_min-идентификаторы через запятую (целое ≥0 или 'half'),
 //                    по умолчанию "0,10,50,100,half";
 //   SWEEP_OUT_NAME — базовое имя артефактов, по умолчанию "pot-margin-sweep"
-//                    (например "tau-sweep" → docs/balance/sim/tau-sweep.{csv,json}).
-// Продакшн-кандидат (константы @party-game/shared) всегда добавляется в сетку,
-// даже если его нет в SWEEP_MARGINS/SWEEP_MINS: регрессия t52u работает при
-// любой сетке.
+//                    (например "tau-sweep" → docs/balance/sim/tau-sweep.{csv,json});
+//   SWEEP_KS       — k (коэффициент при √N в L0) через запятую (числа > 0),
+//                    например "70,75,80,85,90" (двумерный перебор k×τ, t54u);
+//                    по умолчанию — только POT_LIMIT_SQRT_COEFF из shared.
+//                    Только при заданном SWEEP_KS: кандидат = (k, τ, P_min),
+//                    id включает k (напр. k70_m0.50_min100), в CSV появляется
+//                    колонка k, в JSON — поле k у кандидатов, grid.ks и списки
+//                    n8Fit (explodeRate N=8 в [0.50,0.70] по всему ДИ / по точке
+//                    + potAtLimitRate < 0.5 на sampled N=4/6/8). Без SWEEP_KS
+//                    поведение и артефакты байт-в-байт прежние.
+// Продакшн-кандидат (константы @party-game/shared, k=POT_LIMIT_SQRT_COEFF)
+// всегда добавляется в сетку, даже если его нет в SWEEP_KS/SWEEP_MARGINS/
+// SWEEP_MINS: регрессия t52u работает при любой сетке.
 //
 // Каждый кандидат — настоящие матчи: боты реагируют на pot из зафиксированного
 // снимка движка. Полный прогон 560k матчей не укладывается в лимит проверки,
@@ -51,7 +60,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GOLD_VEIN_INSIGHTS, TRAGEDY_POT_MARGIN, TRAGEDY_POT_MIN, type Room } from '@party-game/shared';
+import {
+  GOLD_VEIN_INSIGHTS,
+  POT_LIMIT_SQRT_COEFF,
+  TRAGEDY_POT_MARGIN,
+  TRAGEDY_POT_MIN,
+  type Player,
+  type Room,
+} from '@party-game/shared';
 import {
   BASE_SEED,
   botRng,
@@ -110,11 +126,14 @@ type MinId = string; // 'half' или целое ≥0 строкой
 interface Candidate {
   margin: number;
   minId: MinId;
+  k?: number; // задан только при SWEEP_KS; undefined = константа shared
   id: string;
 }
 
-function makeCandidate(margin: number, minId: MinId): Candidate {
-  return { margin, minId, id: `m${margin.toFixed(2)}_min${minId}` };
+function makeCandidate(margin: number, minId: MinId, k?: number): Candidate {
+  const kEff = KS ? k ?? POT_LIMIT_SQRT_COEFF : undefined;
+  const prefix = KS ? `k${kEff}_` : '';
+  return { margin, minId, k: kEff, id: `${prefix}m${margin.toFixed(2)}_min${minId}` };
 }
 
 function parseMargins(): number[] {
@@ -148,23 +167,44 @@ function parseMins(): MinId[] {
   return [...new Set(values)];
 }
 
+// t54u: null = SWEEP_KS не задан (поведение и артефакты прежние).
+function parseKs(): number[] | null {
+  const raw = process.env.SWEEP_KS;
+  if (!raw) return null;
+  const values = raw.split(',').map((s) => {
+    const v = Number(s.trim());
+    if (!Number.isFinite(v) || v <= 0) {
+      throw new Error(`SWEEP_KS: некорректный k "${s.trim()}" (число > 0)`);
+    }
+    return v;
+  });
+  if (values.length === 0) throw new Error('SWEEP_KS: пустой список');
+  return [...new Set(values)].sort((a, b) => a - b);
+}
+
 const MARGINS = parseMargins();
 const MIN_IDS = parseMins();
+const KS = parseKs();
 
 const CANDIDATES: Candidate[] = [];
-for (const margin of MARGINS) {
-  for (const minId of MIN_IDS) {
-    CANDIDATES.push(makeCandidate(margin, minId));
+for (const k of KS ?? [undefined]) {
+  for (const margin of MARGINS) {
+    for (const minId of MIN_IDS) {
+      CANDIDATES.push(makeCandidate(margin, minId, k));
+    }
   }
 }
 
-// Продакшн-кандидат (t52u) всегда в сетке — регрессия эталонов не зависит от env.
+// Продакшн-кандидат (t52u, k=POT_LIMIT_SQRT_COEFF) всегда в сетке — регрессия
+// эталонов не зависит от env.
 const prodCandidate = makeCandidate(TRAGEDY_POT_MARGIN, String(TRAGEDY_POT_MIN));
 if (!CANDIDATES.some((c) => c.id === prodCandidate.id)) {
   CANDIDATES.push(prodCandidate);
   if (!MARGINS.includes(prodCandidate.margin)) MARGINS.push(prodCandidate.margin);
   if (!MIN_IDS.includes(prodCandidate.minId)) MIN_IDS.push(prodCandidate.minId);
 }
+
+const GRID_KS = KS ? [...new Set(CANDIDATES.map((c) => c.k!))].sort((a, b) => a - b) : null;
 
 const SAMPLED_NS = [4, 6, 8] as const;
 const FIXED_TYPES: BalanceStrategy[] = Array(8).fill('greedy'); // стресс «8 жадных»
@@ -179,6 +219,16 @@ const DESIGN_RANGES: Record<number, [number, number]> = {
 
 function resolveMin(minId: MinId, limit: number): number {
   return minId === 'half' ? Math.floor(0.5 * limit) : Number(minId);
+}
+
+// L0 кандидата считается с его k: override выставляется ДО calculateAdaptiveLimit
+// (иначе лимит считался бы с k предыдущего кандидата). min для 'half' зависит
+// от L0, поэтому params выставляются в два приёма; возвращает L0 кандидата.
+function applyCandidateParams(c: Candidate, players: readonly Player[]): number {
+  tragedy.setPotParamsForSim({ margin: c.margin, min: 0, k: c.k });
+  const limit = tragedy.calculateAdaptiveLimit(players);
+  tragedy.setPotParamsForSim({ margin: c.margin, min: resolveMin(c.minId, limit), k: c.k });
+  return limit;
 }
 
 function waldCi95(share: number, n: number): [number, number] {
@@ -292,7 +342,6 @@ interface BaseMatch {
   types: BalanceStrategy[];
   baseRoom: Room;
   rngDraws: number; // число бросков roomRandom до снимка
-  limit: number; // L0 после бокса/жилы
 }
 
 // Восстановление ГПСЧ комнаты: mulberry32 детерминирован от seed, состояние
@@ -339,17 +388,16 @@ function playBase(seed: number, n: number, opening: Opening, types: BalanceStrat
   const baseRoom = room(r.code);
   const probe = roomRandom(r.code);
   const rngDraws = findRngDraws(seed, probe);
-  const limit = tragedy.calculateAdaptiveLimit(baseRoom.players);
-  return { code: r.code, ids: r.ids, seed, n, types, baseRoom, rngDraws, limit };
+  return { code: r.code, ids: r.ids, seed, n, types, baseRoom, rngDraws };
 }
 
 function replayCandidate(base: BaseMatch, c: Candidate): Outcome {
-  const { code, ids, seed, n, types, baseRoom, rngDraws, limit } = base;
+  const { code, ids, seed, n, types, baseRoom, rngDraws } = base;
   tragedy.cleanupRoom(code);
   updateRoom(code, () => structuredClone(baseRoom));
   initRoomRng(code, seed);
   for (let d = 0; d < rngDraws; d++) roomRandom(code);
-  tragedy.setPotParamsForSim({ margin: c.margin, min: resolveMin(c.minId, limit) });
+  applyCandidateParams(c, baseRoom.players);
   tragedy.startTragedy(code);
   fireUntil(
     () => room(code).game.phase === 'act3_tragedy' && room(code).game.tragedy?.stage === 'declare',
@@ -372,8 +420,7 @@ function playFull(seed: number, n: number, opening: Opening, types: BalanceStrat
       if (!res.ok) throw new Error(`auction:bid: ${res.error}`);
     });
     fireUntil(() => room(r.code).game.phase === 'act3_tragedy', 'tragedy after auction');
-    const limit = tragedy.calculateAdaptiveLimit(room(r.code).players);
-    tragedy.setPotParamsForSim({ margin: c.margin, min: resolveMin(c.minId, limit) });
+    applyCandidateParams(c, room(r.code).players);
     const rngs = types.map((_, i) => botRng(seed, i));
     return finishTragedy(r.code, r.ids, types, seed, rngs);
   } finally {
@@ -445,6 +492,7 @@ interface CandidateSummary {
   candidate: string;
   margin: number;
   min: MinId;
+  k?: number; // только при SWEEP_KS
   explodeRate: number;
   ci95: [number, number];
   zeroSumRate: number;
@@ -469,6 +517,7 @@ function summarize(pool: string, group: string, n: number, c: Candidate, agg: Ag
   const designOk = designRange ? ci95[1] >= designRange[0] && ci95[0] <= designRange[1] : null;
   return {
     pool, group, n: agg.n, candidate: c.id, margin: c.margin, min: c.minId,
+    ...(KS ? { k: c.k } : {}),
     explodeRate, ci95,
     zeroSumRate: agg.zeroSum / agg.n,
     potAtMinRate: agg.potAtMin / agg.n,
@@ -524,6 +573,12 @@ function main(): void {
     makeCandidate(0.75, 'half'),
     makeCandidate(0.30, 'half'),
   ];
+  if (KS) {
+    // t54u: клон-эквивалентность проверяется и на кандидате с k≠85
+    // ('half' пересчитывается от L0 с этим k).
+    const altK = KS.find((k) => k !== POT_LIMIT_SQRT_COEFF) ?? 70;
+    CONTROL_CANDIDATES.push(makeCandidate(0.30, 'half', altK), makeCandidate(0.75, '100', altK));
+  }
   const CONTROL_SEEDS = seedList.slice(0, 5);
 
   try {
@@ -574,7 +629,9 @@ function main(): void {
             try {
               for (const c of CANDIDATES) {
                 const o = replayCandidate(base, c);
-                accumulate(getAgg(pool.id, group, c.id), o, resolveMin(c.minId, base.limit), leaderIndex);
+                // o.limit — L0 движка с k этого кандидата (контроль сверяет его
+                // с полным прогоном), поэтому minEff считаем от него.
+                accumulate(getAgg(pool.id, group, c.id), o, resolveMin(c.minId, o.limit), leaderIndex);
               }
             } finally {
               destroySimRoom(base.code);
@@ -617,6 +674,41 @@ function main(): void {
     ).map((c) => c.id);
   }
 
+  // t54u (только при SWEEP_KS, чтобы артефакты без env не менялись): кандидаты
+  // k×τ, где explodeRate sampled/N=8 в [0.50,0.70] — по всему ДИ Вальда (ci)
+  // либо по точечной доле (point) — И potAtLimitRate < 0.5 на всех sampled
+  // N=4/6/8. Два отдельных списка на пул.
+  const N8_TARGET = DESIGN_RANGES[8];
+  const POT_AT_LIMIT_MAX = 0.5;
+  const n8Fit: { criteria: string; ci: Record<string, string[]>; point: Record<string, string[]> } | null = KS
+    ? {
+        criteria:
+          `explodeRate sampled/N=8 в [${N8_TARGET[0].toFixed(2)}, ${N8_TARGET[1].toFixed(2)}] ` +
+          `(ci — весь 95% ДИ Вальда внутри интервала, point — точечная доля внутри интервала) ` +
+          `и potAtLimitRate < ${POT_AT_LIMIT_MAX} на sampled N=4/6/8`,
+        ci: {},
+        point: {},
+      }
+    : null;
+  if (n8Fit) {
+    for (const pool of POOLS) {
+      const row = (c: Candidate, n: number) =>
+        summaries.find((x) => x.pool === pool.id && x.group === groupKey('sampled', n) && x.candidate === c.id);
+      const potOk = (c: Candidate) => SAMPLED_NS.every((n) => {
+        const s = row(c, n);
+        return s !== undefined && s.potAtLimitRate < POT_AT_LIMIT_MAX;
+      });
+      n8Fit.ci[pool.id] = CANDIDATES.filter((c) => {
+        const s8 = row(c, 8);
+        return s8 !== undefined && s8.ci95[0] >= N8_TARGET[0] && s8.ci95[1] <= N8_TARGET[1] && potOk(c);
+      }).map((c) => c.id);
+      n8Fit.point[pool.id] = CANDIDATES.filter((c) => {
+        const s8 = row(c, 8);
+        return s8 !== undefined && s8.explodeRate >= N8_TARGET[0] && s8.explodeRate <= N8_TARGET[1] && potOk(c);
+      }).map((c) => c.id);
+    }
+  }
+
   // --- Регрессия утверждённого продакшн-кандидата (t52u) ---
   // Эталоны владельца t52u: pool9 (с pot-aware), sampled n=1000, τ=0.75/P_min=100.
   // Правило t39u: ok, если эталон попадает в 95% ДИ Вальда фактической доли.
@@ -641,14 +733,15 @@ function main(): void {
 
   // CSV (агрегат).
   const headers = [
-    'pool', 'group', 'n', 'candidate', 'margin', 'min', 'explodeRate', 'ci95lo', 'ci95hi',
+    'pool', 'group', 'n', 'candidate', 'margin', 'min', ...(KS ? ['k'] : []),
+    'explodeRate', 'ci95lo', 'ci95hi',
     'zeroSumRate', 'potAtMinRate', 'potAtLimitRate', 'soloExplodableRate', 'pivotalExplosionRate',
     'overDeclaredMean', 'potMean', 'totalRequestsMean', 'leaderWinRate', 'oldExplodeRate', 'designOk',
   ];
   const csvLines = [headers.join(',')];
   for (const s of summaries) {
     csvLines.push([
-      s.pool, s.group, s.n, s.candidate, s.margin, s.min,
+      s.pool, s.group, s.n, s.candidate, s.margin, s.min, ...(KS ? [String(s.k)] : []),
       s.explodeRate.toFixed(6), s.ci95[0].toFixed(6), s.ci95[1].toFixed(6),
       s.zeroSumRate.toFixed(6), s.potAtMinRate.toFixed(6), s.potAtLimitRate.toFixed(6),
       s.soloExplodableRate.toFixed(6), s.pivotalExplosionRate.toFixed(6),
@@ -667,11 +760,12 @@ function main(): void {
     seedCount: SEED_COUNT,
     openings: [...OPENINGS],
     pools: POOLS.map((p) => ({ id: p.id, types: p.types })),
-    grid: { margins: MARGINS, mins: [...MIN_IDS] },
+    grid: { ...(GRID_KS ? { ks: GRID_KS } : {}), margins: MARGINS, mins: [...MIN_IDS] },
     mode: 'clone-at-auction_reveal',
     control: { comparisons: controlComparisons, mismatches: controlMismatches, ok: controlMismatches === 0 },
     designRanges: DESIGN_RANGES,
     fitting,
+    ...(n8Fit ? { n8Fit } : {}),
     approvedRegression: {
       decision: 't52u',
       margin: TRAGEDY_POT_MARGIN,
@@ -717,6 +811,15 @@ function main(): void {
         .sort((a, b) => Number(a.group.split('=')[1]) - Number(b.group.split('=')[1]))
         .map((s) => `N${s.group.split('=')[1]}=${(s.explodeRate * 100).toFixed(1)}%`);
       console.log(`  ${cid.padEnd(18)} ${parts.join('  ')}`);
+    }
+  }
+  if (n8Fit) {
+    for (const pool of POOLS) {
+      console.log(
+        `\n=== ${pool.id}: t54u (N=8 в [50,70]% + potAtLimitRate<0.5): по ДИ ${n8Fit.ci[pool.id].length}, по точке ${n8Fit.point[pool.id].length} ===`,
+      );
+      if (n8Fit.ci[pool.id].length > 0) console.log(`  ДИ: ${n8Fit.ci[pool.id].join(', ')}`);
+      if (n8Fit.point[pool.id].length > 0) console.log(`  точка: ${n8Fit.point[pool.id].join(', ')}`);
     }
   }
   console.log(
