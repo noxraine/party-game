@@ -23,6 +23,18 @@
 // 'half' считается в каждом матче по его L0 (после бокса/жилы) через
 // calculateAdaptiveLimit и подставляется в setPotParamsForSim per-match.
 //
+// Сетка настраивается через env (офлайн-калибровка τ, продолжение t52u);
+// без env поведение и артефакты не меняются:
+//   SWEEP_MARGINS  — τ через запятую (>0, не более 2 знаков после запятой),
+//                    например "0.8,0.85,...,1.5"; по умолчанию 0.10…0.75;
+//   SWEEP_MINS     — P_min-идентификаторы через запятую (целое ≥0 или 'half'),
+//                    по умолчанию "0,10,50,100,half";
+//   SWEEP_OUT_NAME — базовое имя артефактов, по умолчанию "pot-margin-sweep"
+//                    (например "tau-sweep" → docs/balance/sim/tau-sweep.{csv,json}).
+// Продакшн-кандидат (константы @party-game/shared) всегда добавляется в сетку,
+// даже если его нет в SWEEP_MARGINS/SWEEP_MINS: регрессия t52u работает при
+// любой сетке.
+//
 // Каждый кандидат — настоящие матчи: боты реагируют на pot из зафиксированного
 // снимка движка. Полный прогон 560k матчей не укладывается в лимит проверки,
 // поэтому матч играется один раз до auction_reveal, состояние клонируется для
@@ -76,6 +88,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT_DIR = process.env.BALANCE_SIM_OUT_DIR
   ? path.resolve(process.env.BALANCE_SIM_OUT_DIR)
   : path.join(ROOT, 'docs', 'balance', 'sim');
+const OUT_NAME = process.env.SWEEP_OUT_NAME ?? 'pot-margin-sweep';
+if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(OUT_NAME)) {
+  throw new Error(`SWEEP_OUT_NAME: некорректное имя артефактов "${OUT_NAME}" (буквы/цифры/._-, без путей)`);
+}
 
 const POOL8: BalanceStrategy[] = [
   'greedy', 'cooperator', 'random', 'value-bid', 'sniper', 'fair-share', 'sneak', 'all-zero',
@@ -89,20 +105,65 @@ const POOLS: { id: string; types: BalanceStrategy[] }[] = [
 const OPENINGS = ['focal-points', 'who-in-room', 'fake-artist', 'prisoners-dilemma', 'profit-sharing'] as const;
 type Opening = (typeof OPENINGS)[number];
 
-const MARGINS = Array.from({ length: 14 }, (_, i) => (10 + i * 5) / 100); // 0.10…0.75
-const MIN_IDS = ['0', '10', '50', '100', 'half'] as const;
-type MinId = (typeof MIN_IDS)[number];
+type MinId = string; // 'half' или целое ≥0 строкой
 
 interface Candidate {
   margin: number;
   minId: MinId;
   id: string;
 }
+
+function makeCandidate(margin: number, minId: MinId): Candidate {
+  return { margin, minId, id: `m${margin.toFixed(2)}_min${minId}` };
+}
+
+function parseMargins(): number[] {
+  const raw = process.env.SWEEP_MARGINS;
+  const values = raw
+    ? raw.split(',').map((s) => {
+        const v = Number(s.trim());
+        // toFixed(2) в id кандидата: τ с >2 знаками дали бы коллизии id.
+        if (!Number.isFinite(v) || v <= 0 || Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) {
+          throw new Error(`SWEEP_MARGINS: некорректное τ "${s.trim()}" (число > 0, не более 2 знаков после запятой)`);
+        }
+        return v;
+      })
+    : Array.from({ length: 14 }, (_, i) => (10 + i * 5) / 100); // 0.10…0.75
+  if (values.length === 0) throw new Error('SWEEP_MARGINS: пустой список');
+  return [...new Set(values)].sort((a, b) => a - b);
+}
+
+function parseMins(): MinId[] {
+  const raw = process.env.SWEEP_MINS;
+  const values = raw
+    ? raw.split(',').map((s) => {
+        const id = s.trim();
+        if (id !== 'half' && !/^\d+$/.test(id)) {
+          throw new Error(`SWEEP_MINS: некорректный P_min "${id}" (целое ≥ 0 или 'half')`);
+        }
+        return id;
+      })
+    : ['0', '10', '50', '100', 'half'];
+  if (values.length === 0) throw new Error('SWEEP_MINS: пустой список');
+  return [...new Set(values)];
+}
+
+const MARGINS = parseMargins();
+const MIN_IDS = parseMins();
+
 const CANDIDATES: Candidate[] = [];
 for (const margin of MARGINS) {
   for (const minId of MIN_IDS) {
-    CANDIDATES.push({ margin, minId, id: `m${margin.toFixed(2)}_min${minId}` });
+    CANDIDATES.push(makeCandidate(margin, minId));
   }
+}
+
+// Продакшн-кандидат (t52u) всегда в сетке — регрессия эталонов не зависит от env.
+const prodCandidate = makeCandidate(TRAGEDY_POT_MARGIN, String(TRAGEDY_POT_MIN));
+if (!CANDIDATES.some((c) => c.id === prodCandidate.id)) {
+  CANDIDATES.push(prodCandidate);
+  if (!MARGINS.includes(prodCandidate.margin)) MARGINS.push(prodCandidate.margin);
+  if (!MIN_IDS.includes(prodCandidate.minId)) MIN_IDS.push(prodCandidate.minId);
 }
 
 const SAMPLED_NS = [4, 6, 8] as const;
@@ -454,13 +515,14 @@ function main(): void {
 
   let controlComparisons = 0;
   let controlMismatches = 0;
+  // Контроль клонирования не зависит от сетки: кандидаты строятся напрямую.
   const CONTROL_CANDIDATES: Candidate[] = [
-    CANDIDATES.find((c) => c.margin === 0.10 && c.minId === '0')!,
-    CANDIDATES.find((c) => c.margin === 0.10 && c.minId === '100')!,
-    CANDIDATES.find((c) => c.margin === 0.30 && c.minId === '100')!,
-    CANDIDATES.find((c) => c.margin === 0.75 && c.minId === '0')!,
-    CANDIDATES.find((c) => c.margin === 0.75 && c.minId === 'half')!,
-    CANDIDATES.find((c) => c.margin === 0.30 && c.minId === 'half')!,
+    makeCandidate(0.10, '0'),
+    makeCandidate(0.10, '100'),
+    makeCandidate(0.30, '100'),
+    makeCandidate(0.75, '0'),
+    makeCandidate(0.75, 'half'),
+    makeCandidate(0.30, 'half'),
   ];
   const CONTROL_SEEDS = seedList.slice(0, 5);
 
@@ -503,7 +565,7 @@ function main(): void {
         }
         console.log(`[control] ${pool.id} ${group}: ${CONTROL_SEEDS.length * OPENINGS.length * CONTROL_CANDIDATES.length} comparisons done`);
 
-        // Основной прогон: 1000 матчей × 70 кандидатов.
+        // Основной прогон: 1000 матчей × кандидаты сетки.
         for (let oi = 0; oi < OPENINGS.length; oi++) {
           for (const seed of seedList) {
             const types = g.types(seed, oi);
@@ -560,16 +622,6 @@ function main(): void {
   // Правило t39u: ok, если эталон попадает в 95% ДИ Вальда фактической доли.
   // Дизайн-диапазоны — информативно (без падения); стресс «8 жадных» — справочно.
   const T52U_REFS: Record<number, number> = { 4: 0.522, 6: 0.598, 8: 0.719 };
-  const prodCandidate = CANDIDATES.find(
-    (c) => c.margin === TRAGEDY_POT_MARGIN && c.minId !== 'half' && Number(c.minId) === TRAGEDY_POT_MIN,
-  );
-  if (!prodCandidate) {
-    console.error(
-      `POT MARGIN REGRESSION FAILED (t52u): продакшн-константы τ=${TRAGEDY_POT_MARGIN}/P_min=${TRAGEDY_POT_MIN} ` +
-        'вне сетки раннера — эталоны t52u требуют переутверждения владельцем (PR калибровки)',
-    );
-    process.exit(1);
-  }
   const regressionRows = SAMPLED_NS.map((n) => {
     const s = summaries.find(
       (x) => x.pool === 'pool9' && x.group === groupKey('sampled', n) && x.candidate === prodCandidate.id,
@@ -606,10 +658,10 @@ function main(): void {
     ].join(','));
   }
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  fs.writeFileSync(path.join(OUT_DIR, 'pot-margin-sweep.csv'), csvLines.join('\n') + '\n');
+  fs.writeFileSync(path.join(OUT_DIR, `${OUT_NAME}.csv`), csvLines.join('\n') + '\n');
 
   const json = {
-    study: 'pot-margin-sweep',
+    study: OUT_NAME,
     note: 'Раннер только считает; выбор предложит аналитик, утвердит владелец. Продакшн не менялся.',
     baseSeed: BASE_SEED,
     seedCount: SEED_COUNT,
@@ -635,7 +687,7 @@ function main(): void {
     candidateMatches: POOLS.length * (SAMPLED_NS.length + 1) * SEED_COUNT * OPENINGS.length * CANDIDATES.length,
     elapsedMs: Date.now() - t0,
   };
-  const jsonPath = path.join(OUT_DIR, 'pot-margin-sweep.json');
+  const jsonPath = path.join(OUT_DIR, `${OUT_NAME}.json`);
   try {
     const prev = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
     if (typeof prev.elapsedMs === 'number' && JSON.stringify({ ...prev, elapsedMs: json.elapsedMs }) === JSON.stringify(json)) {
@@ -686,7 +738,7 @@ function main(): void {
   )!;
   console.log(`  стресс «8 жадных» (справочно, без проверки): ${(stress.explodeRate * 100).toFixed(1)}%`);
 
-  console.log(`\nArtifacts: ${OUT_DIR}/pot-margin-sweep.{csv,json} (${summaries.length} candidate-rows, ${Date.now() - t0}ms)`);
+  console.log(`\nArtifacts: ${OUT_DIR}/${OUT_NAME}.{csv,json} (${summaries.length} candidate-rows, ${Date.now() - t0}ms)`);
   if (!regressionOk) {
     console.error('POT MARGIN REGRESSION FAILED (t52u): эталоны не попали в 95% ДИ Вальда фактических долей');
     process.exit(1);
