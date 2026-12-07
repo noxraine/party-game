@@ -21,8 +21,17 @@
 // боты учитывают экран позиции (positionOf по банкам подключённых); blind —
 // прежнее поведение (isLeader по капиталу), обязано воспроизводить прежние
 // доли взрыва (sampled N=4/6/8 ≈ 44.5/56.5/60.3%, fixed N=8 ≈ 91.3%).
-// Сверка с этими эталонами валит прогон только в blind: в aware доли
-// отличаются by design. Режим пишется в .json артефакта.
+// Blind-сверка: допуск ±0.02, расхождение валит прогон (как было).
+// Режим пишется в .json артефакта.
+//
+// t39u, вариант (а)+(в): в aware свои эталоны — sampled N=4/6/8 =
+// 47.0/60.4/65.0%, fixed N=8 = 95.6%. fixed — стресс-тест фиксированного
+// состава, справочный эталон, НЕ дизайн-цель: диапазон 50–70% к нему не
+// применяется. Критерий ok в aware — 95% ДИ Вальда (n = матчи группы):
+// регрессия ok, если эталон попадает в ДИ фактической доли; дизайн-диапазон
+// sampled (N=4 30–50%, N=6 40–60%, N=8 50–70%) ok, если ДИ пересекается с
+// целевым интервалом. Несовпадение валит прогон в обоих режимах.
+// k=85 и продакшн-формула L = 85·√N + gap/2 не менялись.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -115,6 +124,13 @@ interface GroupSummary {
   totalMin: number;
   totalMax: number;
   byCandidate: Record<string, { exploded: number; share: number }>;
+}
+
+// 95% ДИ Вальда для доли: p̂ ± 1.96·√(p̂(1−p̂)/n). При n=0 или битой доле
+// даёт NaN-границы — все сравнения ложны, критерий ok не проходит.
+function waldCi95(share: number, n: number): [number, number] {
+  const half = 1.96 * Math.sqrt((share * (1 - share)) / n);
+  return [share - half, share + half];
 }
 
 function sampleTypes(n: number, seed: number, openingIdx: number): BalanceStrategy[] {
@@ -282,22 +298,47 @@ function main(): void {
     };
   }
 
-  // Калибровка: fixed N=8 current share ≈ 0.913 (L(8)≈240.4, как у линейной 240).
-  // Эталоны ниже — blind-режим; в aware они справочные и прогон не валят.
-  const fixedShare = summary['fixed/N=8']?.currentShare ?? -1;
-  const calibrationOk = Math.abs(fixedShare - 0.913) < 0.02;
-
-  // Ориентиры sampled current из исследования нелинейного лимита (доли бывшего
-  // кандидата sqrt85, ставшего продакшн-формулой): N=4/6/8 ≈ 44.5/56.5/60.3%.
-  // Сиды детерминированы, допуск — только на округление долей.
-  const SAMPLED_EXPECTED: Record<string, number> = {
-    'sampled/N=4': 0.445,
-    'sampled/N=6': 0.565,
-    'sampled/N=8': 0.603,
+  // Эталоны по режимам (t39u, (а)+(в)). blind: 44.5/56.5/60.3%, fixed 91.3%
+  // (L(8)≈240.4, как у линейной 240), допуск ±0.02 — как было. aware:
+  // 47.0/60.4/65.0%, fixed 95.6% — стресс-тест фиксированного состава,
+  // справочный эталон, не дизайн-цель (50–70% к fixed не применяется).
+  // Критерий aware — 95% ДИ Вальда, см. waldCi95; при детерминированных
+  // сидах фактическая доля совпадает с эталоном.
+  const SAMPLED_EXPECTED: Record<string, number> = POSITION_AWARE
+    ? { 'sampled/N=4': 0.470, 'sampled/N=6': 0.604, 'sampled/N=8': 0.650 }
+    : { 'sampled/N=4': 0.445, 'sampled/N=6': 0.565, 'sampled/N=8': 0.603 };
+  const SAMPLED_DESIGN_RANGES: Record<string, [number, number]> = {
+    'sampled/N=4': [0.30, 0.50],
+    'sampled/N=6': [0.40, 0.60],
+    'sampled/N=8': [0.50, 0.70],
   };
+  const FIXED_EXPECTED = POSITION_AWARE ? 0.956 : 0.913;
+
+  const fixedGroup = summary['fixed/N=8'];
+  const fixedShare = fixedGroup?.currentShare ?? -1;
+  const fixedCi95 = waldCi95(fixedShare, fixedGroup?.matches ?? 0);
+  const calibrationOk = POSITION_AWARE
+    ? FIXED_EXPECTED >= fixedCi95[0] && FIXED_EXPECTED <= fixedCi95[1]
+    : Math.abs(fixedShare - 0.913) < 0.02;
+
   const sampledChecks = Object.entries(SAMPLED_EXPECTED).map(([key, expected]) => {
-    const actual = summary[key]?.currentShare ?? -1;
-    return { key, expected, share: actual, ok: Math.abs(actual - expected) < 0.02 };
+    const group = summary[key];
+    const actual = group?.currentShare ?? -1;
+    if (!POSITION_AWARE) {
+      return { key, expected, share: actual, ok: Math.abs(actual - expected) < 0.02 };
+    }
+    const ci95 = waldCi95(actual, group?.matches ?? 0);
+    const [designLo, designHi] = SAMPLED_DESIGN_RANGES[key];
+    // Регрессия: эталон внутри ДИ фактической доли (расхождение не значимо на 5%).
+    const regressionOk = expected >= ci95[0] && expected <= ci95[1];
+    // Дизайн-диапазон: ДИ пересекается с целевым интервалом; fail только если
+    // весь ДИ вне цели.
+    const designOk = ci95[1] >= designLo && ci95[0] <= designHi;
+    return {
+      key, expected, share: actual, ci95, regressionOk,
+      designRange: [designLo, designHi] as [number, number], designOk,
+      ok: regressionOk && designOk,
+    };
   });
   const sampledOk = sampledChecks.every((c) => c.ok);
 
@@ -320,12 +361,23 @@ function main(): void {
     study: 'pot-limit-nonlinear',
     botPosition: BOT_POSITION,
     blindReferenceEnforced: !POSITION_AWARE,
+    awareBaselinesEnforced: POSITION_AWARE,
+    baselinesDecision: 't39u (а)+(в): aware — ДИ Вальда, fixed без цели 50–70%',
     baseSeed: BASE_SEED,
     seeds: seedList,
     openings: [...OPENINGS],
     pool: POOL,
     candidates: CANDIDATES.map((c) => ({ id: c.id, label: c.label })),
-    calibration: { fixedN8CurrentShare: fixedShare, expected: 0.913, ok: calibrationOk },
+    calibration: POSITION_AWARE
+      ? {
+          fixedN8CurrentShare: fixedShare,
+          expected: FIXED_EXPECTED,
+          matches: fixedGroup?.matches ?? 0,
+          ci95: fixedCi95,
+          ok: calibrationOk,
+          note: 'Стресс-тест фиксированного состава N=8 — справочный эталон, не дизайн-цель; диапазон 50–70% не применяется (t39u).',
+        }
+      : { fixedN8CurrentShare: fixedShare, expected: FIXED_EXPECTED, ok: calibrationOk },
     sampledCurrentChecks: sampledChecks,
     currentRecomputeMismatches: recomputeMismatches.length,
     summary,
@@ -351,11 +403,13 @@ function main(): void {
 
   console.log(`\nBot position mode: ${BOT_POSITION}`);
   if (POSITION_AWARE) {
-    console.log('Сверка с blind-эталоном ниже — справочная: в aware доли отличаются by design.');
+    console.log('Эталоны aware (t39u, (а)+(в)): регрессия и дизайн-диапазон проверяются через 95% ДИ Вальда.');
+    console.log('fixed N=8 — стресс-тест, справочный эталон 95.6%, не дизайн-цель: диапазон 50–70% не применяется.');
   }
-  console.log(`\nCalibration fixed N=8: ${(fixedShare * 100).toFixed(1)}% (expected ~91.3%, ok=${calibrationOk})`);
+  console.log(`\nCalibration fixed N=8: ${(fixedShare * 100).toFixed(1)}% (expected ~${(FIXED_EXPECTED * 100).toFixed(1)}%, ok=${calibrationOk})`);
   for (const c of sampledChecks) {
-    console.log(`Sampled ${c.key} current: ${(c.share * 100).toFixed(1)}% (expected ~${(c.expected * 100).toFixed(1)}%, ok=${c.ok})`);
+    const ci = 'ci95' in c ? `, CI95 [${(c.ci95[0] * 100).toFixed(1)}; ${(c.ci95[1] * 100).toFixed(1)}]` : '';
+    console.log(`Sampled ${c.key} current: ${(c.share * 100).toFixed(1)}% (expected ~${(c.expected * 100).toFixed(1)}%${ci}, ok=${c.ok})`);
   }
   for (const [key, ss] of Object.entries(summary)) {
     console.log(`\n${key} (${ss.matches} matches, gap mean=${ss.gapMean.toFixed(1)}, total mean=${ss.totalMean.toFixed(1)}):`);
@@ -369,12 +423,20 @@ function main(): void {
     console.error(`CURRENT RECOMPUTE MISMATCH in ${recomputeMismatches.length}/${records.length} matches`);
     process.exit(1);
   }
-  if (!calibrationOk && !POSITION_AWARE) {
-    console.error('CALIBRATION MISMATCH — investigate before trusting candidate results');
+  if (!calibrationOk) {
+    console.error(
+      POSITION_AWARE
+        ? 'AWARE CALIBRATION MISMATCH — эталон fixed N=8 95.6% вне 95% ДИ Вальда (t39u)'
+        : 'CALIBRATION MISMATCH — investigate before trusting candidate results',
+    );
     process.exit(1);
   }
-  if (!sampledOk && !POSITION_AWARE) {
-    console.error('SAMPLED CURRENT SHARE MISMATCH — детерминированные доли разошлись с исследованием');
+  if (!sampledOk) {
+    console.error(
+      POSITION_AWARE
+        ? 'AWARE SAMPLED MISMATCH — регрессия к эталону или весь ДИ вне дизайн-диапазона (t39u)'
+        : 'SAMPLED CURRENT SHARE MISMATCH — детерминированные доли разошлись с исследованием',
+    );
     process.exit(1);
   }
   console.log('POT-LIMIT NONLINEAR RUN PASSED');
