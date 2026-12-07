@@ -2,7 +2,6 @@
 id: k110-backend
 role: backend-engineer
 allowed_paths:
-  - shared/src/types.ts
   - server/src/**
   - server/games/**
   - server/scripts/**
