@@ -212,7 +212,7 @@
     20,
     40
   ],
-  "botRuns": 4000,
+  "botRuns": 5200,
   "explodeFrequency": {
     "fair/gap0": 0,
     "fair/gap20": 0,
@@ -223,6 +223,9 @@
     "fair-sneak/gap0": 1,
     "fair-sneak/gap20": 1,
     "fair-sneak/gap40": 1,
+    "pot-aware/gap0": 0,
+    "pot-aware/gap20": 0,
+    "pot-aware/gap40": 0,
     "double-request/gap0": 0
   },
   "thresholds": [
@@ -236,7 +239,7 @@
       "id": "explode-boundaries",
       "kind": "code",
       "status": "pass",
-      "detail": "8×30 не взрывает (240 < 85√8≈240.416), total 241 взрывает, total==limit (170 при N=4) не взрыв, нечётный gap (172.5) обработан, сумма 0 → взрыв и winnerId null; отключённый с банком 1000 не двигает лимит (170)"
+      "detail": "исход сравнивается с pot: 8×30 не взрывает (240 < pot=L0 85√8≈240.416), total 241 взрывает, total==pot (170 при N=4) не взрыв, нечётный gap (172.5) обработан, сумма 0 → взрыв и winnerId null; малые объявления держат pot=MIN<L0 (total 101 взрывает при L0 170); отключённый с банком 1000 не двигает ни лимит, ни котёл (170)"
     },
     {
       "id": "double-request-effective",
