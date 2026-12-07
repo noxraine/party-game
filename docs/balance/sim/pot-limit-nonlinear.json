@@ -1,5 +1,7 @@
 {
   "study": "pot-limit-nonlinear",
+  "botPosition": "aware",
+  "blindReferenceEnforced": false,
   "baseSeed": 20261201,
   "seeds": [
     20261201,
@@ -243,165 +245,165 @@
     }
   ],
   "calibration": {
-    "fixedN8CurrentShare": 0.913,
+    "fixedN8CurrentShare": 0.956,
     "expected": 0.913,
-    "ok": true
+    "ok": false
   },
   "sampledCurrentChecks": [
     {
       "key": "sampled/N=4",
       "expected": 0.445,
-      "share": 0.445,
-      "ok": true
+      "share": 0.47,
+      "ok": false
     },
     {
       "key": "sampled/N=6",
       "expected": 0.565,
-      "share": 0.565,
-      "ok": true
+      "share": 0.604,
+      "ok": false
     },
     {
       "key": "sampled/N=8",
       "expected": 0.603,
-      "share": 0.603,
-      "ok": true
+      "share": 0.65,
+      "ok": false
     }
   ],
   "currentRecomputeMismatches": 0,
   "summary": {
     "sampled/N=4": {
       "matches": 1000,
-      "currentExploded": 445,
-      "currentShare": 0.445,
+      "currentExploded": 470,
+      "currentShare": 0.47,
       "gapMean": 7.227,
       "gapMin": 0,
       "gapMax": 52,
-      "totalMean": 163.62,
+      "totalMean": 169.509,
       "totalMin": 0,
       "totalMax": 400,
       "byCandidate": {
         "current": {
-          "exploded": 445,
-          "share": 0.445
+          "exploded": 470,
+          "share": 0.47
         },
         "linear30": {
-          "exploded": 709,
-          "share": 0.709
+          "exploded": 739,
+          "share": 0.739
         },
         "sqrt100": {
-          "exploded": 316,
-          "share": 0.316
+          "exploded": 346,
+          "share": 0.346
         },
         "pow15_12": {
-          "exploded": 773,
-          "share": 0.773
+          "exploded": 789,
+          "share": 0.789
         },
         "quad45": {
-          "exploded": 835,
-          "share": 0.835
+          "exploded": 861,
+          "share": 0.861
         }
       }
     },
     "sampled/N=6": {
       "matches": 1000,
-      "currentExploded": 565,
-      "currentShare": 0.565,
+      "currentExploded": 604,
+      "currentShare": 0.604,
       "gapMean": 7.61,
       "gapMin": 0,
       "gapMax": 44,
-      "totalMean": 225.303,
+      "totalMean": 233.195,
       "totalMin": 0,
       "totalMax": 564,
       "byCandidate": {
         "current": {
-          "exploded": 565,
-          "share": 0.565
+          "exploded": 604,
+          "share": 0.604
         },
         "linear30": {
-          "exploded": 625,
-          "share": 0.625
+          "exploded": 662,
+          "share": 0.662
         },
         "sqrt100": {
-          "exploded": 379,
-          "share": 0.379
+          "exploded": 414,
+          "share": 0.414
         },
         "pow15_12": {
-          "exploded": 638,
-          "share": 0.638
+          "exploded": 672,
+          "share": 0.672
         },
         "quad45": {
-          "exploded": 697,
-          "share": 0.697
+          "exploded": 722,
+          "share": 0.722
         }
       }
     },
     "sampled/N=8": {
       "matches": 1000,
-      "currentExploded": 603,
-      "currentShare": 0.603,
+      "currentExploded": 650,
+      "currentShare": 0.65,
       "gapMean": 7.449,
       "gapMin": 0,
       "gapMax": 47,
-      "totalMean": 279.818,
+      "totalMean": 290.236,
       "totalMin": 24,
-      "totalMax": 623,
+      "totalMax": 652,
       "byCandidate": {
         "current": {
-          "exploded": 603,
-          "share": 0.603
+          "exploded": 650,
+          "share": 0.65
         },
         "linear30": {
-          "exploded": 603,
-          "share": 0.603
+          "exploded": 650,
+          "share": 0.65
         },
         "sqrt100": {
-          "exploded": 460,
-          "share": 0.46
+          "exploded": 495,
+          "share": 0.495
         },
         "pow15_12": {
-          "exploded": 472,
-          "share": 0.472
+          "exploded": 511,
+          "share": 0.511
         },
         "quad45": {
-          "exploded": 446,
-          "share": 0.446
+          "exploded": 478,
+          "share": 0.478
         }
       }
     },
     "fixed/N=8": {
       "matches": 1000,
-      "currentExploded": 913,
-      "currentShare": 0.913,
+      "currentExploded": 956,
+      "currentShare": 0.956,
       "gapMean": 7.451,
       "gapMin": 0,
       "gapMax": 29,
-      "totalMean": 284.095,
+      "totalMean": 294.745,
       "totalMin": 237,
-      "totalMax": 336,
+      "totalMax": 348,
       "byCandidate": {
         "current": {
-          "exploded": 913,
-          "share": 0.913
+          "exploded": 956,
+          "share": 0.956
         },
         "linear30": {
-          "exploded": 913,
-          "share": 0.913
+          "exploded": 956,
+          "share": 0.956
         },
         "sqrt100": {
-          "exploded": 449,
-          "share": 0.449
+          "exploded": 609,
+          "share": 0.609
         },
         "pow15_12": {
-          "exploded": 570,
-          "share": 0.57
+          "exploded": 718,
+          "share": 0.718
         },
         "quad45": {
-          "exploded": 395,
-          "share": 0.395
+          "exploded": 540,
+          "share": 0.54
         }
       }
     }
   },
   "matches": 4000,
-  "elapsedMs": 1112
+  "elapsedMs": 1651
 }

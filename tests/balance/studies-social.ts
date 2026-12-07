@@ -34,6 +34,7 @@ import {
   tragedyRequest,
   type BalanceStrategy,
 } from './strategies';
+import { positionOf } from './position';
 import { addThreshold, share, type Row, type StudyResult, type Threshold } from './report';
 
 // --- dictator-rotation ---
@@ -338,16 +339,16 @@ export function studyMatchFlow(): StudyResult {
           });
           fireUntil(() => room(r.code).game.phase === 'act3_tragedy', 'трагедии после аукциона');
           const beforeTragedy = room(r.code).players;
-          // Капитал в финале = insights (t24u).
-          const capitals = beforeTragedy.map((p) => p.insights);
-          const maxCapital = Math.max(...capitals);
+          // Капитал в финале = insights (t24u); позиция — по подключённым,
+          // как getPositionFor на сервере (в match-flow все подключены).
+          const capitals = beforeTragedy.filter((p) => p.connected).map((p) => p.insights);
           types.forEach((t, i) => {
-            const res = tragedy.submitDeclaration(r.code, r.ids[i], tragedyDeclare(t, botRng(seed, i), n));
+            const res = tragedy.submitDeclaration(r.code, r.ids[i], tragedyDeclare(t, botRng(seed, i), n, positionOf(capitals, i)));
             if (!res.ok) throw new Error(`tragedy:declare: ${res.error}`);
           });
           fireUntil(() => room(r.code).game.tragedy?.stage === 'request', 'стадии request');
           types.forEach((t, i) => {
-            const res = tragedy.submitRequest(r.code, r.ids[i], tragedyRequest(t, botRng(seed, i), n, capitals[i] === maxCapital));
+            const res = tragedy.submitRequest(r.code, r.ids[i], tragedyRequest(t, botRng(seed, i), n, undefined, positionOf(capitals, i)));
             if (!res.ok) throw new Error(`tragedy:request: ${res.error}`);
           });
           fireUntil(() => room(r.code).game.phase === 'results', 'results');

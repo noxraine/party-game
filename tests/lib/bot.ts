@@ -5,6 +5,7 @@ import type { Socket } from 'socket.io-client';
 import { SyncTracker, type Ack, type Room, type StateMeta } from '@party-game/shared';
 import { checkPrivacy } from './privacy';
 import { activeNow, connect, die, emit, mulberry32, wait, PNG } from './net';
+import { tragedyDeclare, tragedyRequest, type BotPosition } from '../balance/strategies';
 
 export type Strategy = 'greedy' | 'cooperator' | 'random' | 'chaotic';
 
@@ -26,6 +27,9 @@ export class Bot {
   autoAct = true;
   // Дополнительная инспекция каждого payload (скан токена, guard фазы).
   inspect?: (s: Room, meta?: StateMeta) => void;
+  // Позиция с экрана tragedy_position: приходит только этому игроку и только
+  // в этой фазе, запоминается для declare/request. Чужих данных не хранит.
+  tragedyPosition?: BotPosition;
   rng: () => number;
 
   constructor(
@@ -56,6 +60,9 @@ export class Bot {
     this.state = s;
     checkPrivacy({ name: this.name, role: 'player', playerId: this.playerId }, s);
     this.inspect?.(s, meta);
+    if (s.game.phase === 'tragedy_position') {
+      this.tragedyPosition = s.game.tragedy?.position;
+    }
     if (this.autoAct) this.act(s);
   }
 
@@ -144,7 +151,14 @@ export class Bot {
         break;
       }
       case 'act3_tragedy': {
-        const share = greedy ? 100 : coop ? 0 : Math.floor(this.rng() * 101);
+        // Поведение как в симуляции (tests/balance/strategies.ts): chaotic
+        // бросает как random; без позиции — старое поведение, тот же rng.
+        const bal = this.strategy === 'chaotic' ? 'random' : this.strategy;
+        const n = s.players.length;
+        const share =
+          g.tragedy?.stage === 'declare'
+            ? tragedyDeclare(bal, this.rng, n, this.tragedyPosition)
+            : tragedyRequest(bal, this.rng, n, undefined, this.tragedyPosition);
         if (g.tragedy?.stage === 'declare') {
           this.send('tragedy:declare', { share });
         } else {

@@ -27,6 +27,7 @@ import {
   waitTragedyDeclare,
 } from './engine';
 import { auctionBid, tragedyDeclare, tragedyRequest, type BalanceStrategy } from './strategies';
+import { positionOf } from './position';
 import { addThreshold, mean, share, type Row, type StudyResult, type Threshold } from './report';
 
 // Капитал в финале = insights (t24u), артефакты капитала не добавляют.
@@ -324,15 +325,16 @@ export function studyPotLimit(): StudyResult {
       for (const gap of profile.id === 'double-request' ? [0] : [0, 20, 40]) {
         const types = profile.types(n);
         for (const seed of seedList) {
-          const seats = Array.from({ length: n }, (_, i) => ({
-            insights: i === 0 ? 10 + gap : 10,
+          const insights = Array.from({ length: n }, (_, i) => (i === 0 ? 10 + gap : 10));
+          const seats = insights.map((v, i) => ({
+            insights: v,
             ...(profile.artifact && i === 0 ? { artifact: profile.artifact } : {}),
           }));
           const r = makeRoom(seed, n, { entryPhase: 'auction_reveal', seats });
           try {
             runs++;
-            const declarations = types.map((t, i) => tragedyDeclare(t, botRng(seed, i), n));
-            const requests = types.map((t, i) => tragedyRequest(t, botRng(seed, i), n, false));
+            const declarations = types.map((t, i) => tragedyDeclare(t, botRng(seed, i), n, positionOf(insights, i)));
+            const requests = types.map((t, i) => tragedyRequest(t, botRng(seed, i), n, undefined, positionOf(insights, i)));
             const state = playTragedy(r, declarations, requests);
             const tragedy = state.game.tragedy;
             const flags = explodeFlags.get(`${profile.id}/gap${gap}`) ?? [];
@@ -414,8 +416,8 @@ export function studyTragedyCollusion(): StudyResult {
       const before = room(r.code).players;
       const capitals = before.map(capital);
       const maxCapital = Math.max(...capitals);
-      const declarations = types.map((t, i) => tragedyDeclare(t, botRng(seed, i), n));
-      const requests = types.map((t, i) => tragedyRequest(t, botRng(seed, i), n, capitals[i] === maxCapital));
+      const declarations = types.map((t, i) => tragedyDeclare(t, botRng(seed, i), n, positionOf(capitals, i)));
+      const requests = types.map((t, i) => tragedyRequest(t, botRng(seed, i), n, undefined, positionOf(capitals, i)));
       const state = playTragedy(r, declarations, requests);
       const tragedy = state.game.tragedy;
       const exploded = tragedy?.exploded === true;
