@@ -94,6 +94,62 @@
       "m0.75_minhalf"
     ]
   },
+  "approvedRegression": {
+    "decision": "t52u",
+    "margin": 0.75,
+    "min": 100,
+    "candidate": "m0.75_min100",
+    "pool": "pool9",
+    "rule": "t39u: эталон в 95% ДИ Вальда фактической доли (n=1000)",
+    "rows": [
+      {
+        "n": 4,
+        "ref": 0.522,
+        "explodeRate": 0.522,
+        "ci95": [
+          0.4910396920945544,
+          0.5529603079054457
+        ],
+        "designRange": [
+          0.3,
+          0.5
+        ],
+        "designOk": true,
+        "ok": true
+      },
+      {
+        "n": 6,
+        "ref": 0.598,
+        "explodeRate": 0.598,
+        "ci95": [
+          0.5676107704342476,
+          0.6283892295657524
+        ],
+        "designRange": [
+          0.4,
+          0.6
+        ],
+        "designOk": true,
+        "ok": true
+      },
+      {
+        "n": 8,
+        "ref": 0.719,
+        "explodeRate": 0.719,
+        "ci95": [
+          0.6911404769890078,
+          0.7468595230109921
+        ],
+        "designRange": [
+          0.5,
+          0.7
+        ],
+        "designOk": true,
+        "ok": true
+      }
+    ],
+    "ok": true
+  },
   "candidates": [
     {
       "pool": "pool8",
@@ -15358,5 +15414,5 @@
   ],
   "baseMatches": 8000,
   "candidateMatches": 560000,
-  "elapsedMs": 132739
+  "elapsedMs": 149587
 }

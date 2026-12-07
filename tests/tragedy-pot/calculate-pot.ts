@@ -67,6 +67,23 @@ function entry(
   return { playerId, insights, declaration, hasDoubleRequest };
 }
 
+// Раскладывает total по n игрокам (каждый ≤ 100 при total ≤ 100·n).
+function splitShares(total: number, n: number): number[] {
+  const base = Math.floor(total / n);
+  return Array.from({ length: n }, (_, i) => base + (i < total - base * n ? 1 : 0));
+}
+
+// Промежуточная сумма S: pot = floor((1+τ)·S) строго между MIN и L0 (без
+// клампов). Подбирается из констант, чтобы кейс не ломался при смене τ.
+function intermediateSum(insights: readonly number[]): number {
+  const limit = limitOf(insights);
+  for (let s = 1; s <= 400; s++) {
+    const p = Math.floor((1 + TRAGEDY_POT_MARGIN) * s);
+    if (p > TRAGEDY_POT_MIN && p < limit) return s;
+  }
+  throw new Error('нет промежуточной S между MIN и L0 (проверь константы/shared)');
+}
+
 function ok(res: { ok: boolean; error?: string }, what: string): void {
   if (!res.ok) throw new Error(`${what}: ${res.error}`);
 }
@@ -122,9 +139,9 @@ function pureCases(): void {
   }
   // Промежуточная сумма → floor((1+margin)·S), без упора в MIN/L0.
   {
-    const shares = [10, 20, 30, 40];
+    const s = intermediateSum(flat4);
+    const shares = splitShares(s, 4);
     const snap = calculatePot(ids4.map((id, i) => entry(id, flat4[i], shares[i])));
-    const s = shares.reduce((a, b) => a + b, 0);
     check(snap.sum === s, `pure: S = ${s}`);
     check(
       snap.pot === Math.floor((1 + TRAGEDY_POT_MARGIN) * s) &&
@@ -261,8 +278,8 @@ function flowCases(): void {
 
   // Промежуточная сумма: pot = floor((1+m)·S) < L0; граница вокруг pot.
   {
-    const shares = [10, 20, 30, 40];
-    const s = shares.reduce((a, b) => a + b, 0);
+    const s = intermediateSum(flat4);
+    const shares = splitShares(s, 4);
     const expected = potOf(flat4, s);
     for (const delta of [0, 1]) {
       const r = makeRoom(BASE_SEED, 4, {
@@ -336,12 +353,19 @@ function flowCases(): void {
         'flow: публичное declaration — сырое 30, без ×2',
       );
       check(reveal.pot === potOf(flat4, 90), `flow: pot от удвоенной суммы = ${reveal.pot}`);
-      // effectiveRequest держателя ×2: 15 → 30; сумма effective == pot.
-      [15, 30, 30, 27].forEach((v, i) => ok(submitRequest(r.code, r.ids[i], v), 'request'));
+      // Сумма effective == pot: держатель ×2 даёт raw floor(pot/4) → effective
+      // ×2, остаток раскладывается по троим (раскладка из pot, не хардкод).
+      const pot = reveal.pot!;
+      const holderRaw = Math.floor(pot / 4);
+      const raws = [holderRaw, ...splitShares(pot - 2 * holderRaw, 3)];
+      raws.forEach((v, i) => ok(submitRequest(r.code, r.ids[i], v), 'request'));
       waitResults(r.code);
       const t = room(r.code).game.tragedy!;
       const mine = t.requests!.find((q) => q.playerId === r.ids[0])!;
-      check(mine.request === 15 && mine.effective === 30, 'flow: запрос держателя ×2: raw 15, effective 30');
+      check(
+        mine.request === holderRaw && mine.effective === holderRaw * 2,
+        `flow: запрос держателя ×2: raw ${holderRaw}, effective ${holderRaw * 2}`,
+      );
       check(
         t.totalRequests === (t.pot ?? 0) && t.exploded === false,
         'flow: сумма effective == pot → без взрыва',
@@ -411,7 +435,8 @@ function flowCases(): void {
       waitRequest(r.code);
       const fixedPot = room(r.code).game.tragedy!.pot!;
       setConnected(r.code, r.ids[3], false);
-      [50, 40, 40].forEach((v, i) => ok(submitRequest(r.code, r.ids[i], v), 'request'));
+      // Сумма запросов троих подключённых == pot (раскладка из pot, не хардкод).
+      splitShares(fixedPot, 3).forEach((v, i) => ok(submitRequest(r.code, r.ids[i], v), 'request'));
       waitResults(r.code);
       const t = room(r.code).game.tragedy!;
       check(t.pot === fixedPot, `flow: отключение после фиксации не меняет pot (${fixedPot})`);
