@@ -124,8 +124,10 @@
    "seed": 3878721703,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T11:41:00+01:00",
-   "status": "raw",
-   "round": 2
+   "status": "accepted",
+   "round": 2,
+   "approved": "assets/art/approved/style-test-v3/avatar-pink-circle-night.png",
+   "review": "docs/art/reviews/style-test-v3.md"
   },
   {
    "file": "kontext/avatar-teal-drop-night.png",
@@ -137,8 +139,10 @@
    "seed": 3315164742,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T11:41:00+01:00",
-   "status": "raw",
-   "round": 2
+   "status": "accepted",
+   "round": 2,
+   "approved": "assets/art/approved/style-test-v3/avatar-teal-drop-night.png",
+   "review": "docs/art/reviews/style-test-v3.md"
   },
   {
    "file": "kontext/pot-normal-night.png",
@@ -150,8 +154,10 @@
    "seed": 974223993,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T11:41:00+01:00",
-   "status": "raw",
-   "round": 2
+   "status": "accepted",
+   "round": 2,
+   "approved": "assets/art/approved/style-test-v3/pot-normal-night.png",
+   "review": "docs/art/reviews/style-test-v3.md"
   },
   {
    "file": "kontext/pot-explosion-night.png",
@@ -163,8 +169,10 @@
    "seed": 2344590296,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T11:41:00+01:00",
-   "status": "raw",
-   "round": 2
+   "status": "accepted",
+   "round": 2,
+   "approved": "assets/art/approved/style-test-v3/pot-explosion-night.png",
+   "review": "docs/art/reviews/style-test-v3.md"
   },
   {
    "file": "kontext/bg-pool-sunset.png",
@@ -176,8 +184,10 @@
    "seed": 4192088103,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T11:41:00+01:00",
-   "status": "raw",
-   "round": 2
+   "status": "accepted",
+   "round": 2,
+   "approved": "assets/art/approved/style-test-v3/bg-pool-sunset.png",
+   "review": "docs/art/reviews/style-test-v3.md"
   },
   {
    "file": "kontext/bg-pool-night.png",
@@ -189,8 +199,10 @@
    "seed": 422283469,
    "cost_usd": 0.04,
    "created_at": "2026-12-07T11:41:00+01:00",
-   "status": "raw",
-   "round": 2
+   "status": "accepted",
+   "round": 2,
+   "approved": "assets/art/approved/style-test-v3/bg-pool-night.png",
+   "review": "docs/art/reviews/style-test-v3.md"
   }
  ]
 }
