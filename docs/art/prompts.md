@@ -117,6 +117,9 @@ Hard neo-brutalist flat vector poster illustration: every character, object and 
 
 ### Шаблон правки сцены серии (ref = мастер или принятый результат предыдущего раунда)
 
+> Исторический шаблон v3c: песок (`{SAND_HEX}`) с t57u заменён деккингом — актуальный шаблон в блоке «Уроки стиль-теста v3d/v3e» ниже;
+> ключ `accents.sand` удалён из палитры, hex'ы песка оставлены только как история.
+
 `Keep this scene exactly the same in the same flat neo-brutalist sticker style: same five characters, garland, palm, pool, thick black outlines and hard black shadows with ZERO blur. Change only the sky and the ground. The sky (only the sky is a gradient) becomes a smooth {STAGE} blend of many shades from {TOP_HEX} at the top through {MID_HEXES} to {HORIZON_HEX} at the horizon, an even smooth blend of many hues, not 3-4 flat bands. The ground around the pool becomes light pale summer sand {SAND_HEX} (flat, light and sunny, not dark ochre) with a thick black outline along the pool edge. Keep the pool bright flat turquoise with 2-3 flat white highlight dashes; striped lounge chairs, a striped beach umbrella, a pink #FF90E8 swim ring with white stripes and palms on the sand, each flat with a thick black outline and a hard black offset shadow. No gradients except the sky. No cream or white outer border, black outline only. No stars, no moon (для заката — плюс low flat yellow sun disc). No text.`
 
 - `{SAND_HEX}`: закат `#F6E2B3`, сумерки `#D9B77A`, ночь `#C9A66B`; для ночи вместо солнца — плоский жёлтый диск-луна, звёзды допустимы.
@@ -127,3 +130,53 @@ Hard neo-brutalist flat vector poster illustration: every character, object and 
 `Keep this avatar exactly the same: same pose, same square box-shaped head with flat top and flat sides, same face and accessory, same thick black outline and hard black offset shadow, same dark indigo #1E1C42 background. Only recolor: the body, head and hands become flat {COLOR}, and the circle plate behind becomes {PLATE_COLOR}. Flat solid colors only. No cream or white outer border. No text.`
 
 - Не просить «change the head shape» от круглоголового ref — не работает (урок выше); плита — круг, не скруглённый квадрат.
+
+## Уроки стиль-теста v3d/v3e (t57u): деккинг, солнце, луна с кратерами, живые позы
+
+Источник: `docs/art/reviews/style-test-v3d.md` (28 изображений, $1.12; v3d 7 принято / 8 отклонено, v3e 10 принято / 3 отклонено).
+Решения владельца t57u — библия, разделы 15–17. Два мастера серии: ночь — `assets/art/approved/master/owner-liked-night-pool.png`,
+закат — `assets/art/approved/master/owner-liked-sunset.png` (квадратные головы, многооттеночный градиент неба).
+
+### Что работает
+
+- **Раунд 2 целевой правкой от результата раунда 1.** Общий промпт не двигает солнце к горизонту и не рисует кратеры;
+  работает только точечная правка: ref — fal CDN URL результата раунда 1, промпт меняет ровно один дефект и явно фиксирует остальное:
+  `Change ONLY the sun: ... Keep everything else exactly the same — same five characters, garland, palm, pool, decking, moon, outlines and shadows.`
+- **Деккинг.** Рабочая формулировка: `light wooden decking around the pool: flat pale honey-colored planks {DECK_HEX}, thin black seam lines
+  between the planks, a thick black outline along the pool edge; flat solid color, not sand, not dark ochre`.
+  Hex'ы: закат `#F0D3A0`, сумерки `#E3C08A`, ночь `#D9AE72` (`themes.*.accents.decking`); финальный цвет — colorSnap, не промпт.
+- **Низкое солнце (закат).** `A big flat yellow sun disc #FFC900 with a thick black outline, low on the horizon, half-hidden behind the bushes.
+  No stars, no moon.` Частичное перекрытие солнца гирляндой допустимо (принято в v3d).
+- **Кратеры луны (ночь).** Только явной подсказкой с фиксацией позиции и размера:
+  `Keep the moon exactly in the same place and the same size (top right). Add 3 flat dark-yellow ochre #E0A800 craters on the moon disc,
+  each crater a flat solid shape with its own thick black outline. Keep the stars.` Луна наверху справа, звёзды есть; 2–4 кратера (библия, раздел 8).
+- **Смена конструкции тела — ref = уже квадратноголовый семейный результат.** Капсула и куб удались только от
+  `assets/art/approved/style-test-v3d/char-fam-square.png`; от аватарного ref (`avatar-sq-teal-yellow.png`) конструкция съезжала обратно в квадрат (2/2).
+- **Мимика от семейного ref — с первого раунда (6/6).** Рабочая формулировка:
+  `Keep this exact character: same square head, same thick black outlines, same flat colors, same cream #FFF1D6 background.
+  Change only the face and body language to show {EMOTION}: eyebrows, eyes and mouth all change shape, not just the mouth.
+  Flexible hose-like arms and legs, squash and stretch, leaning pose with character. No gradients, no blur, no text.`
+  Эмоции: joy, anger, sly, shock, sad, triumph. Крупный план с обрезкой тела рамкой — норма.
+- **Живые позы.** Работают описания через действие и вес тела: `leaning on one leg, tapping the other foot` (idle);
+  `stretched-out mid-air jump, squash and stretch, hard black shadow below` (jump);
+  `hunched over the phone held in BOTH hands, tongue sticking out` (tap — раунд 2 с переформулировкой).
+
+### Что не работает
+
+- **Общий промпт для солнца/кратеров:** солнце остаётся вверху справа (как луна мастера), кратеры не появляются — нужна целевая правка (выше).
+- **Целевая правка без фиксации соседей:** пропадают человечки (sunset-r2b), луна перерисовывается крупнее и уезжает на гирлянду (night-r2a) —
+  всегда перечислять, что нельзя трогать, и фиксировать позицию/размер луны.
+- **Спирали в глазах и точный угол наклона** Kontext не держит ни в одном раунде; «flying back from the blast» выходит весёлым прыжком.
+  Позу «оглушён/отброшен взрывом» дорабатывать отдельным раундом или ручным/векторным редравом (`pose-knocked.png` принят с оговоркой:
+  глаза-спирали не получились, лишний блоб-конечность).
+- **Hex не держится** (снова): деккинг «подобный» hex, кратеры коричневатее `#E0A800` — привязка только colorSnap
+  (`themes.*.accents.decking`, `themes.night.accents.crater`) или CSS из палитры.
+
+### Шаблон сцены с деккингом (ref = мастер t57u или принятый результат предыдущего раунда)
+
+`Keep this scene exactly the same in the same flat neo-brutalist sticker style: same five square-headed characters, garland, palm, pool, thick black outlines and hard black shadows with ZERO blur. The sky (only the sky is a gradient) stays a smooth {STAGE} blend of many hues, an even smooth blend, not 3-4 flat bands. Replace the sand with light wooden decking: flat pale planks {DECK_HEX} with thin black seam lines between the planks and a thick black outline along the pool edge. Keep striped lounge chairs, a beach umbrella, a pink #FF90E8 swim ring and palms on the decking, each flat with a thick black outline and a hard black offset shadow. {SUN_OR_MOON} No gradients except the sky. No cream or white outer border, black outline only. No text.`
+
+- `{DECK_HEX}`: закат `#F0D3A0`, сумерки `#E3C08A`, ночь `#D9AE72`.
+- `{SUN_OR_MOON}` закат: `A big flat yellow sun disc #FFC900 low on the horizon, half-hidden behind the bushes. No stars, no moon.`
+- `{SUN_OR_MOON}` ночь: `The flat yellow moon disc #FFC900 stays top right, same place and size, with 3 flat dark-yellow ochre #E0A800 craters, each with a thick black outline. Keep the stars. No sun.`
+- Для целевой правки раунда 2 менять только один дефект и добавлять `Keep everything else exactly the same` с перечислением (уроки выше).

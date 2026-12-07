@@ -1,5 +1,5 @@
 {
-  "_comment": "Машиночитаемая палитра ГУРТ (источник правды для art:contrast / art:lint / art:vectorize). Значения — из docs/art/creative-bible.md v3.1. Меняет только арт-директор по решению владельца. Решения t53u: rim отвергнут (обводка везде только чёрная #000000), градиент разрешён ТОЛЬКО для неба (themes.*.sky.stops). themes — время суток (t50u): sunset/dusk/night по ходу партии, day — опциональная светлая тема из v2. bands — запасной плоский вариант неба (low-end / prefers-reduced-motion).",
+  "_comment": "Машиночитаемая палитра ГУРТ (источник правды для art:contrast / art:lint / art:vectorize). Значения — из docs/art/creative-bible.md v3.1. Меняет только арт-директор по решению владельца. Решения t53u: rim отвергнут (обводка везде только чёрная #000000), градиент разрешён ТОЛЬКО для неба (themes.*.sky.stops). themes — время суток (t50u): sunset/dusk/night по ходу партии, day — опциональная светлая тема из v2. bands — запасной плоский вариант неба (low-end / prefers-reduced-motion). Решения t57u: земля всех сцен — светлый деревянный деккинг (themes.*.accents.decking) вместо песка (sand удалён, песок больше не стандарт); у ночи accents.crater #E0A800 — плоские кратеры луны с чёрным контуром.",
   "paper": "#F4F4F0",
   "surface": "#FFFFFF",
   "ink": "#000000",
@@ -65,7 +65,7 @@
         ]
       },
       "bands": ["#4B2A8A", "#D6336C", "#FF7A00", "#FFC900"],
-      "accents": { "pool": "#19C3C0", "sun": "#FFC900", "lights": "#FFC900", "lantern1": "#FF90E8", "lantern2": "#FF7A00", "sand": "#F6E2B3" },
+      "accents": { "pool": "#19C3C0", "sun": "#FFC900", "lights": "#FFC900", "lantern1": "#FF90E8", "lantern2": "#FF7A00", "decking": "#F0D3A0" },
       "textPairs": [
         { "fg": "#1B1030", "bg": "#FFF1D6", "min": 7, "use": "основной текст на тёплой панели" },
         { "fg": "#000000", "bg": "#FFF1D6", "min": 7, "use": "чернильный текст на панели" },
@@ -103,7 +103,7 @@
         ]
       },
       "bands": ["#1E1650", "#5B2F8F", "#C2417D", "#FF7A59"],
-      "accents": { "pool": "#19C3C0", "lights": "#FFC900", "lantern1": "#FF90E8", "lantern2": "#FF7A00", "sand": "#D9B77A" },
+      "accents": { "pool": "#19C3C0", "lights": "#FFC900", "lantern1": "#FF90E8", "lantern2": "#FF7A00", "decking": "#E3C08A" },
       "textPairs": [
         { "fg": "#FFF3DA", "bg": "#221A4E", "min": 7, "use": "основной текст на поверхности" },
         { "fg": "#FFF3DA", "bg": "#3B2F7E", "min": 7, "use": "текст на тёмной панели (вторичные контейнеры)" },
@@ -142,7 +142,7 @@
         ]
       },
       "bands": ["#0A0920", "#17163F", "#3A2F7E"],
-      "accents": { "pool": "#14B8B8", "lights": "#FFC900", "lantern1": "#FF90E8", "lantern2": "#FF7A00", "sand": "#C9A66B" },
+      "accents": { "pool": "#14B8B8", "lights": "#FFC900", "lantern1": "#FF90E8", "lantern2": "#FF7A00", "decking": "#D9AE72", "crater": "#E0A800" },
       "textPairs": [
         { "fg": "#FFF3DA", "bg": "#1E1C42", "min": 7, "use": "основной текст на поверхности" },
         { "fg": "#FFF3DA", "bg": "#2B2A5C", "min": 7, "use": "текст на тёмной панели (вторичные контейнеры)" },
