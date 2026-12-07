@@ -2,7 +2,7 @@
   "batch": "style-test-v3f",
   "total_cost_usd": 0.52,
   "cap_usd": 0.8,
-  "note": "13 Kontext images x $0.04 = $0.52; one stray job with an invalid image_url failed at download (no output, not billed as far as fal reports: no output produced). Local recolor $0.",
+  "note": "13 Kontext images x $0.04 = $0.52; one stray job with an invalid image_url failed at download (no output, not billed as far as fal reports: no output produced). Local recolor $0. t61u moon redo: 3 local variants $0 (no fal). Old ochre recolor of bg-pool-night-deck.png rejected.",
   "entries": [
     {
       "file": "char-cube-r1-A-teal.png",
@@ -196,9 +196,9 @@
       "seed": null,
       "cost_usd": 0,
       "created_at": "2026-12-07T15:30:00+01:00",
-      "status": "raw",
+      "status": "rejected",
       "round": 3,
-      "prompt_note": "source copy kept as bg-pool-night-deck-src-v3d.png"
+      "prompt_note": "source copy kept as bg-pool-night-deck-src-v3d.png; t61u: owner rejected outlined / ochre-filled craters (alien, must not have a black outline). Superseded by bg-pool-night-deck-moon-a/b/c.png"
     },
     {
       "file": "bg-pool-night-deck-src-v3d.png",
@@ -212,7 +212,49 @@
       "created_at": "2026-12-07T14:50:00+01:00",
       "status": "rejected",
       "round": 2,
-      "prompt_note": "source of the recolor; brown craters, superseded"
+      "prompt_note": "source of the recolor; brown craters, superseded; t61u: still the source of the new un-outlined spots (old craters erased, then pool-highlight-style spots painted)"
+    },
+    {
+      "file": "bg-pool-night-deck-moon-a.png",
+      "brief": "inline: owner feedback t61u (local moon redo, no fal)",
+      "item": "bg-pool-night-deck",
+      "model": "local-recolor (python/numpy, no fal)",
+      "prompt": "t61u: from style-test-v3f/bg-pool-night-deck-src-v3d.png, erase old outlined craters inside the moon disc (center 1047.45,119.79, fill r<94) with base moon yellow #FCD332, keep the moon outer black outline. Paint 9 irregular organic flat spots (Fourier-perturbed blobs, anti-aliased edges, no outlines, no inner gradient) of shade #E6BE2A rgb(230,190,42), clipped inside the disc with a rim margin. Only pixels inside the moon disc change.",
+      "reference": "assets/art/raw/style-test-v3f/bg-pool-night-deck-src-v3d.png",
+      "seed": null,
+      "cost_usd": 0,
+      "created_at": "2026-12-07T15:45:00+01:00",
+      "status": "raw",
+      "round": 4,
+      "prompt_note": "variant a: subtle; a bit pale at scene scale. Board: docs/art/boards/board-moon.png"
+    },
+    {
+      "file": "bg-pool-night-deck-moon-b.png",
+      "brief": "inline: owner feedback t61u (local moon redo, no fal)",
+      "item": "bg-pool-night-deck",
+      "model": "local-recolor (python/numpy, no fal)",
+      "prompt": "t61u: from style-test-v3f/bg-pool-night-deck-src-v3d.png, erase old outlined craters inside the moon disc (center 1047.45,119.79, fill r<94) with base moon yellow #FCD332, keep the moon outer black outline. Paint 12 irregular organic flat spots (Fourier-perturbed blobs, anti-aliased edges, no outlines, no inner gradient) of shade #DAB224 rgb(218,178,36), clipped inside the disc with a rim margin. Only pixels inside the moon disc change.",
+      "reference": "assets/art/raw/style-test-v3f/bg-pool-night-deck-src-v3d.png",
+      "seed": null,
+      "cost_usd": 0,
+      "created_at": "2026-12-07T15:45:00+01:00",
+      "status": "raw",
+      "round": 4,
+      "prompt_note": "variant b: RECOMMENDED: contrast close to the pool highlights, readable at scene scale. Board: docs/art/boards/board-moon.png"
+    },
+    {
+      "file": "bg-pool-night-deck-moon-c.png",
+      "brief": "inline: owner feedback t61u (local moon redo, no fal)",
+      "item": "bg-pool-night-deck",
+      "model": "local-recolor (python/numpy, no fal)",
+      "prompt": "t61u: from style-test-v3f/bg-pool-night-deck-src-v3d.png, erase old outlined craters inside the moon disc (center 1047.45,119.79, fill r<94) with base moon yellow #FCD332, keep the moon outer black outline. Paint 15 irregular organic flat spots (Fourier-perturbed blobs, anti-aliased edges, no outlines, no inner gradient) of shade #CEA620 rgb(206,166,32), clipped inside the disc with a rim margin. Only pixels inside the moon disc change.",
+      "reference": "assets/art/raw/style-test-v3f/bg-pool-night-deck-src-v3d.png",
+      "seed": null,
+      "cost_usd": 0,
+      "created_at": "2026-12-07T15:45:00+01:00",
+      "status": "raw",
+      "round": 4,
+      "prompt_note": "variant c: stronger, slightly more ochre than the moon base. Board: docs/art/boards/board-moon.png"
     }
   ]
 }
