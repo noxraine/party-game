@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="night">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ГУРТ — заявка в котёл (v3, статический макет)</title>
+<!-- Тема: ?theme=sunset|dusk|night (по умолчанию night). Открывается по file://, сборка не нужна. -->
+<script>
+(function () {
+  var t = new URLSearchParams(location.search).get('theme');
+  if (['sunset', 'dusk', 'night'].indexOf(t) < 0) t = 'night';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Golos+Text:wght@400;600;800&display=swap&subset=cyrillic" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  /* Телефон 390×844. Обводка 3 px, тень 4 px, радиус 8 px, rim фигур 2 px.
+     Текст ≥ 16 px, главное число ≥ 56 px, нигде меньше 14 px. */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 390px; height: 844px; }
+  body { font-family: var(--font-body); background: var(--surface); color: var(--text); overflow: hidden; }
+
+  .stage { position: relative; width: 390px; height: 844px; background: var(--surface); display: flex; flex-direction: column; overflow: hidden; }
+
+  /* небо: низкие плоские полосы только в шапке */
+  .sky { flex: none; height: 96px; display: flex; flex-direction: column; }
+  .band { flex: 1; }
+  .band-1 { background: var(--band-1); }
+  .band-2 { background: var(--band-2); }
+  .band-3 { background: var(--band-3); }
+  .band-4 { background: var(--band-4); }
+  [data-theme="night"] .band-4 { display: none; }
+
+  /* шапка: заголовок + плашка игрока в углу */
+  .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 20px 16px 0; }
+  h1 { font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; color: var(--text); max-width: 250px; }
+  .me { flex: none; width: 96px; background: var(--panel); border: var(--ph-outline) solid var(--outline); border-radius: var(--ph-radius); box-shadow: var(--ph-shadow) var(--shadow); padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .me .avatar { position: relative; width: 60px; height: 60px; }
+  .fig { display: block; width: 60px; height: 60px; }
+  .fig-rim { fill: none; stroke: var(--rim); stroke-width: var(--fig-outer-phone); stroke-linejoin: round; }
+  .fig-ink { fill: currentColor; stroke: #000000; stroke-width: var(--fig-ink-phone); stroke-linejoin: round; }
+  .num { position: absolute; right: -4px; bottom: -4px; width: 28px; height: 28px; border-radius: 50%; background: #FFFFFF; border: 3px solid #000000; color: #000000; font-family: var(--font-display); font-weight: 900; font-size: 16px; line-height: 1; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+  .me .name { font-family: var(--font-body); font-weight: 800; font-size: 18px; line-height: 1.1; color: var(--text); }
+
+  .subtitle { font-family: var(--font-body); font-weight: 400; font-size: 16px; line-height: 1.35; color: var(--text); padding: 12px 16px 0; }
+
+  /* поле суммы: панель темы, кремовая обводка на тёмном (правило U) */
+  .amount { margin: 16px 16px 0; background: var(--panel); border: var(--ph-outline) solid var(--outline); border-radius: var(--ph-radius); box-shadow: var(--ph-shadow) var(--shadow); padding: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .stepper { width: 64px; height: 64px; flex: none; background: var(--panel); color: var(--text); border: var(--ph-outline) solid var(--outline); border-radius: var(--ph-radius); box-shadow: var(--ph-shadow) var(--shadow); font-family: var(--font-display); font-weight: 700; font-size: 36px; line-height: 1; cursor: pointer; }
+  .stepper:active { transform: translate(4px, 4px); box-shadow: none; }
+  .sum { font-family: var(--font-display); font-weight: 900; font-size: 72px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+
+  /* быстрые значения */
+  .quick { display: flex; gap: 8px; margin: 16px 16px 0; }
+  .quick button { flex: 1; height: 48px; background: var(--panel); color: var(--text); border: var(--ph-outline) solid var(--outline); border-radius: var(--ph-radius); font-family: var(--font-body); font-weight: 600; font-size: 18px; cursor: pointer; }
+  .quick button:active { transform: translate(4px, 4px); }
+  .quick button.selected { background: #FFC900; color: #000000; border-color: #000000; box-shadow: var(--ph-shadow) #000000; font-weight: 800; }
+
+  /* инфо-плашка: числа Unbounded, tabular-nums */
+  .info { margin: 16px 16px 0; background: var(--panel); border: var(--ph-outline) solid var(--outline); border-radius: var(--ph-radius); padding: 12px 16px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-family: var(--font-body); font-weight: 400; font-size: 16px; color: var(--text); }
+  .info b { font-family: var(--font-display); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+
+  /* основная кнопка: жёлтая плашка, чёрный текст, чёрная обводка, тень 4 px */
+  .declare { margin: auto 16px 24px; width: calc(100% - 32px); height: 64px; background: #FFC900; color: #000000; border: 3px solid #000000; border-radius: var(--ph-radius); box-shadow: var(--ph-shadow) #000000; font-family: var(--font-body); font-weight: 800; font-size: 20px; cursor: pointer; }
+  .declare:active { transform: translate(4px, 4px); box-shadow: none; }
+
+  .defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+</style>
+</head>
+<body>
+<!-- Форма игрока 6 (Тёма): овал, перивинкль #90A8ED. Rim 2 px на тёмном, чёрная обводка 3 px. -->
+<svg class="defs" aria-hidden="true">
+  <defs>
+    <symbol id="shape-oval" viewBox="0 0 120 120">
+      <ellipse class="fig-rim" cx="60" cy="60" rx="42" ry="30"/>
+      <ellipse class="fig-ink" cx="60" cy="60" rx="42" ry="30"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="stage">
+  <div class="sky">
+    <div class="band band-1"></div>
+    <div class="band band-2"></div>
+    <div class="band band-3"></div>
+    <div class="band band-4"></div>
+  </div>
+
+  <header class="header">
+    <h1>Сколько берёшь из котла?</h1>
+    <div class="me">
+      <div class="avatar">
+        <svg class="fig" viewBox="0 0 120 120" style="color:#90A8ED" aria-hidden="true"><use href="#shape-oval"/></svg>
+        <span class="num">6</span>
+      </div>
+      <div class="name">Тёма</div>
+    </div>
+  </header>
+
+  <p class="subtitle">Твоя заявка видна только тебе, пока все не объявят</p>
+
+  <div class="amount">
+    <button class="stepper" aria-label="Уменьшить заявку">−</button>
+    <div class="sum">250</div>
+    <button class="stepper" aria-label="Увеличить заявку">+</button>
+  </div>
+
+  <div class="quick">
+    <button>100</button>
+    <button class="selected">250</button>
+    <button>500</button>
+    <button>Макс.</button>
+  </div>
+
+  <div class="info">
+    <span>В котле: <b>2&nbsp;400</b></span>
+    <span>Лимит взрыва: <b>1&nbsp;850</b></span>
+  </div>
+
+  <button class="declare">Заявить</button>
+</div>
+</body>
+</html>

@@ -1,0 +1,139 @@
+/* ГУРТ v3 — CSS-токены тем для статических макетов (ui-dark-mock-v3).
+   Цвета — ровно docs/art/palette.json (themes). Размеры — creative-bible.md v3, разделы 5–7.
+   Запрещено: градиенты, blur, glow, opacity < 1, box-shadow с размытием.
+   Использование: <html data-theme="sunset|dusk|night|day">; :root ниже — fallback sunset. */
+
+:root {
+  /* шрифты */
+  --font-display: 'Unbounded', sans-serif;
+  --font-body: 'Golos Text', sans-serif;
+
+  /* размеры ТВ 1080p */
+  --tv-outline: 6px;
+  --tv-hero-outline: 8px;
+  --tv-shadow: 10px 10px 0 0;
+  --tv-hero-shadow: 12px 12px 0 0;
+  --tv-rim: 4px;
+  --tv-rim-small: 3px;
+  --tv-radius: 12px;
+  --tv-radius-min: 8px;
+
+  /* размеры телефона */
+  --ph-outline: 3px;
+  --ph-shadow: 4px 4px 0 0;
+  --ph-rim: 2px;
+  --ph-radius: 8px;
+
+  /* фигуры игроков: stroke в user units viewBox 0 0 120 120.
+     ТВ рендер 120px (масштаб 1): чёрный 8px, rim 4px → внешний штрих 16.
+     Телефон рендер 60px (масштаб 0.5): чёрный 6u=3px, rim 2px → внешний 10u.
+     В sunset/day rim не нужен: внешний штрих совпадает с чёрным. */
+  --fig-ink-tv: 8px;
+  --fig-outer-tv: 16px;
+  --fig-ink-phone: 6px;
+  --fig-outer-phone: 10px;
+
+  /* fallback = sunset (ровно palette.themes.sunset) */
+  --surface: #FFF1D6;
+  --panel: #FFF1D6;
+  --text: #1B1030;
+  --text-muted: #242423;
+  --outline: #000000;
+  --rim: #000000;
+  --shadow: #000000;
+  --band-1: #6B3FA0;
+  --band-2: #D6336C;
+  --band-3: #FF7A00;
+  --band-4: #FFC900;
+  --pool: #19C3C0;
+  --sun: #FFC900;
+  --lights: #FFC900;
+  --lantern-1: #FF90E8;
+  --lantern-2: #FF7A00;
+  --fig-outer-tv: 8px;
+  --fig-outer-phone: 6px;
+}
+
+[data-theme="sunset"] {
+  --surface: #FFF1D6;
+  --panel: #FFF1D6;
+  --text: #1B1030;
+  --text-muted: #242423;
+  --outline: #000000;
+  --rim: #000000; /* rim: null в палитре — внешний штрих сливается с чёрной обводкой */
+  --shadow: #000000;
+  --band-1: #6B3FA0;
+  --band-2: #D6336C;
+  --band-3: #FF7A00;
+  --band-4: #FFC900;
+  --pool: #19C3C0;
+  --sun: #FFC900;
+  --lights: #FFC900;
+  --lantern-1: #FF90E8;
+  --lantern-2: #FF7A00;
+  --fig-outer-tv: 8px;
+  --fig-outer-phone: 6px;
+}
+
+[data-theme="dusk"] {
+  --surface: #2A2160;
+  --panel: #3B2F7E;
+  --text: #FFF3DA;
+  --text-muted: #CFC3AE;
+  --outline: #FFF3DA;
+  --rim: #FFF3DA;
+  --shadow: #000000;
+  --band-1: #2F2468;
+  --band-2: #6B3FA0;
+  --band-3: #C2417D;
+  --band-4: #FF7A59;
+  --pool: #19C3C0;
+  --sun: #FFC900; /* солнце не показывается в dusk (см. макеты) */
+  --lights: #FFC900;
+  --lantern-1: #FF90E8;
+  --lantern-2: #FF7A00;
+  --fig-outer-tv: 16px;
+  --fig-outer-phone: 10px;
+}
+
+[data-theme="night"] {
+  --surface: #1B1A3A;
+  --panel: #2B2A5C;
+  --text: #FFF3DA;
+  --text-muted: #CFC3AE;
+  --outline: #FFF3DA;
+  --rim: #FFF3DA;
+  --shadow: #000000;
+  --band-1: #0F0E2A;
+  --band-2: #17163F;
+  --band-3: #201F55;
+  --band-4: #201F55; /* в night три полосы: .band-4 скрывается макетом */
+  --pool: #14B8B8;
+  --sun: #FFC900; /* вместо солнца — луна (тот же жёлтый, accents.lights) */
+  --lights: #FFC900;
+  --lantern-1: #FF90E8;
+  --lantern-2: #FF7A00;
+  --fig-outer-tv: 16px;
+  --fig-outer-phone: 10px;
+}
+
+[data-theme="day"] {
+  --surface: #F4F4F0;
+  --panel: #FFFFFF;
+  --text: #000000;
+  --text-muted: #242423;
+  --outline: #000000;
+  --rim: #000000; /* rim: null в палитре */
+  --shadow: #000000;
+  --band-1: #F4F4F0;
+  --band-2: #FFFFFF;
+  --band-3: #F4F4F0;
+  --band-4: #F4F4F0;
+  --pool: #23A094;
+  --sun: #FFC900;
+  --lights: #FFC900;
+  --lantern-1: #FF90E8;
+  --lantern-2: #FF7A00;
+  --fig-outer-tv: 8px;
+  --fig-outer-phone: 6px;
+}
