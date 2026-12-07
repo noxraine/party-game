@@ -96,3 +96,34 @@ Hard neo-brutalist flat vector poster illustration: every character, object and 
 - Если эталон уже с кремовым rim (принятые картинки раунда 2) — правка обязана убрать rim: `Remove the cream border ring around the figure, keep only the thick black outline`.
 - Для сцены: `Redraw this scene in the exact same flat thick-black-outline sticker style with hard black offset shadows, no cream or white outer border around characters, each character on a bright flat sticker tile, but as {SCENE} … The sky is a smooth gradient (only the sky): {SKY_STOPS}; no gradients except the sky. No glow, no text.`
 - Reference — публичный URL принятого эталона; seed фиксировать в манифесте.
+
+## Уроки стиль-теста v3c (t55u: серия сцен, песок, квадратные головы)
+
+Источник: `docs/art/reviews/style-test-v3c.md` (18 изображений, $0.72; 9 принято / 9 отклонено). Решения владельца t55u — библия, разделы 15–16.
+
+- **Kontext держит композицию, если ref = мастер.** Мастер серии — `assets/art/approved/style-test-v3b/bg-pool-night-grad.png`
+  (копия владельца — `assets/art/approved/master/owner-liked-night-pool.png`). Правка от мастера сохраняет пять человечков, гирлянду, пальму,
+  бассейн и контур; сцену заката/сумерек заказываем как смену неба и реквизита от мастера, не с нуля. Для многораундовых правок ref — принятый
+  результат предыдущего раунда (публичный fal CDN URL).
+- **Небо — мягкий градиент со множеством оттенков, не 3–4 полосы** (t55u, только небо). В промпте перечислять 6–8 промежуточных оттенков и
+  явно писать «an even smooth blend of many hues, not 3-4 flat bands»; перечисление 3–4 стопов даёт коралловую заливку без фиолетового верха (r1 заката отклонён).
+- **Песок темнеет.** Модель уводит светлый песок в тёмную охру — писать «light pale summer sand #F6E2B3 (flat, light and sunny, not dark ochre)»;
+  пески тем: закат `#F6E2B3`, сумерки `#D9B77A`, ночь `#C9A66B` (`themes.*.accents.sand`). Финальный hex — colorSnap, не промпт.
+- **Смена формы головы: ref = уже квадратноголовый результат + перекраска.** Прямое «change the head shape» от круглоголового референса
+  провалилось 5/5 (головы оставались круглыми, коробкой становилась кепка); перекраска от квадратноголового эталона — 3/3 принято.
+  Эталон формы — `assets/art/approved/style-test-v3c/avatar-sq-teal-yellow.png`; прототип семейства — `assets/art/trial-v2/lobby-tv-scene.jpg`.
+- **Hex Kontext не держит** (подтверждено снова): небо, песок, фон — привязка к палитре только постобработкой colorSnap или CSS.
+- **Звёзды и второе солнце.** Для заката просить «no moon and no stars»; лишние звёзды/второй диск убирать при сборке (условия ревью v3c).
+
+### Шаблон правки сцены серии (ref = мастер или принятый результат предыдущего раунда)
+
+`Keep this scene exactly the same in the same flat neo-brutalist sticker style: same five characters, garland, palm, pool, thick black outlines and hard black shadows with ZERO blur. Change only the sky and the ground. The sky (only the sky is a gradient) becomes a smooth {STAGE} blend of many shades from {TOP_HEX} at the top through {MID_HEXES} to {HORIZON_HEX} at the horizon, an even smooth blend of many hues, not 3-4 flat bands. The ground around the pool becomes light pale summer sand {SAND_HEX} (flat, light and sunny, not dark ochre) with a thick black outline along the pool edge. Keep the pool bright flat turquoise with 2-3 flat white highlight dashes; striped lounge chairs, a striped beach umbrella, a pink #FF90E8 swim ring with white stripes and palms on the sand, each flat with a thick black outline and a hard black offset shadow. No gradients except the sky. No cream or white outer border, black outline only. No stars, no moon (для заката — плюс low flat yellow sun disc). No text.`
+
+- `{SAND_HEX}`: закат `#F6E2B3`, сумерки `#D9B77A`, ночь `#C9A66B`; для ночи вместо солнца — плоский жёлтый диск-луна, звёзды допустимы.
+- Верхняя треть кадра — спокойное небо под UI-панели (композиция мастера).
+
+### Шаблон квадратноголового аватара (ref = уже квадратноголовый результат, только перекраска)
+
+`Keep this avatar exactly the same: same pose, same square box-shaped head with flat top and flat sides, same face and accessory, same thick black outline and hard black offset shadow, same dark indigo #1E1C42 background. Only recolor: the body, head and hands become flat {COLOR}, and the circle plate behind becomes {PLATE_COLOR}. Flat solid colors only. No cream or white outer border. No text.`
+
+- Не просить «change the head shape» от круглоголового ref — не работает (урок выше); плита — круг, не скруглённый квадрат.

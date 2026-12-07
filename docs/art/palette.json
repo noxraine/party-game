@@ -65,7 +65,7 @@
         ]
       },
       "bands": ["#4B2A8A", "#D6336C", "#FF7A00", "#FFC900"],
-      "accents": { "pool": "#19C3C0", "sun": "#FFC900", "lights": "#FFC900", "lantern1": "#FF90E8", "lantern2": "#FF7A00" },
+      "accents": { "pool": "#19C3C0", "sun": "#FFC900", "lights": "#FFC900", "lantern1": "#FF90E8", "lantern2": "#FF7A00", "sand": "#F6E2B3" },
       "textPairs": [
         { "fg": "#1B1030", "bg": "#FFF1D6", "min": 7, "use": "основной текст на тёплой панели" },
         { "fg": "#000000", "bg": "#FFF1D6", "min": 7, "use": "чернильный текст на панели" },
@@ -103,7 +103,7 @@
         ]
       },
       "bands": ["#1E1650", "#5B2F8F", "#C2417D", "#FF7A59"],
-      "accents": { "pool": "#19C3C0", "lights": "#FFC900", "lantern1": "#FF90E8", "lantern2": "#FF7A00" },
+      "accents": { "pool": "#19C3C0", "lights": "#FFC900", "lantern1": "#FF90E8", "lantern2": "#FF7A00", "sand": "#D9B77A" },
       "textPairs": [
         { "fg": "#FFF3DA", "bg": "#221A4E", "min": 7, "use": "основной текст на поверхности" },
         { "fg": "#FFF3DA", "bg": "#3B2F7E", "min": 7, "use": "текст на тёмной панели (вторичные контейнеры)" },
@@ -142,7 +142,7 @@
         ]
       },
       "bands": ["#0A0920", "#17163F", "#3A2F7E"],
-      "accents": { "pool": "#14B8B8", "lights": "#FFC900", "lantern1": "#FF90E8", "lantern2": "#FF7A00" },
+      "accents": { "pool": "#14B8B8", "lights": "#FFC900", "lantern1": "#FF90E8", "lantern2": "#FF7A00", "sand": "#C9A66B" },
       "textPairs": [
         { "fg": "#FFF3DA", "bg": "#1E1C42", "min": 7, "use": "основной текст на поверхности" },
         { "fg": "#FFF3DA", "bg": "#2B2A5C", "min": 7, "use": "текст на тёмной панели (вторичные контейнеры)" },
