@@ -63,10 +63,10 @@ export interface SimRoom {
 export function makeRoom(
   seed: number,
   n: number,
-  opts?: { entryPhase?: GamePhase; seats?: SeatSpec[] },
+  opts?: { entryPhase?: GamePhase; seats?: SeatSpec[]; duration?: 10 | 20 | 30 },
 ): SimRoom {
   const code = `SIM${(roomCounter++).toString(36).toUpperCase()}`;
-  createRoom('sim-host', 10, { code, seed });
+  createRoom('sim-host', opts?.duration ?? 10, { code, seed });
   const ids: string[] = [];
   for (let i = 0; i < n; i++) {
     const id = `${code}p${i}`;
