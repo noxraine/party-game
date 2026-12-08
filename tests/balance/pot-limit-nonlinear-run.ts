@@ -15,29 +15,32 @@
 // Играет настоящие матчи движком ./engine (виртуальные часы, server/games),
 // 5 opening'ов × 200 сидов на каждое N ∈ {4,6,8}. Стратегии сэмплируются из
 // пула 8 типов с возвращением (протокол един для всех N). Дополнительно
-// N=8 с фиксированным составом match-flow — калибровка (91.3%: L(8)≈240.4
-// у 85·√N почти совпадает с 240 у старой линейной 30N).
-// 'current' — продакшн-формула 85·√N + gap/2 (t27u); старая линейная 30N+gap/2
-// сохранена кандидатом linear30 для сравнения. Взрыв пересчитывается для
-// кандидатных формул БЕЗ правки продакшн-кода.
+// N=8 с фиксированным составом match-flow — калибровка (исторически при
+// k=85: 91.3%, L(8)≈240.4 почти совпадает с 240 у старой линейной 30N).
+// 'current' — продакшн-формула k·√N + gap/2 (k=POT_LIMIT_SQRT_COEFF из
+// @party-game/shared, t58u: k=110); старая линейная 30N+gap/2 сохранена
+// кандидатом linear30 для сравнения. Взрыв пересчитывается для кандидатных
+// формул БЕЗ правки продакшн-кода.
 // Артефакты: docs/balance/sim/pot-limit-nonlinear.csv / .json
 // (каталог можно переопределить env BALANCE_SIM_OUT_DIR, как в run.ts).
 //
 // t37u: env BALANCE_BOT_POSITION=blind|aware (по умолчанию aware). aware —
 // боты учитывают экран позиции (positionOf по банкам подключённых); blind —
-// прежнее поведение (isLeader по капиталу), обязано воспроизводить прежние
-// доли взрыва (sampled N=4/6/8 ≈ 44.5/56.5/60.3%, fixed N=8 ≈ 91.3%).
-// Blind-сверка: допуск ±0.02, расхождение валит прогон (как было).
+// прежнее поведение (isLeader по капиталу). Эталон blind при k=110/τ=0.5
+// (t58u): sampled N=4/6/8 ≈ 40.4/50.3/58.1%, fixed N=8 ≈ 17.9%; сверка
+// справочная (допуск ±0.02), прогон не валит (reference mode, t40u).
 // Режим пишется в .json артефакта.
 //
-// t39u, вариант (а)+(в): в aware свои эталоны — sampled N=4/6/8 =
-// 47.0/60.4/65.0%, fixed N=8 = 95.6%. fixed — стресс-тест фиксированного
-// состава, справочный эталон, НЕ дизайн-цель: диапазон 50–70% к нему не
-// применяется. Критерий ok в aware — 95% ДИ Вальда (n = матчи группы):
-// регрессия ok, если эталон попадает в ДИ фактической доли; дизайн-диапазон
-// sampled (N=4 30–50%, N=6 40–60%, N=8 50–70%) ok, если ДИ пересекается с
-// целевым интервалом. Несовпадение валит прогон в обоих режимах.
-// k=85 и продакшн-формула L = 85·√N + gap/2 не менялись.
+// t39u, вариант (а)+(в): эталоны aware/blind пересчитаны при k=110/τ=0.5
+// (t58u) детерминированным прогоном этого раннера; исторические эталоны
+// t39u при k=85/τ=0.75: aware 47.0/60.4/65.0%, fixed 95.6%; blind
+// 44.5/56.5/60.3%, fixed 91.3%. fixed — стресс-тест фиксированного состава,
+// справочный эталон, НЕ дизайн-цель: диапазон 50–70% к нему не применяется.
+// Критерий ok в aware — 95% ДИ Вальда (n = матчи группы): регрессия ok, если
+// эталон попадает в ДИ фактической доли; дизайн-диапазон sampled (N=4 30–50%,
+// N=6 40–60%, N=8 50–70%) ok, если ДИ пересекается с целевым интервалом.
+// С t40u эталоны справочные (reference mode), прогон не валят; жёсткая
+// проверка — sanity против pot движка.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +60,7 @@ import {
   seeds,
   setFlow,
 } from './engine';
+import { POT_LIMIT_GAP_FACTOR, POT_LIMIT_SQRT_COEFF } from '@party-game/shared';
 import { createRng } from '../../server/src/runtime';
 import {
   auctionBid,
@@ -99,7 +103,11 @@ interface Candidate {
   fn: (n: number, gap: number) => number;
 }
 const CANDIDATES: Candidate[] = [
-  { id: 'current', label: '85·√N + gap/2 (production, t27u)', fn: (n, g) => 85 * Math.sqrt(n) + g / 2 },
+  {
+    id: 'current',
+    label: `${POT_LIMIT_SQRT_COEFF}·√N + gap/2 (production, t58u)`,
+    fn: (n, g) => POT_LIMIT_SQRT_COEFF * Math.sqrt(n) + g * POT_LIMIT_GAP_FACTOR,
+  },
   { id: 'linear30', label: '30N + gap/2 (old linear baseline)', fn: (n, g) => 30 * n + g / 2 },
   { id: 'sqrt100', label: '100·√N + gap/2 (sublinear)', fn: (n, g) => 100 * Math.sqrt(n) + g / 2 },
   { id: 'pow15_12', label: '12·N^1.5 + gap/2 (superlinear)', fn: (n, g) => 12 * Math.pow(n, 1.5) + g / 2 },
@@ -309,28 +317,28 @@ function main(): void {
     };
   }
 
-  // Эталоны по режимам (t39u, (а)+(в)). blind: 44.5/56.5/60.3%, fixed 91.3%
-  // (L(8)≈240.4, как у линейной 240), допуск ±0.02 — как было. aware:
-  // 47.0/60.4/65.0%, fixed 95.6% — стресс-тест фиксированного состава,
-  // справочный эталон, не дизайн-цель (50–70% к fixed не применяется).
-  // Критерий aware — 95% ДИ Вальда, см. waldCi95; при детерминированных
-  // сидах фактическая доля совпадает с эталоном.
+  // Эталоны по режимам, пересчитаны при k=110/τ=0.5 (t58u) детерминированным
+  // прогоном. Исторические (k=85/τ=0.75, t39u): blind 44.5/56.5/60.3%,
+  // fixed 91.3%; aware 47.0/60.4/65.0%, fixed 95.6%. fixed — стресс-тест
+  // фиксированного состава, справочный эталон, не дизайн-цель (50–70% к
+  // fixed не применяется). Критерий aware — 95% ДИ Вальда, см. waldCi95;
+  // при детерминированных сидах фактическая доля совпадает с эталоном.
   const SAMPLED_EXPECTED: Record<string, number> = POSITION_AWARE
-    ? { 'sampled/N=4': 0.470, 'sampled/N=6': 0.604, 'sampled/N=8': 0.650 }
-    : { 'sampled/N=4': 0.445, 'sampled/N=6': 0.565, 'sampled/N=8': 0.603 };
+    ? { 'sampled/N=4': 0.428, 'sampled/N=6': 0.526, 'sampled/N=8': 0.615 }
+    : { 'sampled/N=4': 0.404, 'sampled/N=6': 0.503, 'sampled/N=8': 0.581 };
   const SAMPLED_DESIGN_RANGES: Record<string, [number, number]> = {
     'sampled/N=4': [0.30, 0.50],
     'sampled/N=6': [0.40, 0.60],
     'sampled/N=8': [0.50, 0.70],
   };
-  const FIXED_EXPECTED = POSITION_AWARE ? 0.956 : 0.913;
+  const FIXED_EXPECTED = POSITION_AWARE ? 0.355 : 0.179;
 
   const fixedGroup = summary['fixed/N=8'];
   const fixedShare = fixedGroup?.currentShare ?? -1;
   const fixedCi95 = waldCi95(fixedShare, fixedGroup?.matches ?? 0);
   const calibrationOk = POSITION_AWARE
     ? FIXED_EXPECTED >= fixedCi95[0] && FIXED_EXPECTED <= fixedCi95[1]
-    : Math.abs(fixedShare - 0.913) < 0.02;
+    : Math.abs(fixedShare - FIXED_EXPECTED) < 0.02;
 
   const sampledChecks = Object.entries(SAMPLED_EXPECTED).map(([key, expected]) => {
     const group = summary[key];
@@ -371,11 +379,11 @@ function main(): void {
   const json = {
     study: 'pot-limit-nonlinear',
     referenceMode: true,
-    referenceNote: 'Справочно, старая механика (сумма vs L0). Актуальный раннер — pot-margin-sweep-run.ts. Эталоны t39u не enforced; sanity — против pot движка (t40u).',
+    referenceNote: 'Справочно, старая механика (сумма vs L0). Актуальный раннер — pot-margin-sweep-run.ts. Эталоны пересчитаны при k=110/τ=0.5 (t58u), не enforced; sanity — против pot движка (t40u).',
     botPosition: BOT_POSITION,
     blindReferenceEnforced: false,
     awareBaselinesEnforced: false,
-    baselinesDecision: 't39u (а)+(в): справочно, без падения; актуальный подбор — pot-margin-sweep-run.ts',
+    baselinesDecision: 't58u: эталоны пересчитаны при k=110/τ=0.5 (исторические t39u при k=85/τ=0.75 в комментарии); справочно, без падения; актуальный подбор — pot-margin-sweep-run.ts',
     baseSeed: BASE_SEED,
     seeds: seedList,
     openings: [...OPENINGS],
@@ -415,10 +423,10 @@ function main(): void {
   fs.writeFileSync(jsonPath, JSON.stringify(json, null, 2) + '\n');
 
   console.log(`\nBot position mode: ${BOT_POSITION} (СПРАВОЧНЫЙ режим, старая механика сумма vs L0; актуальный раннер — pot-margin-sweep-run.ts)`);
-  console.log(`\nСправочно fixed N=8: ${(fixedShare * 100).toFixed(1)}% (эталон t39u ~${(FIXED_EXPECTED * 100).toFixed(1)}%, в ДИ=${calibrationOk})`);
+  console.log(`\nСправочно fixed N=8: ${(fixedShare * 100).toFixed(1)}% (эталон t58u ~${(FIXED_EXPECTED * 100).toFixed(1)}%, в ДИ=${calibrationOk})`);
   for (const c of sampledChecks) {
     const ci = 'ci95' in c ? `, CI95 [${(c.ci95[0] * 100).toFixed(1)}; ${(c.ci95[1] * 100).toFixed(1)}]` : '';
-    console.log(`Справочно sampled ${c.key}: ${(c.share * 100).toFixed(1)}% (эталон t39u ~${(c.expected * 100).toFixed(1)}%${ci}, ok=${c.ok})`);
+    console.log(`Справочно sampled ${c.key}: ${(c.share * 100).toFixed(1)}% (эталон t58u ~${(c.expected * 100).toFixed(1)}%${ci}, ok=${c.ok})`);
   }
   for (const [key, ss] of Object.entries(summary)) {
     console.log(`\n${key} (${ss.matches} matches, gap mean=${ss.gapMean.toFixed(1)}, total mean=${ss.totalMean.toFixed(1)}):`);
@@ -433,9 +441,10 @@ function main(): void {
     console.error(`CURRENT RECOMPUTE MISMATCH (vs pot) in ${recomputeMismatches.length}/${records.length} matches`);
     process.exit(1);
   }
-  // Эталоны t39u — справочно, старая механика (сумма vs L0), без падения.
+  // Эталоны t58u (пересчитаны при k=110/τ=0.5) — справочно, старая механика
+  // (сумма vs L0), без падения.
   console.log(
-    `Справочно, старая механика (сумма vs L0), эталоны t39u: fixed N=8 ${(fixedShare * 100).toFixed(1)}% ` +
+    `Справочно, старая механика (сумма vs L0), эталоны t58u: fixed N=8 ${(fixedShare * 100).toFixed(1)}% ` +
       `(эталон ~${(FIXED_EXPECTED * 100).toFixed(1)}%, в ДИ=${calibrationOk}); sampled ok=${sampledOk}. ` +
       'Актуальный подбор котла — pot-margin-sweep-run.ts.',
   );

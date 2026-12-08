@@ -21,6 +21,14 @@ import * as tragedy from '../games/tragedy-of-commons';
 
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, Conn>;
 
+// Симуляционный крючок setPotParamsForSim — только для tests/balance:
+// продакшн-сервер не должен стартовать с PARTY_GAME_SIM.
+if (process.env.NODE_ENV === 'production' && process.env.PARTY_GAME_SIM !== undefined) {
+  throw new Error(
+    'PARTY_GAME_SIM задан при NODE_ENV=production: симуляция разрешена только в tests/balance',
+  );
+}
+
 const PORT = Number(process.env.PORT) || 3000;
 
 const app = express();

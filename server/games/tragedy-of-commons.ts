@@ -56,11 +56,20 @@ const stageTimers = new Map<string, TimerHandle>();
 
 let potParamsOverride: { margin: number; min: number; k?: number } | null = null;
 
-// Только для tests/balance: переопределяет margin/min котла и коэффициент k
-// при √N для симуляций (null = константы из shared). В продакшн-пути не вызывается.
+// Только для tests/balance; в продакшн-пути не вызывается, защищён PARTY_GAME_SIM=1.
+// Переопределяет margin/min котла и коэффициент k при √N для симуляций
+// (null = сброс к константам из shared, разрешён всегда).
 export function setPotParamsForSim(
   params: { margin: number; min: number; k?: number } | null,
 ): void {
+  if (
+    params !== null &&
+    (process.env.NODE_ENV === 'production' || process.env.PARTY_GAME_SIM !== '1')
+  ) {
+    throw new Error(
+      'setPotParamsForSim: только для tests/balance (нужен PARTY_GAME_SIM=1, в production запрещён)',
+    );
+  }
   potParamsOverride = params;
 }
 
@@ -94,16 +103,20 @@ export function calculateAdaptiveLimit(players: readonly Player[]): number {
   );
 }
 
-// Чистая функция снимка (без часов и случайности): L0 = 85·√N + gap/2,
+// Чистая функция снимка (без часов и случайности): L0 = POT_LIMIT_SQRT_COEFF·√N + gap/2,
 // S = Σ эффективных объявлений (не подавшим — справедливая доля floor(L0/N),
 // double_request удваивает поданное объявление, но не дефолт),
 // pot = clamp(floor((1+margin)·S), min, L0). Порядок суммирования — порядок
 // entries (room.players). Если min > L0 — котёл = L0.
+// Необязательный params — только для tests/balance; рантайм вызывает без params.
+// potParamsOverride может быть выставлен лишь через setPotParamsForSim под
+// PARTY_GAME_SIM=1 (в production недоступен).
 export function calculatePot(
   snapshot: readonly PotEntry[],
   params?: { margin: number; min: number; k?: number },
 ): PotCalculation {
-  const { margin, min } = params ?? { margin: TRAGEDY_POT_MARGIN, min: TRAGEDY_POT_MIN };
+  const { margin, min } =
+    params ?? potParamsOverride ?? { margin: TRAGEDY_POT_MARGIN, min: TRAGEDY_POT_MIN };
   const limit = adaptiveLimitFromInsights(snapshot.map((e) => e.insights), params?.k);
   const fairShare = snapshot.length > 0 ? Math.floor(limit / snapshot.length) : 0;
   const listed: TragedyDeclaration[] = [];
@@ -315,7 +328,7 @@ function beginRevealStage(code: string): void {
       hasDoubleRequest: p.artifact === 'double_request',
       declaration: roomDeclarations.get(p.id) ?? null,
     }));
-  const snapshot = calculatePot(entries, potParamsOverride ?? undefined);
+  const snapshot = calculatePot(entries);
   potSnapshots.set(code, snapshot);
   const now = getClock().now();
   stageTimers.set(code, getClock().setTimer(code, () => beginRequestStage(code), TRAGEDY_POT_REVEAL_DURATION_MS));
