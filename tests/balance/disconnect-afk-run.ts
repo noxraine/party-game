@@ -7,13 +7,13 @@
 // настоящие server/games), setFlow('match'), 5 opening'ов × 200 сидов BASE_SEED…,
 // боты с позицией aware, стратегии из ./strategies с ctx котла (один rng на
 // игрока: сначала объявление, потом запрос). Продакшн-константы из
-// @party-game/shared (τ=0.75, P_min=100, k=85) — без setPotParamsForSim.
+// @party-game/shared (τ=0.5, P_min=100, k=110) — без setPotParamsForSim.
 // Группы: sampled N=4/6/8 по 1000 матчей, пулы pool8/pool9 (те же сиды и
 // составы, что в sweep, ради сравнимости).
 //
 // Профили (один выпавший на матч, детерминированно по сиду):
-//   none             — никто не выпадает; регрессия к эталонам t52u
-//                      52.2/59.8/71.9 % (pool9) по правилу t39u (эталон в 95% ДИ);
+//   none             — никто не выпадает; регрессия к эталонам t58u
+//                      42.5/48.3/61.9 % (pool9) по правилу t39u (эталон в 95% ДИ);
 //   afk1             — случайный игрок объявляет, но не подаёт запрос (подключён);
 //   drop-after-lock  — случайный отключается после фиксации снимка (стадия request),
 //                      запрос не подаёт (R2: дефолт = объявление);
@@ -108,8 +108,9 @@ type Profile = (typeof PROFILES)[number];
 const SAMPLED_NS = [4, 6, 8] as const;
 const SEED_COUNT = 200;
 
-// Эталоны владельца t52u (pool9, продакшн-константы), правило t39u.
-const T52U_REFS: Record<number, number> = { 4: 0.522, 6: 0.598, 8: 0.719 };
+// Эталоны владельца t58u (pool9, продакшн-константы k=110/τ=0.5), правило t39u.
+// Те же значения, что T58U_REFS в pot-margin-sweep-run.ts.
+const T58U_REFS: Record<number, number> = { 4: 0.425, 6: 0.483, 8: 0.619 };
 
 function waldCi95(share: number, n: number): [number, number] {
   const half = 1.96 * Math.sqrt((share * (1 - share)) / n);
@@ -572,10 +573,10 @@ function main(): void {
     }
   }
 
-  // Регрессия none к эталонам t52u (pool9): эталон в 95% ДИ Вальда (n=1000).
+  // Регрессия none к эталонам t58u (pool9): эталон в 95% ДИ Вальда (n=1000).
   const regressionRows = SAMPLED_NS.map((n) => {
     const s = rows.find((x) => x.pool === 'pool9' && x.group === groupKey(n) && x.profile === 'none')!;
-    const ref = T52U_REFS[n];
+    const ref = T58U_REFS[n];
     return { n, ref, explodeRate: s.explodeRate, ci95: s.ci95, ok: ref >= s.ci95[0] && ref <= s.ci95[1] };
   });
   const regressionOk = regressionRows.every((r) => r.ok);
@@ -611,7 +612,7 @@ function main(): void {
     pools: POOLS.map((p) => ({ id: p.id, types: p.types })),
     profiles: [...PROFILES],
     profileNotes: {
-      none: 'никто не выпадает; регрессия эталонов t52u',
+      none: 'никто не выпадает; регрессия эталонов t58u',
       afk1: 'случайный (по сиду) подключён, объявляет, не подаёт запрос',
       'drop-after-lock': 'случайный отключается после фиксации снимка, до запроса (R2)',
       'drop-before-lock': 'случайный объявляет и отключается до фиксации снимка, вне снимка (R3)',
@@ -622,7 +623,7 @@ function main(): void {
     oldBehavior: 'пересчёт неподавший=0 по тем же запросам; тай-брейк восстановлением ГПСЧ до resolve (git 199a3f0)',
     control: { drawChecks, drawMismatches, ok: drawMismatches === 0, ruleFailures },
     approvedRegression: {
-      decision: 't52u',
+      decision: 't58u',
       pool: 'pool9',
       profile: 'none',
       rule: 't39u: эталон в 95% ДИ Вальда фактической доли (n=1000)',
@@ -666,7 +667,7 @@ function main(): void {
     }
   }
 
-  console.log('\n=== Регрессия t52u: профиль none (pool9, продакшн-константы τ=' + TRAGEDY_POT_MARGIN + ', P_min=' + TRAGEDY_POT_MIN + ') ===');
+  console.log('\n=== Регрессия t58u: профиль none (pool9, продакшн-константы k=' + POT_LIMIT_SQRT_COEFF + ', τ=' + TRAGEDY_POT_MARGIN + ', P_min=' + TRAGEDY_POT_MIN + ') ===');
   for (const r of regressionRows) {
     console.log(
       `  N=${r.n}: факт ${pct(r.explodeRate)} ДИ [${pct(r.ci95[0])}, ${pct(r.ci95[1])}] эталон ${pct(r.ref)} → ${r.ok ? 'ok' : 'MISMATCH'}`,
@@ -675,7 +676,7 @@ function main(): void {
   console.log(`\nControl: ${drawChecks} draw-checks, ${drawMismatches} mismatches; ruleFailures=${ruleFailures}`);
   console.log(`Artifacts: ${OUT_DIR}/disconnect-afk.{csv,json} (${rows.length} rows, ${Date.now() - t0}ms)`);
   if (!regressionOk) {
-    console.error('DISCONNECT AFK REGRESSION FAILED (t52u): профиль none не попал в эталоны 52.2/59.8/71.9 (pool9)');
+    console.error('DISCONNECT AFK REGRESSION FAILED (t58u): профиль none не попал в эталоны 42.5/48.3/61.9 (pool9)');
     process.exit(1);
   }
   console.log('DISCONNECT AFK RUN DONE');
