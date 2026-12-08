@@ -30,6 +30,10 @@ export interface FinalePlayer {
   readonly capital: number;
   readonly request: number;
   readonly effectiveRequest: number;
+  // R2: запрос не подан, в resolve подставлено объявление снимка (или доля).
+  readonly defaulted?: boolean;
+  // R3: вне снимка и без явного запроса — не кандидат победы и не жертва енота.
+  readonly excluded?: boolean;
 }
 
 // Участник снимка declare → reveal: только подключённые в момент фиксации,
@@ -145,15 +149,18 @@ export function determineWinner(
   totalRequests: number,
   pot: number,
 ): string | null {
-  if (players.length === 0) return null;
+  // R4: кандидаты — подавшие запрос ∪ участники снимка; вне-снимочные нули
+  // R3 (excluded) не участвуют ни в одной ветке, включая щит.
+  const eligible = players.filter((p) => !p.excluded);
+  if (eligible.length === 0) return null;
   // Все промолчали (сумма запросов 0) — котёл взрывается, победителя нет.
   if (totalRequests === 0) return null;
   if (totalRequests <= pot) {
-    const maxCapital = Math.max(...players.map((p) => p.capital));
-    return pickRandom(code, players.filter((p) => p.capital === maxCapital)).id;
+    const maxCapital = Math.max(...eligible.map((p) => p.capital));
+    return pickRandom(code, eligible.filter((p) => p.capital === maxCapital)).id;
   }
-  const shielded = players.filter((p) => p.artifact === 'shield_chaos');
-  const candidates = shielded.length > 0 ? shielded : players;
+  const shielded = eligible.filter((p) => p.artifact === 'shield_chaos');
+  const candidates = shielded.length > 0 ? shielded : eligible;
   const minRequest = Math.min(...candidates.map((p) => p.effectiveRequest));
   return pickRandom(code, candidates.filter((p) => p.effectiveRequest === minRequest)).id;
 }
@@ -473,16 +480,32 @@ function resolve(code: string): void {
   clearTimer(code);
 
   const roomRequests = requests.get(code) ?? new Map<string, number>();
+  const snapshotById = new Map(snapshot.declarations.map((d) => [d.playerId, d]));
+  // Дефолты вычисляются только здесь (R6): в карты requests/declarations при
+  // отключении ничего не пишется. R1: явный запрос приоритетнее дефолта.
+  // R2: неподавшему в снимке — его объявление (дефолтное — справедливая доля),
+  // effective = его слагаемое в S: ×2 только за поданное объявление.
+  // R3: вне снимка и без запроса — 0/0 и excluded (вне победы и енота).
   const finalePlayers: FinalePlayer[] = room.players.map((p) => {
-    const request = roomRequests.get(p.id) ?? 0;
-    return {
+    const base = {
       id: p.id,
       artifact: p.artifact,
       insights: p.insights,
       capital: p.insights,
-      request,
-      effectiveRequest: p.artifact === 'double_request' ? request * 2 : request,
     };
+    const explicit = roomRequests.get(p.id);
+    if (explicit !== undefined) {
+      return {
+        ...base,
+        request: explicit,
+        effectiveRequest: p.artifact === 'double_request' ? explicit * 2 : explicit,
+      };
+    }
+    const entry = snapshotById.get(p.id);
+    if (!entry) return { ...base, request: 0, effectiveRequest: 0, excluded: true };
+    const effectiveRequest =
+      !entry.defaulted && p.artifact === 'double_request' ? entry.share * 2 : entry.share;
+    return { ...base, request: entry.share, effectiveRequest, defaulted: true };
   });
 
   // Сравнение с котлом из снимка (строгое >: равенство безопасно), лимит L0
@@ -493,11 +516,13 @@ function resolve(code: string): void {
   const winnerId = determineWinner(code, finalePlayers, totalRequests, pot);
 
   // Агрегат без имён: сырые запросы против сырых объявлений снимка
-  // (для defaulted — против подставленной справедливой доли).
+  // (для defaulted — против подставленной справедливой доли). Дефолтный
+  // запрос R2 равен своей доле, поэтому его вклад всегда 0 (R5).
+  const requestById = new Map(finalePlayers.map((p) => [p.id, p.request]));
   let overDeclaredCount = 0;
   let overDeclaredTotal = 0;
   for (const declaration of snapshot.declarations) {
-    const request = roomRequests.get(declaration.playerId) ?? 0;
+    const request = requestById.get(declaration.playerId) ?? 0;
     if (request > declaration.share) {
       overDeclaredCount += 1;
       overDeclaredTotal += request - declaration.share;
@@ -508,9 +533,11 @@ function resolve(code: string): void {
   const insightDelta = new Map<string, number>();
   const raccoonHolders = finalePlayers.filter((p) => p.artifact === 'raccoon_legacy');
   if (raccoonHolders.length > 0 && finalePlayers.length > 1) {
+    // R7: жертва — только среди кандидатов R4, вне-снимочные нули защищены.
+    const eligible = finalePlayers.filter((p) => !p.excluded);
     const loser = exploded
-      ? [...finalePlayers].sort((a, b) => b.effectiveRequest - a.effectiveRequest)[0]
-      : [...finalePlayers]
+      ? [...eligible].sort((a, b) => b.effectiveRequest - a.effectiveRequest)[0]
+      : [...eligible]
           .filter((p) => p.id !== winnerId)
           .sort((a, b) => a.capital - b.capital)[0];
     if (loser) {
@@ -534,6 +561,7 @@ function resolve(code: string): void {
     playerId: p.id,
     request: p.request,
     effective: p.effectiveRequest,
+    ...(p.defaulted ? { defaulted: true } : {}),
   }));
 
   updateRoom(code, (r) => ({

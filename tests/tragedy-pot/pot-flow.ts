@@ -3,7 +3,9 @@
 // досрочный переход) → reveal ~12с (все видят объявления и pot по формуле) →
 // request → results (сумма = floor(pot) ≤ pot, без взрыва, победитель — макс. капитал).
 // Сценарий B: один не подаёт объявление (defaulted), полный таймер declare;
-// после фиксации один отключается → pot не меняется, его запрос 0, взрыв.
+// после фиксации он отключается → pot не меняется; R2 (t56u): его запрос в
+// results = честная доля (defaulted:true), взрыв, победа — по общим правилам
+// (мин. выраженный effectiveRequest у подключённого, не «бесплатный 0»).
 // Ожидания формул собираются из констант @party-game/shared (не хардкодим).
 // Запуск: node orchestration/lib/check.mjs tests/tragedy-pot/pot-flow.ts
 import {
@@ -424,9 +426,16 @@ async function scenarioDefaultAndDrop(): Promise<void> {
     }
     console.log(`ok: ${label} — отключение после фиксации не изменило pot (${pot})`);
 
-    // Запросы подключённых: сумма floor(pot)+1 → взрыв; отключённый не подаёт (0).
+    // R2 (t56u): отключённый не подаёт запрос → в resolve его request = честная
+    // доля fair (defaulted), effective = fair. Запросы подключённых добираем так,
+    // чтобы сумма effective = floor(pot)+1 → взрыв. Анна (p0) явно запросит 0
+    // (легальная скромность) → мин. выраженный effectiveRequest у неё, не у
+    // отключённого: победа только по общим правилам, «бесплатный 0» исчез.
     const explodeTotal = Math.floor(pot) + 1;
-    const requests = splitTotal(explodeTotal, [0, 1, 2], N);
+    const connectedTotal = explodeTotal - fair;
+    if (connectedTotal < 0) die(`FAIL: ${label} fair ${fair} > explodeTotal ${explodeTotal} (тестовый баг)`);
+    const rest = splitTotal(connectedTotal, [1, 2], N);
+    const requests = [0, rest[1], rest[2], 0]; // p3 не подаёт (отключён, дефолт fair)
     if (requests.some((q) => q > 100)) die(`FAIL: ${label} раскладка запросов > 100 (тестовый баг)`);
     for (let i = 0; i < N - 1; i++) {
       const ack = await emit(sockets[i + 1], 'tragedy:request', { share: requests[i] });
@@ -435,7 +444,8 @@ async function scenarioDefaultAndDrop(): Promise<void> {
     const alive = viewers.filter((v) => v !== players[3]);
     await waitStage(alive, 'results', 45_000, `${label}: results после досрочного запроса`);
 
-    const rawMap = new Map(playerIds.map((id, i) => [id, requests[i]]));
+    // Сырые запросы для overDeclared: у отключённого request = fair (R2).
+    const rawMap = new Map(playerIds.map((id, i) => [id, i === N - 1 ? fair : requests[i]]));
     const over = overAggregate(host.state!.game.tragedy!.declarations, rawMap);
     for (const v of alive) {
       const t = v.state!.game.tragedy!;
@@ -444,19 +454,19 @@ async function scenarioDefaultAndDrop(): Promise<void> {
         die(`FAIL: ${v.name} totalRequests=${t.totalRequests} exploded=${t.exploded} (ожидалось ${explodeTotal}/true)`);
       }
       const dropped = t.requests!.find((x) => x.playerId === playerIds[3])!;
-      if (dropped.request !== 0 || dropped.effective !== 0) {
-        die(`FAIL: ${v.name} запрос отключённого ${dropped.request}/${dropped.effective} != 0/0`);
+      if (dropped.request !== fair || dropped.effective !== fair || dropped.defaulted !== true) {
+        die(`FAIL: ${v.name} запрос отключённого ${dropped.request}/${dropped.effective}/defaulted=${dropped.defaulted} != ${fair}/${fair}/true (R2)`);
       }
-      // Правило победителя при взрыве — мин. effectiveRequest по всем участникам
-      // снимка запросов; у отключённого 0 → минимум у него.
-      if (t.winnerId !== playerIds[3]) {
-        die(`FAIL: ${v.name} winnerId ${t.winnerId} != ${playerIds[3]} (мин. effectiveRequest 0 у отключённого)`);
+      // Победа по общим правилам: мин. effectiveRequest среди кандидатов.
+      // Явный 0 Анны (0) < дефолт отключённого (fair) → победитель Анна, не он.
+      if (t.winnerId !== playerIds[0]) {
+        die(`FAIL: ${v.name} winnerId ${t.winnerId} != ${playerIds[0]} (мин. выраженный effectiveRequest 0 у Анны, R2/R4)`);
       }
       if (t.overDeclaredCount !== over.count || t.overDeclaredTotal !== over.total) {
         die(`FAIL: ${v.name} overDeclared ${t.overDeclaredCount}/${t.overDeclaredTotal} != ${over.count}/${over.total}`);
       }
     }
-    console.log(`ok: ${label} — results: pot не изменился, запрос отключённого 0, взрыв при ${explodeTotal} > pot, overDeclared ${over.count}/${over.total}`);
+    console.log(`ok: ${label} — results: pot не изменился, запрос отключённого = доля ${fair} (defaulted), взрыв при ${explodeTotal} > pot, победитель ${NAMES[0]} (явный 0), overDeclared ${over.count}/${over.total}`);
     hostSocket.emit('room:leave');
     await wait(200);
     console.log(`${label} PASSED`);

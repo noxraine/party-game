@@ -435,22 +435,31 @@ function flowCases(): void {
     }
   }
 
-  // Отключился после фиксации → pot не меняется, его запрос 0.
+  // Отключился после фиксации → pot не меняется; R2 (t56u): запрос = его
+  // объявление (defaulted), дефолт входит в сумму запросов.
   {
     const r = declareRoom(4, flat4);
     try {
-      [10, 20, 30, 40].forEach((v, i) => ok(submitDeclaration(r.code, r.ids[i], v), 'declare'));
+      const shares = [10, 20, 30, 40];
+      shares.forEach((v, i) => ok(submitDeclaration(r.code, r.ids[i], v), 'declare'));
       waitRequest(r.code);
       const fixedPot = room(r.code).game.tragedy!.pot!;
       setConnected(r.code, r.ids[3], false);
-      // Сумма запросов троих подключённых == pot (раскладка из pot, не хардкод).
-      splitShares(fixedPot, 3).forEach((v, i) => ok(submitRequest(r.code, r.ids[i], v), 'request'));
+      // Сумма effective == pot: дефолт отключённого (40) + раскладка остатка
+      // по троим подключённым (из pot, не хардкод).
+      splitShares(fixedPot - shares[3], 3).forEach((v, i) => ok(submitRequest(r.code, r.ids[i], v), 'request'));
       waitResults(r.code);
       const t = room(r.code).game.tragedy!;
       check(t.pot === fixedPot, `flow: отключение после фиксации не меняет pot (${fixedPot})`);
       const d3 = t.requests!.find((q) => q.playerId === r.ids[3])!;
-      check(d3.request === 0 && d3.effective === 0, 'flow: запрос отключённого после фиксации = 0');
-      check(t.totalRequests === fixedPot && t.exploded === false, 'flow: сумма без отключённого == pot');
+      check(
+        d3.request === shares[3] && d3.effective === shares[3] && d3.defaulted === true,
+        `flow: R2 запрос отключённого = объявление ${shares[3]}, defaulted=true`,
+      );
+      check(
+        t.totalRequests === fixedPot && t.exploded === false,
+        'flow: сумма с дефолтом отключённого == pot → без взрыва',
+      );
     } finally {
       destroySimRoom(r.code);
     }
