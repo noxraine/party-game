@@ -5,7 +5,7 @@ import {
   ARTIFACTS,
   PLAYER_NAME_MAX_LENGTH,
   ROOM_CODE_LENGTH,
-  TRAGEDY_POT_MARGIN,
+  potParamsForN,
 } from '@party-game/shared';
 import { socket } from './lib/socket';
 import { useRoomSync } from './lib/sync';
@@ -1049,7 +1049,8 @@ function DeclareScreen({
           Какую долю ты объявишь? 📣
         </h1>
         <p className="mt-2 text-sm font-semibold text-cream/70">
-          Котёл = сумма объявлений + запас {Math.round(TRAGEDY_POT_MARGIN * 100)}%
+          Котёл = сумма объявлений + запас{' '}
+          {Math.round(potParamsForN(room.game.tragedy?.totalPlayers ?? 0).margin * 100)}%
         </p>
         <p
           className={`mt-3 font-display text-4xl font-black ${
