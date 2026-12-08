@@ -14,6 +14,7 @@ import {
   POT_LIMIT_GAP_FACTOR,
   POT_LIMIT_PER_PLAYER,
   POT_LIMIT_SQRT_COEFF,
+  potParamsForN,
   PROFIT_POOL,
   RACCOON_SHARE_PERCENT,
   TRAGEDY_DECLARE_DURATION_MS,
@@ -94,6 +95,17 @@ assert(
   'пул бокса: ровно 5 предметов, double_request выведен',
 );
 
+// ===== Таблица параметров котла по N (t70u, инфраструктура): числа пока прежние =====
+for (let n = 2; n <= 10; n++) {
+  const p = potParamsForN(n);
+  assert(p.k === 110 && p.margin === 0.5, `potParamsForN(${n}) = 110/0.5`);
+}
+assert(
+  JSON.stringify(potParamsForN(1)) === JSON.stringify(potParamsForN(2)) &&
+    JSON.stringify(potParamsForN(11)) === JSON.stringify(potParamsForN(10)),
+  'potParamsForN: N≤1 → запись N=2, N>10 → запись N=10',
+);
+
 // ===== Фокальные: ничья 2–2 структурно отделена, платит как большинство =====
 {
   const r = makeRoom(101, 4);
@@ -167,10 +179,10 @@ assert(
   assert(getRoom(r.code).game.phase === 'profit_voting', 'голосование началось');
   const beforeDisconnected = insightsOf(r.code, nextId);
   profit.submitVote(r.code, afterNextId, true);
-  profit.submitVote(r.code, d1, false);
+  profit.submitVote(r.code, d1, true);
   fire(r.code); // early vote → results
   const profitState = getRoom(r.code).game.profit;
-  assert(profitState.accepted === true && profitState.acceptCount === 1, '1 «за» из 2 участников — принято (порог 1/2)');
+  assert(profitState.accepted === true && profitState.acceptCount === 2, '2 «за» из 2 участников — принято (N=2: ультиматум, t70u)');
   assert(insightsOf(r.code, afterNextId) === 20 && insightsOf(r.code, d1) === 10, 'выплаты только подключённым участникам');
   assert(insightsOf(r.code, nextId) === beforeDisconnected, 'отключённому ничего не начислено');
   assert(participants.every((id) => players(r.code).find((p) => p.id === id).connected), 'участники подключены');
@@ -204,6 +216,26 @@ assert(
     profit.getDictatorId(r.code) === r.ids[secondIdx],
     'после сброса диктатор выбирается заново случайно, а не по указателю',
   );
+}
+
+// ===== N=2: ультиматум (t70u, предварительно) — 1 «за» из 2 отклоняется =====
+{
+  const r = makeRoom(121, 2);
+  profit.startRound(r.code);
+  const dict = profit.getDictatorId(r.code);
+  const other = r.ids.find((id) => id !== dict);
+  const ok = profit.submitProposal(r.code, dict, [
+    { playerId: dict, amount: 20 },
+    { playerId: other, amount: 10 },
+  ]);
+  assert(ok.ok, 'N=2: предложение диктатора зафиксировано');
+  fire(r.code); // proposal → voting
+  profit.submitVote(r.code, dict, true);
+  profit.submitVote(r.code, other, false);
+  fire(r.code); // early vote → results
+  const profitState = getRoom(r.code).game.profit;
+  assert(profitState.accepted === false && profitState.acceptCount === 1, 'N=2: 1 «за» из 2 — отклонено (ультиматум t70u)');
+  assert(insightsOf(r.code, dict) === 0 && insightsOf(r.code, other) === 0, 'N=2: отклонено — выплат нет');
 }
 
 // ===== Трагедия: явные запросы 0 → взрыв, победителя нет =====
@@ -669,15 +701,17 @@ assert(
   }));
   tragedy.startTragedy(r.code);
   fire(r.code); // position → declare
-  fire(r.code); // declare → reveal (молчание, дефолтные объявления 50)
+  fire(r.code); // declare → reveal (молчание, дефолтные объявления = справедливая доля)
   fire(r.code); // reveal → request
   assert(getRoom(r.code).game.tragedy.requestsCount === 0, 'R6: requestsCount считает только явные подачи');
   fire(r.code); // request → resolve (никто не подал)
   const t = getRoom(r.code).game.tragedy;
-  assert(t.totalRequests === 150 && t.exploded === false, 'R2/R5: дефолты 50×3 = S = 150 ≤ pot = L0, без взрыва');
+  // Банки 10/15/20: L0 = k·√3 + gap/2, доля floor(L0/3) (при k=110 — 65, не 50 эпохи k=85).
+  const fair = Math.floor((POT_LIMIT_SQRT_COEFF * Math.sqrt(3) + 10 / 2) / 3);
+  assert(t.totalRequests === fair * 3 && t.exploded === false, `R2/R5: дефолты ${fair}×3 = S = ${fair * 3} ≤ pot = L0, без взрыва`);
   assert(
-    t.requests.every((q) => q.request === 50 && q.effective === 50 && q.defaulted === true),
-    'R2: неподавшим подставлена справедливая доля 50, defaulted',
+    t.requests.every((q) => q.request === fair && q.effective === fair && q.defaulted === true),
+    `R2: неподавшим подставлена справедливая доля ${fair}, defaulted`,
   );
   assert(t.winnerId === r.ids[2], 'победитель — макс. капитал (банк 20), молчание не даёт бесплатный 0');
   assert(t.overDeclaredCount === 0 && t.overDeclaredTotal === 0, 'R5: дефолт не превышает свою долю');

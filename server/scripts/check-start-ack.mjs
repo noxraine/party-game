@@ -21,14 +21,14 @@ assert.equal(created.code, '910001');
 // (а) Старт без игроков: ok:false, фаза lobby, план не создан.
 const a = dispatch(host, 'game:start', undefined, transport);
 assert.equal(a.ok, false);
-assert.equal(a.error, 'Нужен хотя бы один подключённый игрок');
+assert.equal(a.error, 'Нужно минимум 2 игрока');
 assert.equal(getRoom('910001').game.phase, 'lobby');
 assert.equal(hasPlan('910001'), false, 'failed start must not create a plan');
 
 // game:next без игроков даёт ту же ошибку про игроков.
 const aNext = dispatch(host, 'game:next', undefined, transport);
 assert.equal(aNext.ok, false);
-assert.equal(aNext.error, 'Нужен хотя бы один подключённый игрок');
+assert.equal(aNext.error, 'Нужно минимум 2 игрока');
 assert.equal(getRoom('910001').game.phase, 'lobby');
 
 // Неудачный старт не потребляет ГПСЧ комнаты: последовательность после
@@ -43,11 +43,13 @@ const seqAfterFail = Array.from({ length: 20 }, () => roomRandom('910002'));
 const seqFresh = Array.from({ length: 20 }, () => roomRandom('910003'));
 assert.deepEqual(seqAfterFail, seqFresh, 'failed start must not consume room rng');
 
-// (б) После входа игрока тот же сид/комната стартует: ok:true, фаза сменилась,
-// вопрос совпадает с контрольной комнатой того же сида (сид не «съеден»).
+// (б) После входа двух игроков (MIN_PLAYERS=2) тот же сид/комната стартует:
+// ok:true, фаза сменилась, вопрос совпадает с контрольной комнатой того же сида.
 const player = { id: 'ack-player' };
 const joined = dispatch(player, 'room:join', { code: '910001', name: 'Игрок' }, transport);
 assert.equal(joined.ok, true);
+const player2 = { id: 'ack-player-2' };
+assert.equal(dispatch(player2, 'room:join', { code: '910001', name: 'Игрок 2' }, transport).ok, true);
 const b = dispatch(host, 'game:start', undefined, transport);
 assert.equal(b.ok, true, 'start after join must succeed');
 assert.equal(getRoom('910001').game.phase, 'act1_focal');
@@ -59,6 +61,7 @@ dispatch(hostCtrl, 'room:create', { duration: 20 }, transport, {
 });
 const ctrlPlayer = { id: 'ack-ctrl-player' };
 dispatch(ctrlPlayer, 'room:join', { code: '910004', name: 'Игрок' }, transport);
+dispatch({ id: 'ack-ctrl-player-2' }, 'room:join', { code: '910004', name: 'Игрок 2' }, transport);
 assert.equal(dispatch(hostCtrl, 'game:start', undefined, transport).ok, true);
 assert.equal(
   getRoom('910001').game.focal.questionId,

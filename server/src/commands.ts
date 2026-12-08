@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Ack, ClientToServerEvents } from '@party-game/shared';
+import { MIN_PLAYERS } from '@party-game/shared';
 import {
   closeRoom,
   createRoom,
@@ -420,7 +421,7 @@ function dispatchValidated(
         return { ok: false, error: 'Сейчас нельзя начать игру' };
       }
       if (!match.startMatch(roomCode)) {
-        return { ok: false, error: 'Нужен хотя бы один подключённый игрок' };
+        return { ok: false, error: `Нужно минимум ${MIN_PLAYERS} игрока` };
       }
       return { ok: true };
     }
@@ -434,7 +435,7 @@ function dispatchValidated(
         return { ok: false, error: 'Сейчас нельзя начать следующий раунд' };
       }
       if (!match.startMatch(roomCode)) {
-        return { ok: false, error: 'Нужен хотя бы один подключённый игрок' };
+        return { ok: false, error: `Нужно минимум ${MIN_PLAYERS} игрока` };
       }
       return { ok: true };
     }

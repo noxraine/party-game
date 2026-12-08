@@ -12,7 +12,8 @@ import {
   setTimerPhaseProvider,
 } from './runtime';
 
-const PLAYER_EMOJI = ['🦊', '🐸', '🦉', '🐝', '🦝', '🐢', '🦔', '🐙'];
+// Первые 8 не менять: порядок зашит в старые replay-записи.
+const PLAYER_EMOJI = ['🦊', '🐸', '🦉', '🐝', '🦝', '🐢', '🦔', '🐙', '🐼', '🦁'];
 
 const rooms = new Map<string, Room>();
 const roomSeeds = new Map<string, number>();

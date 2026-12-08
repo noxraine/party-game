@@ -1,4 +1,5 @@
 import type { Room } from '@party-game/shared';
+import { MIN_PLAYERS } from '@party-game/shared';
 import { getRoom } from '../src/rooms';
 import { selectRounds, type MiniGameId } from './rotation';
 import * as focal from './focal-points';
@@ -23,8 +24,9 @@ export function startMatch(code: string): Room | undefined {
   if (!room) return;
   if (room.game.phase !== 'lobby' && room.game.phase !== 'intermission') return;
   // До selectRounds: неудачная попытка не должна потреблять ГПСЧ комнаты.
-  if (!room.players.some((p) => p.connected)) return;
-  const rounds = selectRounds(code, room.duration, []);
+  const connectedCount = room.players.filter((p) => p.connected).length;
+  if (connectedCount < MIN_PLAYERS) return;
+  const rounds = selectRounds(code, room.duration, [], connectedCount);
   plans.set(code, { rounds, index: 0 });
   const before = room.game.phase;
   startGame(code, rounds[0]);
