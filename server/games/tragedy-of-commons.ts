@@ -54,11 +54,13 @@ const potSnapshots = new Map<string, PotCalculation>();
 const peekUsed = new Set<string>();
 const stageTimers = new Map<string, TimerHandle>();
 
-let potParamsOverride: { margin: number; min: number } | null = null;
+let potParamsOverride: { margin: number; min: number; k?: number } | null = null;
 
-// Только для tests/balance: переопределяет margin/min котла для симуляций
-// (null = константы из shared). В продакшн-пути не вызывается.
-export function setPotParamsForSim(params: { margin: number; min: number } | null): void {
+// Только для tests/balance: переопределяет margin/min котла и коэффициент k
+// при √N для симуляций (null = константы из shared). В продакшн-пути не вызывается.
+export function setPotParamsForSim(
+  params: { margin: number; min: number; k?: number } | null,
+): void {
   potParamsOverride = params;
 }
 
@@ -76,11 +78,12 @@ export function cleanupRoom(code: string): void {
   peekUsed.delete(code);
 }
 
-function adaptiveLimitFromInsights(insights: readonly number[]): number {
+function adaptiveLimitFromInsights(insights: readonly number[], k?: number): number {
   if (insights.length === 0) return 0;
   const gap = Math.max(...insights) - Math.min(...insights);
+  const coeff = k ?? potParamsOverride?.k ?? POT_LIMIT_SQRT_COEFF;
   return (
-    POT_LIMIT_SQRT_COEFF * Math.sqrt(insights.length) +
+    coeff * Math.sqrt(insights.length) +
     gap * POT_LIMIT_GAP_FACTOR
   );
 }
@@ -98,10 +101,10 @@ export function calculateAdaptiveLimit(players: readonly Player[]): number {
 // entries (room.players). Если min > L0 — котёл = L0.
 export function calculatePot(
   snapshot: readonly PotEntry[],
-  params?: { margin: number; min: number },
+  params?: { margin: number; min: number; k?: number },
 ): PotCalculation {
   const { margin, min } = params ?? { margin: TRAGEDY_POT_MARGIN, min: TRAGEDY_POT_MIN };
-  const limit = adaptiveLimitFromInsights(snapshot.map((e) => e.insights));
+  const limit = adaptiveLimitFromInsights(snapshot.map((e) => e.insights), params?.k);
   const fairShare = snapshot.length > 0 ? Math.floor(limit / snapshot.length) : 0;
   const listed: TragedyDeclaration[] = [];
   let sum = 0;
