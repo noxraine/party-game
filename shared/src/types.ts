@@ -322,10 +322,10 @@ export const TRAGEDY_POT_MIN = 100;
 export const TRAGEDY_POT_REVEAL_DURATION_MS = 12_000;
 
 // Таблица параметров котла по числу подключённых N (инфраструктура t70u).
-// Пока все значения прежние: k=110, margin=0.5 (t58u); подбор будет позже.
-// предварительно, t70u, на утверждение владельца
+// N=3..9: k=110, margin=0.5 (t58u).
+// откат: вернуть записи 2 и 10 к { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN }
 export const TRAGEDY_POT_PARAMS_BY_N: Readonly<Record<number, { k: number; margin: number }>> = {
-  2: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  2: { k: POT_LIMIT_SQRT_COEFF, margin: 0.3 }, // предварительно, t70u, на утверждение владельца: τ 0.5→0.3 (взрывы 11%→23%), отчёт 2026-12-08-players-2-10 §4.1
   3: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
   4: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
   5: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
@@ -333,7 +333,7 @@ export const TRAGEDY_POT_PARAMS_BY_N: Readonly<Record<number, { k: number; margi
   7: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
   8: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
   9: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
-  10: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  10: { k: 120, margin: 0.4 }, // предварительно, t70u, на утверждение владельца: было 110/0.5 (cap 52%), отчёт §4.4
 };
 
 // N вне 2..10 прижимается к ближайшему краю: N≤1 → запись N=2, N>10 → N=10.
