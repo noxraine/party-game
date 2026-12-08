@@ -5,7 +5,6 @@ allowed_paths:
   - server/src/**
   - server/games/**
   - server/scripts/**
-  - shared/src/**
 allow_shared: true
 allow_balance: true
 checks:
