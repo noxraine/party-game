@@ -112,7 +112,7 @@ export function studyAuction(): StudyResult {
                 goldVeinViolations.push(`seed=${seed} ${boxArtifact}: капитал ${opened.players[wi].insights} != ${expectedCapital}`);
               }
               if (boxArtifact === 'gold_vein') goldVeinWins++;
-              // Взрыв: все запросы 100, сумма заведомо выше лимита (≤ 85·√N + gap/2).
+              // Взрыв: все запросы 100, сумма заведомо выше лимита (≤ k·√N + gap/2).
               waitTragedyDeclare(r.code);
               r.ids.forEach((id) => {
                 const res = submitDeclaration(r.code, id, 100);
@@ -258,7 +258,7 @@ export function studyPotLimit(): StudyResult {
   }
   addThreshold(thresholds, 'formula-from-constants', 'code', formulaMismatches.length === 0,
     formulaMismatches.length === 0
-      ? `лимит = SQRT_COEFF*√N + gap*GAP_FACTOR (${POT_LIMIT_SQRT_COEFF}/${POT_LIMIT_GAP_FACTOR} → 85·√N + gap/2) по подключённым, пустой список → 0, не зависит от сдвига банков; отключённый с банком 1000 не двигает N и gap`
+      ? `лимит = SQRT_COEFF*√N + gap*GAP_FACTOR (${POT_LIMIT_SQRT_COEFF}/${POT_LIMIT_GAP_FACTOR} → ${POT_LIMIT_SQRT_COEFF}·√N + gap/2) по подключённым, пустой список → 0, не зависит от сдвига банков; отключённый с банком 1000 не двигает N и gap`
       : formulaMismatches.slice(0, 5).join('; '));
 
   // Границы взрыва через настоящий resolve: с t40u исход сравнивается с
@@ -272,18 +272,36 @@ export function studyPotLimit(): StudyResult {
     const sum = declarations.reduce((s, v) => s + v, 0);
     return Math.min(limit, Math.max(TRAGEDY_POT_MIN, Math.floor((1 + TRAGEDY_POT_MARGIN) * sum)));
   }
+  // Границы собираются из констант shared (k/τ/MIN), не хардкодятся:
+  // floor(L0) не взрывает, floor(L0)+1 взрывает; раскладка по игрокам ≤ 100.
+  const limitOf = (insights: number[]): number => {
+    const gap = Math.max(...insights) - Math.min(...insights);
+    return POT_LIMIT_SQRT_COEFF * Math.sqrt(insights.length) + gap * POT_LIMIT_GAP_FACTOR;
+  };
+  const splitShares = (total: number, n: number): number[] => {
+    const base = Math.floor(total / n);
+    return Array.from({ length: n }, (_, i) => base + (i < total - base * n ? 1 : 0));
+  };
+  const flat8 = Array(8).fill(10) as number[];
+  const flat4 = Array(4).fill(10) as number[];
+  const gap5 = [15, 10, 10, 10];
+  const l8 = limitOf(flat8);
+  const l4 = limitOf(flat4);
+  const l4gap5 = limitOf(gap5);
+  const minSplit = splitShares(TRAGEDY_POT_MIN, 4);
+  const minPlusOne = splitShares(TRAGEDY_POT_MIN + 1, 4);
   const boundaryCases: { n: number; insights: number[]; declarations?: number[]; requests: number[]; exploded: boolean; label: string }[] = [
-    { n: 8, insights: Array(8).fill(10), requests: Array(8).fill(30), exploded: false, label: '8×30 total 240 < pot=L0 85√8≈240.416 (S насыщает котёл)' },
-    { n: 8, insights: Array(8).fill(10), requests: [31, 30, 30, 30, 30, 30, 30, 30], exploded: true, label: 'total 241 > pot=L0 85√8≈240.416' },
-    { n: 4, insights: Array(4).fill(10), requests: [43, 43, 42, 42], exploded: false, label: 'total 170 == pot=L0 85√4=170' },
-    { n: 4, insights: Array(4).fill(10), requests: [43, 43, 43, 42], exploded: true, label: 'total 171 > pot=L0 170' },
-    { n: 4, insights: [15, 10, 10, 10], requests: [100, 72, 0, 0], exploded: false, label: 'gap5 total 172 ≤ pot=L0 172.5' },
-    { n: 4, insights: [15, 10, 10, 10], requests: [100, 73, 0, 0], exploded: true, label: 'gap5 total 173 > pot=L0 172.5' },
-    { n: 4, insights: Array(4).fill(10), requests: Array(4).fill(0), exploded: true, label: 'нулевая сумма запросов (pot=MIN)' },
-    { n: 4, insights: Array(4).fill(10), declarations: Array(4).fill(10), requests: Array(4).fill(25), exploded: false, label: 'S=40 → pot=MIN=100 < L0 170: total 100 == pot не взрывает' },
-    { n: 4, insights: Array(4).fill(10), declarations: Array(4).fill(10), requests: [26, 25, 25, 25], exploded: true, label: 'pot=100 < L0: total 101 > pot взрывает, хотя total < L0' },
-    { n: 4, insights: Array(4).fill(10), declarations: Array(4).fill(0), requests: [50, 50, 0, 0], exploded: false, label: 'объявления 0 → pot=MIN=100: total 100 == pot не взрывает' },
-    { n: 4, insights: Array(4).fill(10), declarations: Array(4).fill(0), requests: [51, 50, 0, 0], exploded: true, label: 'объявления 0 → pot=100: total 101 > pot взрывает' },
+    { n: 8, insights: flat8, requests: splitShares(Math.floor(l8), 8), exploded: false, label: `total ${Math.floor(l8)} ≤ pot=L0 ${POT_LIMIT_SQRT_COEFF}√8≈${l8.toFixed(3)} (S насыщает котёл)` },
+    { n: 8, insights: flat8, requests: splitShares(Math.floor(l8) + 1, 8), exploded: true, label: `total ${Math.floor(l8) + 1} > pot=L0 ${POT_LIMIT_SQRT_COEFF}√8≈${l8.toFixed(3)}` },
+    { n: 4, insights: flat4, requests: splitShares(l4, 4), exploded: false, label: `total ${l4} == pot=L0 ${POT_LIMIT_SQRT_COEFF}√4=${l4}` },
+    { n: 4, insights: flat4, requests: splitShares(l4 + 1, 4), exploded: true, label: `total ${l4 + 1} > pot=L0 ${l4}` },
+    { n: 4, insights: gap5, requests: splitShares(Math.floor(l4gap5), 4), exploded: false, label: `gap5 total ${Math.floor(l4gap5)} ≤ pot=L0 ${l4gap5}` },
+    { n: 4, insights: gap5, requests: splitShares(Math.floor(l4gap5) + 1, 4), exploded: true, label: `gap5 total ${Math.floor(l4gap5) + 1} > pot=L0 ${l4gap5}` },
+    { n: 4, insights: flat4, requests: Array(4).fill(0), exploded: true, label: 'нулевая сумма запросов (pot=MIN)' },
+    { n: 4, insights: flat4, declarations: Array(4).fill(10), requests: minSplit, exploded: false, label: `S=40 → pot=MIN=${TRAGEDY_POT_MIN} < L0 ${l4}: total ${TRAGEDY_POT_MIN} == pot не взрывает` },
+    { n: 4, insights: flat4, declarations: Array(4).fill(10), requests: minPlusOne, exploded: true, label: `pot=${TRAGEDY_POT_MIN} < L0: total ${TRAGEDY_POT_MIN + 1} > pot взрывает, хотя total < L0` },
+    { n: 4, insights: flat4, declarations: Array(4).fill(0), requests: minSplit, exploded: false, label: `объявления 0 → pot=MIN=${TRAGEDY_POT_MIN}: total ${TRAGEDY_POT_MIN} == pot не взрывает` },
+    { n: 4, insights: flat4, declarations: Array(4).fill(0), requests: minPlusOne, exploded: true, label: `объявления 0 → pot=${TRAGEDY_POT_MIN}: total ${TRAGEDY_POT_MIN + 1} > pot взрывает` },
   ];
   for (const c of boundaryCases) {
     const r = makeRoom(BASE_SEED, c.n, { entryPhase: 'auction_reveal', seats: c.insights.map((v) => ({ insights: v })) });
@@ -305,8 +323,8 @@ export function studyPotLimit(): StudyResult {
   let disconnectedLiveOk = true;
   const expectedDisconnectedLimit = POT_LIMIT_SQRT_COEFF * Math.sqrt(4);
   for (const c of [
-    { requests: [43, 43, 42, 42, 0], exploded: false, label: 'disconnected: total 170 == pot=L0' },
-    { requests: [43, 43, 43, 42, 0], exploded: true, label: 'disconnected: total 171 > pot=L0' },
+    { requests: [...splitShares(l4, 4), 0], exploded: false, label: `disconnected: total ${l4} == pot=L0` },
+    { requests: [...splitShares(l4 + 1, 4), 0], exploded: true, label: `disconnected: total ${l4 + 1} > pot=L0` },
   ]) {
     const r = makeRoom(BASE_SEED, 5, {
       entryPhase: 'auction_reveal',
@@ -327,7 +345,7 @@ export function studyPotLimit(): StudyResult {
     }
   }
   addThreshold(thresholds, 'explode-boundaries', 'code', boundaryOk && disconnectedLiveOk,
-    'исход сравнивается с pot: 8×30 не взрывает (240 < pot=L0 85√8≈240.416), total 241 взрывает, total==pot (170 при N=4) не взрыв, нечётный gap (172.5) обработан, сумма 0 → взрыв и winnerId null; малые объявления держат pot=MIN<L0 (total 101 взрывает при L0 170); отключённый с банком 1000 не двигает ни лимит, ни котёл (170)');
+    `исход сравнивается с pot: floor(L0) не взрывает, floor(L0)+1 взрывает (N=8 дробный L0≈${l8.toFixed(3)}, N=4 L0=${l4}), нечётный gap (${l4gap5}) обработан, сумма 0 → взрыв и winnerId null; малые объявления держат pot=MIN<L0 (total ${TRAGEDY_POT_MIN + 1} взрывает при L0 ${l4}); отключённый с банком 1000 не двигает ни лимит, ни котёл (${l4})`);
 
   // Боты: 200 сидов × N × профиль × gap.
   const seedList = seeds(200);
@@ -562,7 +580,7 @@ export function studyTragedyCollusion(): StudyResult {
     violations.length === 0 ? 'без взрыва — макс. капитал; при взрыве — мин. effectiveRequest (среди щитов, если есть); сумма 0 — победителя нет' : violations.slice(0, 5).join('; '));
   addThreshold(thresholds, 'double-request-doubles', 'code', doubleOk, 'double_request удваивает effective');
   addThreshold(thresholds, 'declarations-form-pot', 'code', declarationsFormPotOk,
-    't40u: объявления формируют котёл — при одинаковых запросах (4×40=160) объявления 0 vs 100 меняют pot (MIN=100 vs L0=180) и exploded (взрыв vs невзрыв), limit (L0) не меняется');
+    `t40u: объявления формируют котёл — при одинаковых запросах (4×40=160) объявления 0 vs 100 меняют pot (MIN=${TRAGEDY_POT_MIN} vs L0=${POT_LIMIT_SQRT_COEFF * Math.sqrt(4) + 20 * POT_LIMIT_GAP_FACTOR}) и exploded (взрыв vs невзрыв), limit (L0) не меняется`);
 
   const explodeFreq: Record<string, number> = {};
   for (const [key, flags] of explodeByProfile) explodeFreq[key] = share(flags);

@@ -32,6 +32,9 @@ import {
   type SimRoom,
 } from '../balance/engine';
 
+// Симуляционный крючок setPotParamsForSim разрешён только в sim-режиме.
+process.env.PARTY_GAME_SIM = '1';
+
 const failures: string[] = [];
 
 function check(cond: boolean, label: string): void {
@@ -123,7 +126,7 @@ function pureCases(): void {
   // Все объявили 0 → pot = min(L0, MIN).
   {
     const snap = calculatePot(ids4.map((id, i) => entry(id, flat4[i], 0)));
-    check(snap.limit === limitOf(flat4), 'pure: L0 = 85·√4 по банкам');
+    check(snap.limit === limitOf(flat4), `pure: L0 = ${POT_LIMIT_SQRT_COEFF}·√4 по банкам`);
     check(snap.sum === 0, 'pure: все 0 → S = 0');
     check(
       snap.pot === Math.min(limitOf(flat4), TRAGEDY_POT_MIN),
@@ -232,7 +235,7 @@ function flowCases(): void {
       seats: flat4.map((v) => ({ insights: v })),
     });
     try {
-      const state = playTragedy(r, [100, 100, 100, 100], [43, 43, 42, 42]);
+      const state = playTragedy(r, [100, 100, 100, 100], splitShares(limitOf(flat4), 4));
       const t = state.game.tragedy!;
       check(t.pot === limitOf(flat4), `flow N=4: все 100 → pot = L0 = ${t.pot}`);
       check(t.exploded === false && t.totalRequests === t.pot, 'flow N=4: sum == pot → без взрыва (строгое >)');
@@ -246,7 +249,7 @@ function flowCases(): void {
       seats: flat4.map((v) => ({ insights: v })),
     });
     try {
-      const state = playTragedy(r, [100, 100, 100, 100], [43, 43, 43, 42]);
+      const state = playTragedy(r, [100, 100, 100, 100], splitShares(limitOf(flat4) + 1, 4));
       const t = state.game.tragedy!;
       check(t.exploded === true && t.totalRequests === (t.pot ?? 0) + 1, 'flow N=4: pot+1 → взрыв');
     } finally {
@@ -254,12 +257,13 @@ function flowCases(): void {
     }
   }
 
-  // Дробный L0 (N=8): 240 ≤ 85·√8 < 241.
+  // Дробный L0 (N=8): floor(L0) ≤ pot < floor(L0)+1 (границы из констант).
   {
     const flat8 = Array(8).fill(10) as number[];
+    const floor8 = Math.floor(limitOf(flat8));
     for (const c of [
-      { requests: Array(8).fill(30) as number[], exploded: false, label: '240 ≤ дробный pot' },
-      { requests: [31, 30, 30, 30, 30, 30, 30, 30], exploded: true, label: '241 > дробный pot' },
+      { requests: splitShares(floor8, 8), exploded: false, label: `${floor8} ≤ дробный pot` },
+      { requests: splitShares(floor8 + 1, 8), exploded: true, label: `${floor8 + 1} > дробный pot` },
     ]) {
       const r = makeRoom(BASE_SEED, 8, {
         entryPhase: 'auction_reveal',
@@ -389,13 +393,13 @@ function flowCases(): void {
       check(d3.share === fair && d3.defaulted === true, `flow: не подал → share ${fair}, defaulted=true`);
       const s = 10 + 20 + 30 + fair;
       check(reveal.declaredSum === s && reveal.pot === potOf(flat4, s), 'flow: дефолт входит в S и котёл');
-      // Превышения: p0 +35, p1 +24, p2 +14; defaulted p3: 50 > fair → +8.
-      [45, 44, 44, 50].forEach((v, i) => ok(submitRequest(r.code, r.ids[i], v), 'request'));
+      // Превышения: p0 +35, p1 +24, p2 +14; defaulted p3: fair+5 > fair → +5.
+      [45, 44, 44, fair + 5].forEach((v, i) => ok(submitRequest(r.code, r.ids[i], v), 'request'));
       waitResults(r.code);
       const t = room(r.code).game.tragedy!;
       check(
-        t.overDeclaredCount === 4 && t.overDeclaredTotal === 35 + 24 + 14 + (50 - fair),
-        `flow: overDeclaredCount/Total = 4/${35 + 24 + 14 + (50 - fair)} (включая defaulted)`,
+        t.overDeclaredCount === 4 && t.overDeclaredTotal === 35 + 24 + 14 + 5,
+        `flow: overDeclaredCount/Total = 4/${35 + 24 + 14 + 5} (включая defaulted)`,
       );
       check(t.exploded === true, 'flow: сумма запросов > pot → взрыв');
     } finally {
@@ -418,10 +422,14 @@ function flowCases(): void {
         'flow: отключённый до фиксации не в снимке объявлений',
       );
       check(reveal.pot === expectedLimit, 'flow: все 100 → pot = усечённый L0');
-      [100, 72, 0, 0].forEach((v, i) => ok(submitRequest(r.code, r.ids[i], v), 'request'));
+      const safeTotal = Math.floor(expectedLimit);
+      splitShares(safeTotal, 4).forEach((v, i) => ok(submitRequest(r.code, r.ids[i], v), 'request'));
       waitResults(r.code);
       const t = room(r.code).game.tragedy!;
-      check(t.totalRequests === 172 && t.exploded === false, 'flow: 172 ≤ дробный L0 172.5 → без взрыва');
+      check(
+        t.totalRequests === safeTotal && t.exploded === false,
+        `flow: ${safeTotal} ≤ дробный L0 ${expectedLimit} → без взрыва`,
+      );
     } finally {
       destroySimRoom(r.code);
     }

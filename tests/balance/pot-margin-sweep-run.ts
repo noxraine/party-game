@@ -1,11 +1,12 @@
 // Раннер подбора TRAGEDY_POT_MARGIN (τ) и TRAGEDY_POT_MIN (P_min) механики
 // «котёл с запасом» (t40u). АКТУАЛЬНЫЙ раннер котла; pot-limit-nonlinear-run.ts
 // переведён в справочный режим старой механики (сумма vs L0).
-// Решение владельца t52u (коммит d9c8c46, задача tragedy-pot-approve-qa):
-// τ=0.75 (временное) и P_min=100 утверждены, k=85 без изменений. Поэтому
-// раннер дополнительно проверяет продакшн-кандидат (константы из
-// @party-game/shared) против эталонов t52u по правилу t39u: ok, если эталон
-// попадает в 95% ДИ Вальда фактической доли (n=1000); несовпадение валит прогон.
+// Решение владельца t58u: k=110, τ=0.5, P_min=100 утверждены и внесены в
+// константы @party-game/shared. Раннер дополнительно проверяет продакшн-
+// кандидат (константы из @party-game/shared) против эталонов t58u по правилу
+// t39u: ok, если эталон попадает в 95% ДИ Вальда фактической доли (n=1000);
+// несовпадение валит прогон. Эталоны t52u (52.2/59.8/71.9 при k=85, τ=0.75)
+// — исторические, не проверяются.
 // Запуск: node orchestration/lib/check.mjs tests/balance/pot-margin-sweep-run.ts
 //
 // Раннер НИЧЕГО не выбирает: только считает метрики по сетке кандидатов.
@@ -42,7 +43,7 @@
 //                    поведение и артефакты байт-в-байт прежние.
 // Продакшн-кандидат (константы @party-game/shared, k=POT_LIMIT_SQRT_COEFF)
 // всегда добавляется в сетку, даже если его нет в SWEEP_KS/SWEEP_MARGINS/
-// SWEEP_MINS: регрессия t52u работает при любой сетке.
+// SWEEP_MINS: регрессия t58u работает при любой сетке.
 //
 // Каждый кандидат — настоящие матчи: боты реагируют на pot из зафиксированного
 // снимка движка. Полный прогон 560k матчей не укладывается в лимит проверки,
@@ -99,6 +100,9 @@ import {
 import { positionOf } from './position';
 import * as auction from '../../server/games/auction';
 import * as tragedy from '../../server/games/tragedy-of-commons';
+
+// Симуляционный крючок setPotParamsForSim разрешён только в sim-режиме.
+process.env.PARTY_GAME_SIM = '1';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT_DIR = process.env.BALANCE_SIM_OUT_DIR
@@ -195,7 +199,7 @@ for (const k of KS ?? [undefined]) {
   }
 }
 
-// Продакшн-кандидат (t52u, k=POT_LIMIT_SQRT_COEFF) всегда в сетке — регрессия
+// Продакшн-кандидат (t58u, k=POT_LIMIT_SQRT_COEFF) всегда в сетке — регрессия
 // эталонов не зависит от env.
 const prodCandidate = makeCandidate(TRAGEDY_POT_MARGIN, String(TRAGEDY_POT_MIN));
 if (!CANDIDATES.some((c) => c.id === prodCandidate.id)) {
@@ -574,8 +578,8 @@ function main(): void {
     makeCandidate(0.30, 'half'),
   ];
   if (KS) {
-    // t54u: клон-эквивалентность проверяется и на кандидате с k≠85
-    // ('half' пересчитывается от L0 с этим k).
+    // t54u: клон-эквивалентность проверяется и на кандидате с
+    // k≠POT_LIMIT_SQRT_COEFF ('half' пересчитывается от L0 с этим k).
     const altK = KS.find((k) => k !== POT_LIMIT_SQRT_COEFF) ?? 70;
     CONTROL_CANDIDATES.push(makeCandidate(0.30, 'half', altK), makeCandidate(0.75, '100', altK));
   }
@@ -709,16 +713,20 @@ function main(): void {
     }
   }
 
-  // --- Регрессия утверждённого продакшн-кандидата (t52u) ---
-  // Эталоны владельца t52u: pool9 (с pot-aware), sampled n=1000, τ=0.75/P_min=100.
-  // Правило t39u: ok, если эталон попадает в 95% ДИ Вальда фактической доли.
-  // Дизайн-диапазоны — информативно (без падения); стресс «8 жадных» — справочно.
-  const T52U_REFS: Record<number, number> = { 4: 0.522, 6: 0.598, 8: 0.719 };
+  // --- Регрессия утверждённого продакшн-кандидата (t58u) ---
+  // Эталоны владельца t58u: pool9 (с pot-aware), sampled n=1000,
+  // k=110/τ=0.5/P_min=100. Правило t39u: ok, если эталон попадает в 95% ДИ
+  // Вальда фактической доли. Дизайн-диапазоны — информативно (без падения);
+  // стресс «8 жадных» и доли упора в L0 — справочно.
+  // Исторические эталоны t52u (k=85, τ=0.75): 52.2/59.8/71.9 — не проверяются.
+  const T58U_REFS: Record<number, number> = { 4: 0.425, 6: 0.483, 8: 0.619 };
+  // Справочные доли упора в L0 (t58u), без падения.
+  const T58U_L0_REFS: Record<number, number> = { 4: 0.42, 6: 0.35, 8: 0.42 };
   const regressionRows = SAMPLED_NS.map((n) => {
     const s = summaries.find(
       (x) => x.pool === 'pool9' && x.group === groupKey('sampled', n) && x.candidate === prodCandidate.id,
     )!;
-    const ref = T52U_REFS[n];
+    const ref = T58U_REFS[n];
     return {
       n,
       ref,
@@ -726,6 +734,8 @@ function main(): void {
       ci95: s.ci95,
       designRange: s.designRange,
       designOk: s.designOk,
+      potAtLimitRate: s.potAtLimitRate,
+      potAtLimitRef: T58U_L0_REFS[n],
       ok: ref >= s.ci95[0] && ref <= s.ci95[1],
     };
   });
@@ -767,7 +777,7 @@ function main(): void {
     fitting,
     ...(n8Fit ? { n8Fit } : {}),
     approvedRegression: {
-      decision: 't52u',
+      decision: 't58u',
       margin: TRAGEDY_POT_MARGIN,
       min: TRAGEDY_POT_MIN,
       candidate: prodCandidate.id,
@@ -823,7 +833,7 @@ function main(): void {
     }
   }
   console.log(
-    `\n=== Регрессия t52u: продакшн-кандидат ${prodCandidate.id} (pool9, константы shared τ=${TRAGEDY_POT_MARGIN}, P_min=${TRAGEDY_POT_MIN}) ===`,
+    `\n=== Регрессия t58u: продакшн-кандидат ${prodCandidate.id} (pool9, константы shared k=${POT_LIMIT_SQRT_COEFF}, τ=${TRAGEDY_POT_MARGIN}, P_min=${TRAGEDY_POT_MIN}) ===`,
   );
   for (const r of regressionRows) {
     const design = r.designRange
@@ -835,6 +845,10 @@ function main(): void {
         `ДИ [${(r.ci95[0] * 100).toFixed(1)}, ${(r.ci95[1] * 100).toFixed(1)}] ` +
         `эталон ${(r.ref * 100).toFixed(1)}% → ${r.ok ? 'ok' : 'MISMATCH'}; ${design}`,
     );
+    console.log(
+      `    упор в L0 (справочно, без проверки): факт ${(r.potAtLimitRate * 100).toFixed(1)}%, ` +
+        `эталон t58u ${(r.potAtLimitRef * 100).toFixed(1)}%`,
+    );
   }
   const stress = summaries.find(
     (x) => x.pool === 'pool9' && x.group === groupKey('fixed', 8) && x.candidate === prodCandidate.id,
@@ -843,7 +857,7 @@ function main(): void {
 
   console.log(`\nArtifacts: ${OUT_DIR}/${OUT_NAME}.{csv,json} (${summaries.length} candidate-rows, ${Date.now() - t0}ms)`);
   if (!regressionOk) {
-    console.error('POT MARGIN REGRESSION FAILED (t52u): эталоны не попали в 95% ДИ Вальда фактических долей');
+    console.error('POT MARGIN REGRESSION FAILED (t58u): эталоны не попали в 95% ДИ Вальда фактических долей');
     process.exit(1);
   }
   console.log('POT MARGIN SWEEP DONE');

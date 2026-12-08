@@ -1,7 +1,11 @@
 {
   "study": "pot-limit-nonlinear",
+  "referenceMode": true,
+  "referenceNote": "Справочно, старая механика (сумма vs L0). Актуальный раннер — pot-margin-sweep-run.ts. Эталоны пересчитаны при k=110/τ=0.5 (t58u), не enforced; sanity — против pot движка (t40u).",
   "botPosition": "aware",
   "blindReferenceEnforced": false,
+  "awareBaselinesEnforced": false,
+  "baselinesDecision": "t58u: эталоны пересчитаны при k=110/τ=0.5 (исторические t39u при k=85/τ=0.75 в комментарии); справочно, без падения; актуальный подбор — pot-margin-sweep-run.ts",
   "baseSeed": 20261201,
   "seeds": [
     20261201,
@@ -225,7 +229,7 @@
   "candidates": [
     {
       "id": "current",
-      "label": "85·√N + gap/2 (production, t27u)"
+      "label": "110·√N + gap/2 (production, t58u)"
     },
     {
       "id": "linear30",
@@ -245,36 +249,72 @@
     }
   ],
   "calibration": {
-    "fixedN8CurrentShare": 0.956,
-    "expected": 0.913,
-    "ok": false
+    "fixedN8CurrentShare": 0.355,
+    "expected": 0.355,
+    "matches": 1000,
+    "ci95": [
+      0.3253414369869341,
+      0.3846585630130659
+    ],
+    "ok": true,
+    "note": "Стресс-тест фиксированного состава N=8 — справочный эталон, не дизайн-цель; диапазон 50–70% не применяется (t39u)."
   },
   "sampledCurrentChecks": [
     {
       "key": "sampled/N=4",
-      "expected": 0.445,
-      "share": 0.47,
-      "ok": false
+      "expected": 0.428,
+      "share": 0.428,
+      "ci95": [
+        0.39733266973471604,
+        0.45866733026528395
+      ],
+      "regressionOk": true,
+      "designRange": [
+        0.3,
+        0.5
+      ],
+      "designOk": true,
+      "ok": true
     },
     {
       "key": "sampled/N=6",
-      "expected": 0.565,
-      "share": 0.604,
-      "ok": false
+      "expected": 0.526,
+      "share": 0.526,
+      "ci95": [
+        0.49505160620646044,
+        0.5569483937935397
+      ],
+      "regressionOk": true,
+      "designRange": [
+        0.4,
+        0.6
+      ],
+      "designOk": true,
+      "ok": true
     },
     {
       "key": "sampled/N=8",
-      "expected": 0.603,
-      "share": 0.65,
-      "ok": false
+      "expected": 0.615,
+      "share": 0.615,
+      "ci95": [
+        0.5848405099512608,
+        0.6451594900487392
+      ],
+      "regressionOk": true,
+      "designRange": [
+        0.5,
+        0.7
+      ],
+      "designOk": true,
+      "ok": true
     }
   ],
   "currentRecomputeMismatches": 0,
   "summary": {
     "sampled/N=4": {
       "matches": 1000,
-      "currentExploded": 470,
-      "currentShare": 0.47,
+      "currentExploded": 428,
+      "currentShare": 0.428,
       "gapMean": 7.227,
       "gapMin": 0,
       "gapMax": 52,
@@ -283,8 +323,8 @@
       "totalMax": 400,
       "byCandidate": {
         "current": {
-          "exploded": 470,
-          "share": 0.47
+          "exploded": 273,
+          "share": 0.273
         },
         "linear30": {
           "exploded": 739,
@@ -306,8 +346,8 @@
     },
     "sampled/N=6": {
       "matches": 1000,
-      "currentExploded": 604,
-      "currentShare": 0.604,
+      "currentExploded": 526,
+      "currentShare": 0.526,
       "gapMean": 7.61,
       "gapMin": 0,
       "gapMax": 44,
@@ -316,8 +356,8 @@
       "totalMax": 564,
       "byCandidate": {
         "current": {
-          "exploded": 604,
-          "share": 0.604
+          "exploded": 313,
+          "share": 0.313
         },
         "linear30": {
           "exploded": 662,
@@ -339,8 +379,8 @@
     },
     "sampled/N=8": {
       "matches": 1000,
-      "currentExploded": 650,
-      "currentShare": 0.65,
+      "currentExploded": 615,
+      "currentShare": 0.615,
       "gapMean": 7.449,
       "gapMin": 0,
       "gapMax": 47,
@@ -349,8 +389,8 @@
       "totalMax": 652,
       "byCandidate": {
         "current": {
-          "exploded": 650,
-          "share": 0.65
+          "exploded": 420,
+          "share": 0.42
         },
         "linear30": {
           "exploded": 650,
@@ -372,8 +412,8 @@
     },
     "fixed/N=8": {
       "matches": 1000,
-      "currentExploded": 956,
-      "currentShare": 0.956,
+      "currentExploded": 355,
+      "currentShare": 0.355,
       "gapMean": 7.451,
       "gapMin": 0,
       "gapMax": 29,
@@ -382,8 +422,8 @@
       "totalMax": 348,
       "byCandidate": {
         "current": {
-          "exploded": 956,
-          "share": 0.956
+          "exploded": 301,
+          "share": 0.301
         },
         "linear30": {
           "exploded": 956,
@@ -405,5 +445,5 @@
     }
   },
   "matches": 4000,
-  "elapsedMs": 1651
+  "elapsedMs": 2053
 }

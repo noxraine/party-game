@@ -1,15 +1,16 @@
-// t54u: короткий прогон раннера pot-margin-sweep-run с сеткой k×τ (SWEEP_KS).
-// Обёртка выставляет env и импортирует раннер (шелл воркера не допускает
-// env-префиксы перед командой); артефакты пишутся во временный каталог /tmp,
-// не в репозиторий. Проверяет: id/колонку k/поле k только при SWEEP_KS,
-// продакшн-кандидат k85 в сетке, контроль клонирования с кандидатом k≠85,
-// регрессию t52u и списки n8Fit. Без SWEEP_KS раннер проверяется обычным
-// прогоном tests/balance/pot-margin-sweep-run.ts (артефакты байт-в-байт).
+// t54u/t58u: короткий прогон раннера pot-margin-sweep-run с сеткой k×τ
+// (SWEEP_KS). Обёртка выставляет env и импортирует раннер (шелл воркера не
+// допускает env-префиксы перед командой); артефакты пишутся во временный
+// каталог /tmp, не в репозиторий. Проверяет: id/колонку k/поле k только при
+// SWEEP_KS, продакшн-кандидат (константы shared) в сетке, контроль клонирования
+// с кандидатом k≠POT_LIMIT_SQRT_COEFF, регрессию t58u и списки n8Fit. Без
+// SWEEP_KS раннер проверяется обычным прогоном pot-margin-sweep-run.ts.
 // Запуск: node orchestration/lib/check.mjs tests/balance/k-tau-grid-smoke.ts
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { POT_LIMIT_SQRT_COEFF, TRAGEDY_POT_MARGIN, TRAGEDY_POT_MIN } from '@party-game/shared';
 
 interface Row {
   pool: string;
@@ -26,9 +27,16 @@ interface Row {
 
 async function main(): Promise<void> {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'k-tau-smoke-'));
-  process.env.SWEEP_KS = '70,85';
-  process.env.SWEEP_MARGINS = '0.5,0.75';
-  process.env.SWEEP_MINS = '100';
+  // Альтернативный k (≠ продакшн) для проверки влияния k и клон-эквивалентности.
+  const ALT_K = 70;
+  const PROD_K = POT_LIMIT_SQRT_COEFF;
+  const PROD_MARGIN = TRAGEDY_POT_MARGIN;
+  const OTHER_MARGIN = 0.75;
+  const ks = [ALT_K, PROD_K].sort((a, b) => a - b);
+  const margins = [...new Set([PROD_MARGIN, OTHER_MARGIN])].sort((a, b) => a - b);
+  process.env.SWEEP_KS = ks.join(',');
+  process.env.SWEEP_MARGINS = margins.join(',');
+  process.env.SWEEP_MINS = String(TRAGEDY_POT_MIN);
   process.env.SWEEP_OUT_NAME = 'k-tau-smoke';
   process.env.BALANCE_SIM_OUT_DIR = outDir;
 
@@ -45,16 +53,20 @@ async function main(): Promise<void> {
   };
   const csv = fs.readFileSync(path.join(outDir, 'k-tau-smoke.csv'), 'utf8').trim().split('\n');
 
-  // Сетка: 2 k × 2 τ × 1 P_min; продакшн-кандидат (k85, τ=0.75, min=100) внутри.
-  assert.deepEqual(json.grid.ks, [70, 85], 'grid.ks должен отражать SWEEP_KS');
-  assert.deepEqual(json.grid.margins, [0.5, 0.75]);
-  assert.deepEqual(json.grid.mins, ['100']);
-  const expectedIds = ['k70_m0.50_min100', 'k70_m0.75_min100', 'k85_m0.50_min100', 'k85_m0.75_min100'];
+  const prodId = `k${PROD_K}_m${PROD_MARGIN.toFixed(2)}_min${TRAGEDY_POT_MIN}`;
+  const idOf = (k: number, margin: number) => `k${k}_m${margin.toFixed(2)}_min${TRAGEDY_POT_MIN}`;
+
+  // Сетка: 2 k × 2 τ × 1 P_min; продакшн-кандидат (константы shared) внутри.
+  assert.deepEqual(json.grid.ks, ks, 'grid.ks должен отражать SWEEP_KS');
+  assert.deepEqual(json.grid.margins, margins);
+  assert.deepEqual(json.grid.mins, [String(TRAGEDY_POT_MIN)]);
+  const expectedIds = ks.flatMap((k) => margins.map((m) => idOf(k, m)));
   const ids = [...new Set(json.candidates.map((c) => c.candidate))].sort();
   assert.deepEqual(ids, [...expectedIds].sort(), 'id кандидатов должен включать k');
-  assert.equal(json.candidates.length, 2 * 4 * expectedIds.length, '2 пула × 4 группы × 4 кандидата');
+  assert.ok(ids.includes(prodId), `продакшн-кандидат ${prodId} должен быть в сетке`);
+  assert.equal(json.candidates.length, 2 * 4 * expectedIds.length, '2 пула × 4 группы × кандидаты');
   for (const row of json.candidates) {
-    assert.ok(row.k === 70 || row.k === 85, `поле k у кандидата ${row.candidate}`);
+    assert.ok(ks.includes(row.k!), `поле k у кандидата ${row.candidate}`);
     assert.equal(row.candidate, `k${row.k}_m${row.margin.toFixed(2)}_min${row.min}`);
   }
 
@@ -64,17 +76,17 @@ async function main(): Promise<void> {
   assert.equal(csv.length, 1 + json.candidates.length);
   for (const line of csv.slice(1)) {
     const cells = line.split(',');
-    assert.ok(cells[6] === '70' || cells[6] === '85', `k в строке CSV: ${line}`);
+    assert.ok(ks.includes(Number(cells[6])), `k в строке CSV: ${line}`);
   }
 
   // Контроль клонирования: 5 сидов × 5 opening'ов × 8 кандидатов × 8 групп;
-  // 8 = 6 базовых + 2 с k=70 (клон-эквивалентность обязана проверять k≠85).
+  // 8 = 6 базовых + 2 с k=ALT_K (клон-эквивалентность обязана проверять k≠PROD_K).
   assert.equal(json.control.ok, true);
   assert.equal(json.control.mismatches, 0);
-  assert.equal(json.control.comparisons, 5 * 5 * 8 * 8, 'контроль должен включать кандидатов с k≠85');
+  assert.equal(json.control.comparisons, 5 * 5 * 8 * 8, 'контроль должен включать кандидатов с k≠PROD_K');
 
-  // Регрессия t52u работает при сетке с k: продакшн-кандидат найден и зелёный.
-  assert.equal(json.approvedRegression.candidate, 'k85_m0.75_min100');
+  // Регрессия t58u работает при сетке с k: продакшн-кандидат найден и зелёный.
+  assert.equal(json.approvedRegression.candidate, prodId);
   assert.equal(json.approvedRegression.ok, true);
 
   // n8Fit: два списка на пул; ci ⊆ point (ДИ внутри интервала ⇒ точка внутри);
@@ -101,15 +113,14 @@ async function main(): Promise<void> {
     }
   }
 
-  // k реально влияет на лимит/метрики: пары k70/k85 с одинаковыми τ/P_min
+  // k реально влияет на лимит/метрики: пары ALT_K/PROD_K с одинаковыми τ/P_min
   // должны различаться хотя бы одной метрикой в каждой группе.
   for (const pool of ['pool8', 'pool9']) {
     for (const group of [...SAMPLED_GROUPS, 'fixed/N=8']) {
-      for (const margin of [0.5, 0.75]) {
-        const id = (k: number) => `k${k}_m${margin.toFixed(2)}_min100`;
-        const a = json.candidates.find((r) => r.pool === pool && r.group === group && r.candidate === id(70));
-        const b = json.candidates.find((r) => r.pool === pool && r.group === group && r.candidate === id(85));
-        assert.ok(a && b, `нет пары k70/k85: ${pool}/${group}/m=${margin}`);
+      for (const margin of margins) {
+        const a = json.candidates.find((r) => r.pool === pool && r.group === group && r.candidate === idOf(ALT_K, margin));
+        const b = json.candidates.find((r) => r.pool === pool && r.group === group && r.candidate === idOf(PROD_K, margin));
+        assert.ok(a && b, `нет пары k${ALT_K}/k${PROD_K}: ${pool}/${group}/m=${margin}`);
         assert.ok(
           a.explodeRate !== b.explodeRate || a.potMean !== b.potMean || a.potAtLimitRate !== b.potAtLimitRate,
           `k не повлиял на метрики: ${pool}/${group}/m=${margin}`,
