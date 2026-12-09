@@ -21,7 +21,7 @@ max_turns: 60
 ## Контекст
 
 - Протокол на ветке (`git log -5 -p -- shared/src`): `social:act { kind: 'drink'|'push', targetId }` с ack,
-  `socialPrice(kind, score)` (цена или `null` = не хватает денег), `SOCIAL_ACTIONS_ENABLED`, `GameState.social?.actedIds`,
+  `socialPrice(kind, insights)` (цена или `null` = не хватает денег), `SOCIAL_ACTIONS_ENABLED`, `GameState.social?.actedIds`,
   окно действий — фазы `reveal`, `who_reveal`, `pd_reveal`, `fake_artist_results`, `profit_results`;
   фаза `social_interstitial` — сцены на ТВ.
 - `client-player/src/App.tsx` (рендер по фазам ~строка 400), `components/TactileButton.tsx`, `lib/sfx.ts`
@@ -34,8 +34,8 @@ max_turns: 60
    (или кнопкой «🍹 Угостить / 💦 Столкнуть» раскрывается поверх итогов — не прячь итоги совсем):
    - шаг 1: выбор цели — сетка других подключённых игроков (куб цвета + имя), себя нет;
    - шаг 2: две большие карточки «Принести напиток 🍹 — N очков» и «Столкнуть в бассейн 💦 — M очков», цена из
-     `socialPrice(kind, me.score)`; если `null` — карточка неактивна с текстом «Не хватает очков (нужно ≥ 20× цены)»
-     или аналогично понятно; показывай текущий счёт;
+     `socialPrice(kind, me.insights)`; если `null` — карточка неактивна с текстом «Не хватает очков (нужно ≥ 20× цены)»
+     или аналогично понятно; показывай текущий банк (`insights`);
    - шаг 3: подтверждение «Точно? Спишем N очков» → `social:act`; ack ok → «Готово! Смотри на ТВ после раунда» +
      `sfxConfirm`; ack error → текст ошибки + `sfxError`;
    - если игрок уже в `actedIds` — сразу экран «Готово! Смотри на ТВ».
