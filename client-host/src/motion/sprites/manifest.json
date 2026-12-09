@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "source": "assets/art/raw/anim-v1 (кадры статуса raw, приёмка оркестратором)",
+  "cell": {
+    "w": 256,
+    "h": 256
+  },
+  "cols": 6,
+  "rows": 3,
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9773
+  },
+  "facing": {
+    "source": "right",
+    "mirror": "scaleX(-1)"
+  },
+  "colors": [
+    {
+      "id": 1,
+      "name": "pink",
+      "hex": "#FF90E8",
+      "file": "cube-pink.webp"
+    },
+    {
+      "id": 2,
+      "name": "yellow",
+      "hex": "#FFC900",
+      "file": "cube-yellow.webp"
+    },
+    {
+      "id": 3,
+      "name": "teal",
+      "hex": "#23A094",
+      "file": "cube-teal.webp"
+    },
+    {
+      "id": 4,
+      "name": "tomato",
+      "hex": "#DC341E",
+      "file": "cube-tomato.webp"
+    },
+    {
+      "id": 5,
+      "name": "lime",
+      "hex": "#F1F333",
+      "file": "cube-lime.webp"
+    },
+    {
+      "id": 6,
+      "name": "periwinkle",
+      "hex": "#90A8ED",
+      "file": "cube-periwinkle.webp"
+    },
+    {
+      "id": 7,
+      "name": "orange",
+      "hex": "#FF7A00",
+      "file": "cube-orange.webp"
+    },
+    {
+      "id": 8,
+      "name": "violet",
+      "hex": "#6C4CFF",
+      "file": "cube-violet.webp"
+    },
+    {
+      "id": 9,
+      "name": "green",
+      "hex": "#3DDC84",
+      "file": "cube-green.webp"
+    },
+    {
+      "id": 10,
+      "name": "snow",
+      "hex": "#F4F4F0",
+      "file": "cube-snow.webp"
+    }
+  ],
+  "frames": {
+    "idle-1": 0,
+    "idle-2": 1,
+    "walk-1": 2,
+    "walk-2": 3,
+    "walk-3": 4,
+    "walk-4": 5,
+    "joy": 6,
+    "push": 7,
+    "fall-1": 8,
+    "fall-2": 9,
+    "water-chest": 10,
+    "climb-1": 11,
+    "climb-2": 12,
+    "glass-hold": 13,
+    "sip": 14,
+    "receive-surprised": 15,
+    "receive-happy": 16
+  },
+  "anims": {
+    "idle": {
+      "frames": [
+        "idle-1",
+        "idle-2"
+      ],
+      "fps": 2,
+      "loop": true
+    },
+    "walk": {
+      "frames": [
+        "walk-1",
+        "walk-2",
+        "walk-3",
+        "walk-4"
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "joy": {
+      "frames": [
+        "joy"
+      ],
+      "fps": 0,
+      "loop": false,
+      "hold": true
+    },
+    "push": {
+      "frames": [
+        "push"
+      ],
+      "fps": 0,
+      "loop": false,
+      "hold": true,
+      "codeFx": {
+        "shiftX": 0.12,
+        "squashY": 0.92,
+        "durationMs": 220
+      }
+    },
+    "fall": {
+      "frames": [
+        "fall-1",
+        "fall-2"
+      ],
+      "fps": 6,
+      "loop": false
+    },
+    "waterChest": {
+      "frames": [
+        "water-chest"
+      ],
+      "fps": 0,
+      "loop": false,
+      "hold": true
+    },
+    "climb": {
+      "frames": [
+        "climb-1",
+        "climb-2"
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "glassHold": {
+      "frames": [
+        "glass-hold"
+      ],
+      "fps": 0,
+      "loop": false,
+      "hold": true
+    },
+    "sip": {
+      "frames": [
+        "sip"
+      ],
+      "fps": 0,
+      "loop": false,
+      "hold": true
+    },
+    "receiveSurprised": {
+      "frames": [
+        "receive-surprised"
+      ],
+      "fps": 0,
+      "loop": false,
+      "hold": true
+    },
+    "receiveHappy": {
+      "frames": [
+        "receive-happy"
+      ],
+      "fps": 0,
+      "loop": false,
+      "hold": true
+    },
+    "fxSplash": {
+      "file": "fx-splash.webp",
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "fps": 12,
+      "loop": false
+    }
+  },
+  "fx": {
+    "splash": {
+      "file": "fx-splash.webp",
+      "cell": {
+        "w": 256,
+        "h": 256
+      },
+      "cols": 4,
+      "rows": 1
+    },
+    "droplets": {
+      "file": "fx-droplets.webp",
+      "w": 256,
+      "h": 128
+    }
+  },
+  "phone": {
+    "idle": {
+      "filePattern": "cube-{color}-idle.webp",
+      "frame": "idle-1",
+      "w": 128,
+      "h": 128
+    }
+  }
+}
