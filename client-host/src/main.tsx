@@ -22,6 +22,14 @@ if (devMode === 'sprites') {
       </React.StrictMode>,
     );
   });
+} else if (devMode === 'social') {
+  import('./motion/SocialDevPreview').then(({ default: SocialDevPreview }) => {
+    root.render(
+      <React.StrictMode>
+        <SocialDevPreview />
+      </React.StrictMode>,
+    );
+  });
 } else if (devMode === 'grid') {
   import('./screens/GridDevPreview').then(({ default: GridDevPreview }) => {
     root.render(

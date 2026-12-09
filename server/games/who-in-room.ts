@@ -67,6 +67,7 @@ export function startRound(code: string): Room | undefined {
       'pd_reveal',
       'fake_artist_results',
       'profit_results',
+      'social_interstitial',
     ].includes(room.game.phase)
   ) {
     return;

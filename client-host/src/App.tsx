@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
-import type { MatchDuration, Room } from '@party-game/shared';
+import { useEffect, useRef, useState } from 'react';
+import type { GamePhase, MatchDuration, Room } from '@party-game/shared';
 import {
   MIN_PLAYERS,
+  SOCIAL_ACTIONS_ENABLED,
+  SOCIAL_LEAD_MS,
+  SOCIAL_SCENE_MS,
   AUCTION_DURATION_MS,
   AUCTION_REVEAL_DURATION_MS,
   FOCAL_ANSWER_DURATION_MS,
@@ -18,6 +21,13 @@ import { saveHostSession } from './lib/hostSession';
 import { useServerOffset } from './lib/time';
 import { isMuted, setMuted, startTension, unlockAudio } from './lib/tension';
 import { installAudioUnlock, onPlayPressed } from './lib/audioUnlock';
+import {
+  sfxButton,
+  sfxCountdownGo,
+  sfxJoinPop,
+  sfxPotExplode,
+  sfxRoundEnd,
+} from './lib/sfx';
 import { useSpatialNav } from './lib/spatialNav';
 import { CountdownOverlay, LobbyScreen, PlayScreen } from './screens/LobbyScreens';
 import { Garland } from './components/Garland';
@@ -31,10 +41,30 @@ import { ChaosBackground } from './components/ChaosBackground';
 import { WhoInRoomScreen } from './components/WhoInRoomScreen';
 import { PlayerGrid } from './components/PlayerGrid';
 import { CharacterSprite } from './motion/CharacterSprite';
+import PoolScene from './motion/PoolScene';
 import { gridColsFor, useVhPx, vh } from './lib/layout';
 import { PrisonersDilemmaScreen } from './components/PrisonersDilemmaScreen';
 import { FakeArtistScreen } from './components/FakeArtistGallery';
 import { ProfitSharingScreen } from './components/ProfitSharingScreen';
+
+const ROUND_END_PHASES: ReadonlySet<GamePhase> = new Set([
+  'reveal',
+  'who_reveal',
+  'pd_reveal',
+  'fake_artist_results',
+  'profit_results',
+  'auction_reveal',
+  'results',
+]);
+
+// GRO-20: окна, в которых с телефона можно угостить/столкнуть (итоги мини-игр).
+const SOCIAL_WINDOW_PHASES: ReadonlySet<GamePhase> = new Set([
+  'reveal',
+  'who_reveal',
+  'pd_reveal',
+  'fake_artist_results',
+  'profit_results',
+]);
 
 export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
@@ -46,6 +76,61 @@ export default function App() {
   const offset = useServerOffset();
 
   useEffect(() => installAudioUnlock(), []);
+
+  // Звуковые переходы фаз: вход игрока, старт, итоги раунда, взрыв котла.
+  const prevPlayerCount = useRef(0);
+  const prevPhase = useRef<GamePhase | null>(null);
+  const prevExploded = useRef<boolean | null>(null);
+  useEffect(() => {
+    const phase = room?.game.phase ?? null;
+    const count = room?.players.length ?? 0;
+    if (phase === 'lobby' && count > prevPlayerCount.current) sfxJoinPop();
+    prevPlayerCount.current = count;
+
+    if (phase !== prevPhase.current) {
+      if (prevPhase.current === 'lobby' && phase !== null && phase !== 'lobby') {
+        sfxCountdownGo();
+      }
+      if (phase !== null && ROUND_END_PHASES.has(phase)) sfxRoundEnd();
+      prevPhase.current = phase;
+    }
+
+    const exploded = room?.game.tragedy?.exploded ?? null;
+    if (exploded === true && prevExploded.current !== true) sfxPotExplode();
+    prevExploded.current = exploded;
+  }, [room?.game.phase, room?.players.length, room?.game.tragedy?.exploded]);
+
+  // Клавиша M переключает mute (общий dvorik:muted для sfx и tension).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь') {
+        unlockAudio();
+        const next = !isMuted();
+        setMuted(next);
+        setMutedState(next);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Тик навигации пульта: Enter/стрелки по фокусируемым кнопкам, не чаще 80 мс.
+  useEffect(() => {
+    let lastAt = 0;
+    const onKey = (e: KeyboardEvent) => {
+      const isArrow = e.key.startsWith('Arrow');
+      const isSelect = e.key === 'Enter' || e.keyCode === 13 || e.keyCode === 23 || e.keyCode === 66;
+      if (!isArrow && !isSelect) return;
+      const active = document.activeElement;
+      if (!isArrow && !(active instanceof HTMLElement && active.hasAttribute('data-nav'))) return;
+      const now = performance.now();
+      if (now - lastAt < 80) return;
+      lastAt = now;
+      sfxButton();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     const onConnect = () => {
@@ -178,8 +263,47 @@ export default function App() {
     );
   }
 
+  // GRO-20: интерстишл социальных действий — полноэкранная сцена у бассейна.
+  // Без флага/сцен фаза уходит в обычный fallback «Перерыв» (Intermission).
+  const socialScenes = room.game.social?.scenes;
+  if (
+    room.game.phase === 'social_interstitial' &&
+    SOCIAL_ACTIONS_ENABLED &&
+    socialScenes &&
+    socialScenes.length > 0
+  ) {
+    const duration = SOCIAL_LEAD_MS + socialScenes.length * SOCIAL_SCENE_MS;
+    const phaseStartAt = (room.game.timerEndsAt ?? room.game.serverTime + duration) - duration;
+    return (
+      <>
+        {controls}
+        <PoolScene
+          players={room.players}
+          scenes={socialScenes}
+          phaseStartAt={phaseStartAt}
+          offset={offset}
+        />
+      </>
+    );
+  }
+
+  const socialPlaque =
+    SOCIAL_ACTIONS_ENABLED && room.game.social && SOCIAL_WINDOW_PHASES.has(room.game.phase) ? (
+      <div
+        className="card fixed bottom-[1.5vh] left-1/2 z-40 -translate-x-1/2 px-[1.2vw] py-[0.6vh] text-center"
+      >
+        <p className="tv-note font-bold text-cream">
+          Телефон: угости или столкни в бассейн 🍹/💦
+        </p>
+        <p className="tv-note font-semibold text-cream/70">
+          Действий в очереди: <span className="font-display font-black text-sunset">{room.game.social.queued}</span>
+        </p>
+      </div>
+    ) : null;
+
   return (
     <main className="sunset-bg relative z-0 mx-auto flex min-h-screen w-full max-w-[min(1400px,calc(100vw_-_360px))] flex-col items-center justify-center gap-[1.8vh] px-[1vw] py-[3vh]">
+      {socialPlaque}
       {inChaos && <ChaosBackground />}
       <FoxHost
         phase={room.game.phase}

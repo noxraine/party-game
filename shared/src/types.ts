@@ -63,6 +63,8 @@ export type GamePhase =
   | 'profit_proposal'
   | 'profit_voting'
   | 'profit_results'
+  // GRO-20: сцены социальных действий между мини-играми (только при непустой очереди).
+  | 'social_interstitial'
   | 'auction'
   | 'auction_reveal'
   | 'intermission'
@@ -262,6 +264,9 @@ export interface GameState {
   readonly profit: ProfitState | null;
   readonly auction: AuctionState | null;
   readonly tragedy: TragedyState | null;
+  // GRO-20: отсутствует, пока в матче не было ни одного социального действия
+  // (совместимость со старыми записями replay).
+  readonly social?: SocialState;
 }
 
 export interface Room {
@@ -446,3 +451,45 @@ export const FA_EARLY_DELAY_MS = 2_000;
 export const FA_CAUGHT_BONUS = 5;
 export const FA_ESCAPED_BONUS = 15;
 export const FA_IMAGE_MAX_LENGTH = 200_000;
+
+// Косметические социальные действия (GRO-20, запрос владельца t70u).
+// GRO-20, флаг; false — механика выключена целиком.
+export const SOCIAL_ACTIONS_ENABLED = true;
+
+export type SocialActionKind = 'drink' | 'push';
+export type SocialSceneKind = 'drink' | 'push' | 'mutual_push';
+
+export interface SocialScene {
+  readonly id: string;
+  readonly kind: SocialSceneKind;
+  readonly actorId: string;
+  readonly targetId: string;
+}
+
+// Публичная проекция очереди: цели в очереди до показа не раскрываются,
+// наружу идут только actedIds, queued и scenes в фазе social_interstitial.
+export interface SocialState {
+  readonly round: number;
+  readonly actedIds: readonly string[];
+  readonly scenes: readonly SocialScene[] | null;
+  readonly queued: number;
+}
+
+// предварительно, GRO-20, на утверждение владельца
+// (docs/balance/2026-12-09-social-actions.md, «Итог для кода»).
+export const SOCIAL_PRICE_DRINK = 1;
+export const SOCIAL_PRICE_PUSH = 2;
+export const SOCIAL_PRICE_CAP_PCT = 0.05;
+
+// Единственный источник правды о цене для сервера и телефона. Банк —
+// накопленный Player.insights (не score). null — действие недоступно:
+// цена больше floor(SOCIAL_PRICE_CAP_PCT · insights) или больше insights.
+export function socialPrice(kind: SocialActionKind, insights: number): number | null {
+  const price = kind === 'drink' ? SOCIAL_PRICE_DRINK : SOCIAL_PRICE_PUSH;
+  if (price > Math.floor(SOCIAL_PRICE_CAP_PCT * insights) || price > insights) return null;
+  return price;
+}
+
+export const SOCIAL_SCENE_MS = 3_000;
+export const SOCIAL_LEAD_MS = 1_000;
+export const SOCIAL_MAX_SCENES = 3;
