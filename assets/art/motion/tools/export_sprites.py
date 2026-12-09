@@ -114,7 +114,7 @@ def main():
     recolor_checks = {}
 
     # --- кадры: маска и базовый цвет считаются ПО КАЖДОМУ КАДРУ отдельно ---
-    cells = {name: {} for name, _ in players}  # color -> [PIL cell]
+    cells = {name: [] for name, _ in players}  # color -> [PIL cell]
     idle_full = {}  # color -> recolored full-res idle-1 (для телефона)
     for frame in FRAMES:
         src = RAW / 'sprites' / f'{frame}.png'
