@@ -588,6 +588,7 @@ export function disconnect(conn: Conn, transport: Transport): void {
       focal.maybeEarlyReveal(roomCode);
       fake.maybeEarlyDraw(roomCode);
       profit.maybeEarlyVote(roomCode);
+      tragedy.maybeEarlyAdvanceOnDisconnect(roomCode);
       const graceMs = playerGraceMsByRoom.get(roomCode) ?? PLAYER_GRACE_MS;
       // Старые replay-логи записаны без grace игрока: 0 — таймер не заводим.
       if (graceMs <= 0) return;

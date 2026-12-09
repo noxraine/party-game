@@ -47,8 +47,8 @@ function check(cond: boolean, label: string): void {
   }
 }
 
-// k и margin — из таблицы potParamsForN(N) (t70u): N=3..9 совпадают с
-// константами t58u, N=2/10 отличаются.
+// k и margin — из таблицы potParamsForN(N) (t70u/t73u): N=3..8 совпадают с
+// константами t58u, N=2/9/10 отличаются.
 function limitOf(insights: readonly number[]): number {
   if (insights.length === 0) return 0;
   const gap = Math.max(...insights) - Math.min(...insights);
