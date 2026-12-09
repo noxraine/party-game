@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Ack, ClientToServerEvents } from '@party-game/shared';
-import { MIN_PLAYERS } from '@party-game/shared';
+import { LOBBY_COUNTDOWN_MS, MIN_PLAYERS, getVipId } from '@party-game/shared';
 import {
   closeRoom,
   createRoom,
@@ -8,6 +8,7 @@ import {
   joinRoom,
   removePlayer,
   setCommitObserver,
+  setPlayerColor,
   setPlayerConnected,
   updateRoom,
 } from './rooms';
@@ -67,6 +68,9 @@ const playerGraceTimers = new Map<string, TimerHandle>();
 const playerGraceMsByRoom = new Map<string, number>();
 // Grace истёк, но фаза активна: игрок остаётся в списке до lobby/intermission.
 const expiredPlayers = new Map<string, Set<string>>();
+// Отсчёт 3-2-1 перед стартом (room.countdown): ключ — код комнаты, чтобы
+// пауза/resume таймеров комнаты и replay работали как с таймерами игр.
+const lobbyCountdownTimers = new Map<string, TimerHandle>();
 
 function playerSessionKey(code: string, playerId: string): string {
   return `${code}:${playerId}`;
@@ -118,10 +122,35 @@ setCommitObserver((room) => {
   }
 });
 
+function cancelLobbyCountdown(code: string): void {
+  const timer = lobbyCountdownTimers.get(code);
+  if (timer) getClock().clearTimer(timer);
+  lobbyCountdownTimers.delete(code);
+}
+
+function fireLobbyCountdown(code: string): void {
+  lobbyCountdownTimers.delete(code);
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'lobby' || room.game.startsAt == null) return;
+  const connectedCount = room.players.filter((p) => p.connected).length;
+  if (connectedCount < MIN_PLAYERS) {
+    updateRoom(code, (r) => ({ ...r, game: { ...r.game, startsAt: null } }));
+    return;
+  }
+  // Ключ startsAt убираем до старта: состояние после старта совпадает
+  // с комнатой без отсчёта (кроме поля color у игроков).
+  updateRoom(code, (r) => {
+    const { startsAt, ...game } = r.game;
+    return { ...r, game };
+  });
+  match.startMatch(code);
+}
+
 function destroyRoom(code: string): void {
   const grace = graceTimers.get(code);
   if (grace) getClock().clearTimer(grace);
   graceTimers.delete(code);
+  cancelLobbyCountdown(code);
   focal.cleanupRoom(code);
   who.cleanupRoom(code);
   pd.cleanupRoom(code);
@@ -190,14 +219,18 @@ function isValidPayload(event: CommandEvent, payload: unknown): boolean {
         payload === undefined ||
         payload === null ||
         (isPlainObject(payload) &&
-          (payload.duration === undefined || typeof payload.duration === 'number'))
+          (payload.duration === undefined || typeof payload.duration === 'number') &&
+          (payload.countdown === undefined || typeof payload.countdown === 'boolean'))
       );
     case 'room:join':
       return (
         isPlainObject(payload) &&
         typeof payload.code === 'string' &&
-        (payload.name === undefined || typeof payload.name === 'string')
+        (payload.name === undefined || typeof payload.name === 'string') &&
+        (payload.color === undefined || typeof payload.color === 'string')
       );
+    case 'player:color':
+      return isPlainObject(payload) && typeof payload.color === 'string';
     case 'room:reclaim_host':
     case 'room:reclaim_player':
       return (
@@ -277,9 +310,9 @@ function dispatchValidated(
   recorder.recordInput(conn, event, payload);
   switch (event) {
     case 'room:create': {
-      const { duration } = payload ?? {};
+      const { duration, countdown } = payload ?? {};
       leaveCurrentRoom(conn, transport);
-      const room = createRoom(conn.id, duration, opts?.forceRoom);
+      const room = createRoom(conn.id, duration, opts?.forceRoom, countdown);
       const hostToken = opts?.forceRoom?.hostToken ?? randomBytes(16).toString('hex');
       const graceMs = opts?.forceRoom?.hostGraceMs ?? HOST_GRACE_MS;
       const playerGraceMs = opts?.forceRoom?.playerGraceMs ?? PLAYER_GRACE_MS;
@@ -332,6 +365,10 @@ function dispatchValidated(
           ...r.game,
           timerEndsAt:
             r.game.timerEndsAt === null ? null : r.game.timerEndsAt + pauseShift,
+          // Таймер отсчёта живёт под ключом комнаты и паузился вместе с ней.
+          ...(typeof r.game.startsAt === 'number'
+            ? { startsAt: r.game.startsAt + pauseShift }
+            : {}),
           serverTime: now,
         },
       }));
@@ -374,10 +411,11 @@ function dispatchValidated(
       return { ok: true, code, playerId: matched.id };
     }
     case 'room:join': {
-      const { code, name } = payload ?? {};
+      const { code, name, color } = payload ?? {};
       leaveCurrentRoom(conn, transport);
       const result = joinRoom(code?.trim(), conn.id, name ?? '', {
         allowNameReconnect: opts?.legacyNameReconnect === true,
+        color,
       });
       if (!result.ok) {
         return { ok: false, error: result.error };
@@ -398,6 +436,14 @@ function dispatchValidated(
         playerToken,
       };
     }
+    case 'player:color': {
+      const { color } = payload ?? {};
+      const { roomCode, playerId, role } = conn;
+      if (!roomCode || role !== 'player' || !playerId) {
+        return { ok: false, error: 'Сначала войдите в комнату' };
+      }
+      return setPlayerColor(roomCode, playerId, color);
+    }
     case 'room:leave': {
       leaveCurrentRoom(conn, transport);
       return { ok: true };
@@ -412,13 +458,34 @@ function dispatchValidated(
       return { ok: true };
     }
     case 'game:start': {
-      const { roomCode, role } = conn;
-      if (!roomCode || role !== 'host') {
-        return { ok: false, error: 'Только ведущий может начать игру' };
+      const { roomCode, role, playerId } = conn;
+      if (!roomCode || (role !== 'host' && role !== 'player')) {
+        return { ok: false, error: 'Начать может только ведущий или первый игрок' };
       }
       const room = getRoom(roomCode);
       if (!room || (room.game.phase !== 'lobby' && room.game.phase !== 'intermission')) {
         return { ok: false, error: 'Сейчас нельзя начать игру' };
+      }
+      if (role === 'player' && playerId !== getVipId(room)) {
+        return { ok: false, error: 'Начать может только ведущий или первый игрок' };
+      }
+      if (room.game.phase === 'lobby' && room.countdown === true) {
+        // Повторный старт во время отсчёта — ok без второго таймера.
+        if (lobbyCountdownTimers.has(roomCode)) return { ok: true };
+        const connectedCount = room.players.filter((p) => p.connected).length;
+        if (connectedCount < MIN_PLAYERS) {
+          return { ok: false, error: `Нужно минимум ${MIN_PLAYERS} игрока` };
+        }
+        const now = getClock().now();
+        lobbyCountdownTimers.set(
+          roomCode,
+          getClock().setTimer(roomCode, () => fireLobbyCountdown(roomCode), LOBBY_COUNTDOWN_MS),
+        );
+        updateRoom(roomCode, (r) => ({
+          ...r,
+          game: { ...r.game, startsAt: now + LOBBY_COUNTDOWN_MS, serverTime: now },
+        }));
+        return { ok: true };
       }
       if (!match.startMatch(roomCode)) {
         return { ok: false, error: `Нужно минимум ${MIN_PLAYERS} игрока` };
@@ -444,6 +511,7 @@ function dispatchValidated(
       if (!roomCode || role !== 'host') {
         return { ok: false, error: 'Только ведущий может сбросить игру' };
       }
+      cancelLobbyCountdown(roomCode);
       focal.resetToLobby(roomCode);
       who.cleanupRoom(roomCode);
       pd.cleanupRoom(roomCode);
