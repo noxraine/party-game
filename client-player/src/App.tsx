@@ -49,6 +49,7 @@ import {
   ProfitResult,
 } from './components/ProfitSharingVote';
 import { playBetray, playCooperate } from './lib/sounds';
+import { installSfxUnlock, sfxConfirm, sfxError, sfxTap } from './lib/sfx';
 
 export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
@@ -85,6 +86,8 @@ export default function App() {
     return /^\d{4}$/.test(raw) ? raw : null;
   });
   const offset = useServerOffset();
+
+  useEffect(() => installSfxUnlock(), []);
 
   const phase = room?.game.phase;
   useEffect(() => {
@@ -169,6 +172,7 @@ export default function App() {
       setLate(false);
       setLobbyStep('color');
       haptic([30, 40, 30]);
+      sfxConfirm();
     };
     const fail = (message?: string) => {
       setJoinBusy(false);
@@ -178,6 +182,7 @@ export default function App() {
         setError(message ?? 'Не удалось войти');
       }
       haptic([80, 50, 80]);
+      sfxError();
     };
     const joinAsNew = () => {
       socket.emit('room:join', { code, name }, (res) => {
@@ -220,6 +225,8 @@ export default function App() {
 
   const startGame = () => {
     socket.emit('game:start', (res) => {
+      if (res.ok) sfxConfirm();
+      else sfxError();
       setStartError(res.ok ? null : res.error ?? 'Не удалось начать игру');
     });
   };
@@ -231,9 +238,11 @@ export default function App() {
         setAnsweredRound(room.game.round);
         setError(null);
         haptic([30, 40, 30]);
+        sfxConfirm();
       } else {
         setError(res.error ?? 'Не удалось отправить ответ');
         haptic([80, 50, 80]);
+        sfxError();
       }
     });
   };
@@ -245,9 +254,11 @@ export default function App() {
         setBidRound(room.game.round);
         setError(null);
         haptic([40, 60, 40]);
+        sfxConfirm();
       } else {
         setError(res.error ?? 'Не удалось сделать ставку');
         haptic([80, 50, 80]);
+        sfxError();
       }
     });
   };
@@ -259,9 +270,11 @@ export default function App() {
         setVotedRound(room.game.round);
         setError(null);
         haptic([30, 40, 30]);
+        sfxConfirm();
       } else {
         setError(res.error ?? 'Не удалось проголосовать');
         haptic([80, 50, 80]);
+        sfxError();
       }
     });
   };
@@ -282,6 +295,7 @@ export default function App() {
       } else {
         setError(res.error ?? 'Не удалось сделать выбор');
         haptic([80, 50, 80]);
+        sfxError();
       }
     });
   };
@@ -292,9 +306,11 @@ export default function App() {
         setDrawnRound(room.game.round);
         setError(null);
         haptic([30, 40, 30]);
+        sfxConfirm();
       } else {
         setError(res.error ?? 'Не удалось отправить рисунок');
         haptic([80, 50, 80]);
+        sfxError();
       }
     });
   };
@@ -306,9 +322,11 @@ export default function App() {
         setFaVotedRound(room.game.round);
         setError(null);
         haptic([30, 40, 30]);
+        sfxConfirm();
       } else {
         setError(res.error ?? 'Не удалось проголосовать');
         haptic([80, 50, 80]);
+        sfxError();
       }
     });
   };
@@ -319,9 +337,11 @@ export default function App() {
         setProposedRound(room.game.round);
         setError(null);
         haptic([30, 40, 30]);
+        sfxConfirm();
       } else {
         setError(res.error ?? 'Не удалось отправить предложение');
         haptic([80, 50, 80]);
+        sfxError();
       }
     });
   };
@@ -333,9 +353,11 @@ export default function App() {
         setProfitVotedRound(room.game.round);
         setError(null);
         haptic(accept ? [20, 30, 20] : [60, 40, 60]);
+        sfxConfirm();
       } else {
         setError(res.error ?? 'Не удалось проголосовать');
         haptic([80, 50, 80]);
+        sfxError();
       }
     });
   };
@@ -347,9 +369,11 @@ export default function App() {
         setDeclaredRound(room.game.round);
         setError(null);
         haptic([30, 40, 30]);
+        sfxConfirm();
       } else {
         setError(res.error ?? 'Не удалось объявить долю');
         haptic([80, 50, 80]);
+        sfxError();
       }
     });
   };
@@ -361,9 +385,11 @@ export default function App() {
         setRequestedRound(room.game.round);
         setError(null);
         haptic([30, 40, 30]);
+        sfxConfirm();
       } else {
         setError(res.error ?? 'Не удалось отправить запрос');
         haptic([80, 50, 80]);
+        sfxError();
       }
     });
   };
@@ -373,9 +399,11 @@ export default function App() {
       if (res.ok) {
         setPeekResult({ name: target.name, request: res.peekRequest ?? null });
         haptic([20, 30, 20]);
+        sfxConfirm();
       } else {
         setError(res.error ?? 'Взгляд не удался');
         haptic([80, 50, 80]);
+        sfxError();
       }
     });
   };
@@ -604,7 +632,12 @@ function AnswerScreen({
         placeholder="Твой ответ…"
         autoComplete="off"
         aria-label="Ответ на вопрос"
-        onKeyDown={(e) => e.key === 'Enter' && canSubmit && onSubmit(answer.trim())}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && canSubmit) {
+            sfxTap();
+            onSubmit(answer.trim());
+          }
+        }}
       />
       {error && (
         <p className="w-full rounded-2xl border-3 border-black bg-sunset-dark/40 px-4 py-3 text-center font-semibold">

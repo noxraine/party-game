@@ -6,6 +6,7 @@ import { MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, getVipId } from '@party-game/s
 import { CharacterSprite } from '../motion/CharacterSprite';
 import type { PlayerColorName } from '../motion/sprites';
 import { getPlayerAddressLabel, getPlayerUrl } from '../lib/urls';
+import { sfxCountdownTick } from '../lib/sfx';
 
 // Размеры проектируются под 1080p и масштабируются через vh (720p без прокрутки).
 function vh(pxAt1080: number): string {
@@ -448,6 +449,12 @@ export function CountdownOverlay({ startsAt, offset }: { startsAt: number; offse
   }, []);
   const remaining = startsAt - (now + offset);
   const digit = Math.min(3, Math.max(1, Math.ceil(remaining / 1000)));
+  const lastDigit = useRef<number | null>(null);
+  useEffect(() => {
+    if (lastDigit.current === digit) return;
+    lastDigit.current = digit;
+    sfxCountdownTick();
+  }, [digit]);
   return (
     <div
       className="font-golos fixed inset-0 z-50 flex flex-col items-center justify-center gap-[2vh]"

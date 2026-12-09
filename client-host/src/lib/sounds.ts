@@ -11,6 +11,11 @@ export function ensureAudio(): void {
   if (ctx.state === 'suspended') void ctx.resume();
 }
 
+// Общий контекст для sfx.ts: второй AudioContext не создаём.
+export function getAudioContext(): AudioContext | null {
+  return ctx;
+}
+
 export function playCooperate(): void {
   ensureAudio();
   if (!ctx || ctx.state !== 'running') return;
