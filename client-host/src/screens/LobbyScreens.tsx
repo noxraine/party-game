@@ -5,7 +5,7 @@ import type { MatchDuration, Player, Room } from '@party-game/shared';
 import { MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, getVipId } from '@party-game/shared';
 import { CharacterSprite } from '../motion/CharacterSprite';
 import type { PlayerColorName } from '../motion/sprites';
-import { getPlayerUrl } from '../lib/urls';
+import { getPlayerAddressLabel, getPlayerUrl } from '../lib/urls';
 
 // Размеры проектируются под 1080p и масштабируются через vh (720p без прокрутки).
 function vh(pxAt1080: number): string {
@@ -389,7 +389,7 @@ export function LobbyScreen({ room, onStart }: { room: Room; onStart: () => void
             {room.code}
           </p>
           <p className="max-w-full break-all text-center font-semibold" style={{ fontSize: vh(24) }}>
-            Открой {getPlayerUrl()} и введи код
+            Открой {getPlayerAddressLabel()} и введи код
           </p>
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-[1.4vh]">

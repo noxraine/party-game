@@ -11,6 +11,7 @@ function forwardPort(hostname: string, protocol: string, port: number): string |
 
 export function getServerUrl(): string {
   const env = import.meta.env.VITE_SERVER_URL as string | undefined;
+  if (env === 'same-origin') return window.location.origin;
   if (env) return env;
   const { protocol, hostname } = window.location;
   return forwardPort(hostname, protocol, 3000) ?? `${protocol}//${hostname}:3000`;

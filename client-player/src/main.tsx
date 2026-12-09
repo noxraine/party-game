@@ -24,7 +24,8 @@ if (new URLSearchParams(window.location.search).get('dev') === 'join') {
   });
 }
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// sw.js кэширует корень '/' (ТВ-страницу) — при базе /p/ не регистрируем.
+if (import.meta.env.PROD && import.meta.env.BASE_URL === '/' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
