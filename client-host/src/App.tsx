@@ -629,6 +629,11 @@ function TragedyDeclare({ room, offset }: { room: Room; offset: number }) {
         durationMs={TRAGEDY_DECLARE_DURATION_MS}
         size={190}
       />
+      {tragedy.allSubmittedEarly && (
+        <p className="font-display text-2xl font-black text-sunset drop-shadow-[3px_3px_0_#000]">
+          Все подали, раскрываем через 5 секунд
+        </p>
+      )}
       <p className="font-display text-5xl font-black text-grass-light drop-shadow-[3px_3px_0_#000]">
         🔒 Зафиксировали {declaredCount} из {tragedy.totalPlayers}
       </p>
@@ -641,17 +646,28 @@ function TragedyDeclare({ room, offset }: { room: Room; offset: number }) {
         </div>
       </div>
       <div className="grid w-full grid-cols-2 gap-5 md:grid-cols-4">
-        {room.players.map((p) => (
-          <div key={p.id} className="card flex flex-col items-center gap-2 px-4 py-5 text-center">
-            <span className={`text-6xl ${p.connected ? 'pulse-soft' : ''}`} aria-hidden>
-              {p.emoji}
-            </span>
-            <span className="max-w-full truncate font-display text-lg font-bold">{p.name}</span>
-            {!p.connected && (
-              <span className="text-sm font-semibold text-cream/40">отключился</span>
-            )}
-          </div>
-        ))}
+        {room.players.map((p) => {
+          const locked = tragedy.lockedPlayerIds?.includes(p.id) ?? false;
+          return (
+            <div key={p.id} className="card flex flex-col items-center gap-2 px-4 py-5 text-center">
+              <span className={`text-6xl ${p.connected ? 'pulse-soft' : ''}`} aria-hidden>
+                {p.emoji}
+              </span>
+              <span className="max-w-full truncate font-display text-lg font-bold">{p.name}</span>
+              <span
+                className={`text-2xl leading-none ${locked ? '' : 'invisible'}`}
+                role={locked ? 'img' : undefined}
+                aria-label={locked ? 'зафиксировал' : undefined}
+                aria-hidden={locked ? undefined : true}
+              >
+                🔒
+              </span>
+              {!p.connected && (
+                <span className="text-sm font-semibold text-cream/40">отключился</span>
+              )}
+            </div>
+          );
+        })}
       </div>
       <p className="text-lg font-semibold text-cream/50">
         Значения скрыты до раскрытия 🤫 · фиксация одна, потом — тайный запрос
@@ -760,6 +776,11 @@ function TragedyRequest({ room, offset }: { room: Room; offset: number }) {
           size={190}
         />
       </div>
+      {tragedy.allSubmittedEarly && (
+        <p className="font-display text-2xl font-black text-sunset drop-shadow-[3px_3px_0_#000]">
+          Все подали, раскрываем через 5 секунд
+        </p>
+      )}
       <p className="font-display text-3xl font-black text-grass-light">
         🍲 Котёл: {Math.round((tragedy.pot ?? 0) * 10) / 10}%
       </p>
