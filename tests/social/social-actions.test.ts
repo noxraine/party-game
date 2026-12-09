@@ -1,7 +1,7 @@
 // Социальные действия GRO-20 (QA): юнит-проверки чистых функций
 // server/games/social.ts на подготовленных комнатах (виртуальные часы,
 // tests/balance/engine) + сокетный прогон с ботами (ошибки окна/себя/капа,
-// приватность проекции, один успешный путь при банке ≥ 20).
+// приватность проекции, один успешный путь при банке ≥ 10, кап 10%).
 // Печатает SOCIAL ACTIONS PASSED.
 // Запуск: node orchestration/lib/check.mjs tests/social/social-actions.test.ts
 import type {
@@ -101,7 +101,7 @@ function projectionLeak(s: Room): string | null {
 // ===== 1. Чистые функции =====
 
 function pureSection(): void {
-  // Сетка банков 0..1000: цена или null по капу floor(5%·банк), цена ≤ кап.
+  // Сетка банков 0..1000: цена или null по капу floor(10%·банк), цена ≤ кап.
   let gridBad = 0;
   let capBad = 0;
   for (let bank = 0; bank <= 1000; bank++) {
@@ -116,9 +116,13 @@ function pureSection(): void {
   }
   check(gridBad === 0, `socialPrice: сетка банков 0..1000 × drink/push совпадает с формулой капа (${gridBad} расхождений)`);
   check(capBad === 0, `socialPrice: цена ≤ floor(${SOCIAL_PRICE_CAP_PCT}·insights) на всей сетке (${capBad} нарушений)`);
-  check(socialPrice('drink', 19) === null && socialPrice('drink', 20) === SOCIAL_PRICE_DRINK, 'drink: граница банка 19/20');
-  check(socialPrice('push', 39) === null && socialPrice('push', 40) === SOCIAL_PRICE_PUSH, 'push: граница банка 39/40');
+  check(socialPrice('drink', 9) === null && socialPrice('drink', 10) === SOCIAL_PRICE_DRINK, 'drink: граница банка 9/10 (кап 10%)');
+  check(socialPrice('push', 19) === null && socialPrice('push', 20) === SOCIAL_PRICE_PUSH, 'push: граница банка 19/20 (кап 10%)');
   check(socialPrice('drink', 0) === null, 'drink: банк 0 → null');
+  check(
+    socialPrice('drink', 10) === 1 && socialPrice('push', 10) === null,
+    'после 1-й мини-игры (focal, банк 10): drink доступен, push недоступен',
+  );
 
   // enqueueAct: взаимный толчок сливается на месте первой, id первой сохраняется.
   const drink: QueuedAct = { round: 2, scene: { id: 's0', kind: 'drink', actorId: 'C', targetId: 'D' } };
@@ -204,10 +208,10 @@ function preparedRoomSection(): void {
   check(!again.ok && again.error === 'В этом раунде действие уже использовано', 'одно за окно: второе действие → ошибка');
   check(insightsOf(a.code, p0) === 99, 'одно за окно: отказ не списывает');
 
-  applySeats(a.code, [{}, {}, {}, {}, { insights: 19 }]);
+  applySeats(a.code, [{}, {}, {}, {}, { insights: 9 }]);
   const poor = act(a.code, p4, 'drink', p0);
-  check(!poor.ok && poor.error === 'Не хватает инсайтов для этого действия', 'кап: банк 19 → ошибка');
-  check(insightsOf(a.code, p4) === 19 && scoreOf(a.code, p4) === 0, 'кап: отказ не меняет insights/score');
+  check(!poor.ok && poor.error === 'Не хватает инсайтов для этого действия', 'кап: банк 9 → ошибка');
+  check(insightsOf(a.code, p4) === 9 && scoreOf(a.code, p4) === 0, 'кап: отказ не меняет insights/score');
   check(room(a.code).game.social!.actedIds.length === 1, 'кап: отказ не добавляет в actedIds');
 
   ok(act(a.code, p1, 'push', p2), 'подготовка: push p1→p2');
@@ -310,6 +314,21 @@ function preparedRoomSection(): void {
   );
   fireUntil(() => cDone === 2, 'таймера mutual');
   destroySimRoom(c.code);
+
+  // Комната D: границы капа 10% на настоящих submitAct (drink 9/10, push 19/20).
+  const d = makeRoom(BASE_SEED + 3, 3, {
+    entryPhase: 'reveal',
+    seats: [{ insights: 10 }, { insights: 19 }, { insights: 20 }],
+  });
+  const [d0, d1, d2] = d.ids;
+  ok(act(d.code, d0, 'drink', d1), 'кап 10%: drink с банка 10 доступен');
+  check(insightsOf(d.code, d0) === 10 - SOCIAL_PRICE_DRINK, 'кап 10%: drink списал 1 (банк 10 → 9)');
+  const push19 = act(d.code, d1, 'push', d0);
+  check(!push19.ok && push19.error === 'Не хватает инсайтов для этого действия', 'кап 10%: push с банка 19 → ошибка');
+  check(insightsOf(d.code, d1) === 19, 'кап 10%: отказ push не меняет банк');
+  ok(act(d.code, d2, 'push', d0), 'кап 10%: push с банка 20 доступен');
+  check(insightsOf(d.code, d2) === 20 - SOCIAL_PRICE_PUSH, 'кап 10%: push списал 2 (банк 20 → 18)');
+  destroySimRoom(d.code);
 }
 
 // ===== 3. Полный матч на виртуальных часах (ротация focal → pd → profit) =====
@@ -337,8 +356,8 @@ function matchSection(): void {
   for (const id of r.ids) ok(focal.submitAnswer(r.code, id, 'кот'), 'матч: focal answer');
   fireUntil(() => room(r.code).game.phase === 'reveal', 'матч: reveal');
   check(insightsOf(r.code, p0) === INSIGHTS_MAJORITY, `матч: банк после focal = ${INSIGHTS_MAJORITY}`);
-  const capFail = act(r.code, p0, 'drink', p1);
-  check(!capFail.ok && capFail.error === 'Не хватает инсайтов для этого действия', 'матч: кап при банке 10 → ошибка');
+  const capFail = act(r.code, p0, 'push', p1);
+  check(!capFail.ok && capFail.error === 'Не хватает инсайтов для этого действия', 'матч: кап push при банке 10 → ошибка');
   check(room(r.code).game.social === undefined, 'матч: отказ не создаёт social');
 
   fireUntil(() => room(r.code).game.phase === 'pd_subround1', 'матч: pd_subround1');
@@ -469,8 +488,8 @@ async function socketSection(): Promise<void> {
   check(!badKind.ok && badKind.error === 'Неизвестное действие', 'сокеты: неизвестное действие → ошибка');
   const bankBefore = me.insights;
   const scoreBefore = me.score;
-  const cap = await emit(bots[0].socket, 'social:act', { kind: 'drink', targetId: bots[1].playerId });
-  check(!cap.ok && cap.error === 'Не хватает инсайтов для этого действия', 'сокеты: кап при малом банке → ошибка');
+  const cap = await emit(bots[0].socket, 'social:act', { kind: 'push', targetId: bots[1].playerId });
+  check(!cap.ok && cap.error === 'Не хватает инсайтов для этого действия', 'сокеты: кап push при банке ≤ 10 → ошибка');
   await wait(200);
   const meAfter = hs().players.find((p) => p.id === bots[0].playerId)!;
   check(
@@ -479,7 +498,7 @@ async function socketSection(): Promise<void> {
   );
   check(hs().game.social === undefined, 'сокеты: отказы не создают social');
 
-  // Успешный путь: ищем окно, где у бота банк ≥ 20 (drink стоит 1).
+  // Успешный путь: ищем окно, где у бота банк ≥ 10 (drink стоит 1, кап 10%).
   // Боты продолжают играть сами; если банк не набрался до аукциона —
   // успешный путь пропускается (основная логика покрыта юнит-секциями).
   let success = false;
@@ -488,7 +507,7 @@ async function socketSection(): Promise<void> {
     const s = hs();
     if (s.game.phase === 'auction' || s.game.phase === 'results') break;
     if (WINDOW_PHASES.includes(s.game.phase)) {
-      const actor = s.players.find((p) => p.connected && p.insights >= 20);
+      const actor = s.players.find((p) => p.connected && p.insights >= 10);
       const target = actor && s.players.find((p) => p.connected && p.id !== actor.id);
       if (actor && target) {
         const actorBot = bots.find((b) => b.playerId === actor.id)!;
@@ -546,7 +565,7 @@ async function socketSection(): Promise<void> {
       !phaseHistory.includes('social_interstitial'),
       'сокеты: без успешных действий фазы social_interstitial не было',
     );
-    console.log('note: сокеты: банк ≥ 20 не набрался до аукциона — успешный путь пропущен (покрыт юнит-секциями)');
+    console.log('note: сокеты: банк ≥ 10 не набрался до аукциона — успешный путь пропущен (покрыт юнит-секциями)');
   } else {
     check(phaseHistory.includes('social_interstitial'), 'сокеты: интерстишл зафиксирован в истории фаз');
   }
