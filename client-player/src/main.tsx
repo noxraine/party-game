@@ -1,13 +1,28 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App';
 import './index.css';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+const root = ReactDOM.createRoot(document.getElementById('root')!);
+
+// ?dev=join&step=name|color|ingame|late&vip=1&n=<2..10> — лобби без сокета.
+// Динамический импорт: в dev-превью модуль socket не загружается вообще.
+if (new URLSearchParams(window.location.search).get('dev') === 'join') {
+  import('./components/lobby/LobbyDevPreview').then(({ default: LobbyDevPreview }) => {
+    root.render(
+      <React.StrictMode>
+        <LobbyDevPreview />
+      </React.StrictMode>,
+    );
+  });
+} else {
+  import('./App').then(({ default: App }) => {
+    root.render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>,
+    );
+  });
+}
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

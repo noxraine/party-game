@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import type { ArtifactId, PdChoice, Player, Room } from '@party-game/shared';
+import { useEffect, useState } from 'react';
+import type { Ack, ArtifactId, PdChoice, Player, PlayerColor, Room } from '@party-game/shared';
 import {
   ANSWER_MAX_LENGTH,
   ARTIFACTS,
-  PLAYER_NAME_MAX_LENGTH,
   ROOM_CODE_LENGTH,
   potParamsForN,
 } from '@party-game/shared';
@@ -19,7 +18,11 @@ import { haptic } from './lib/haptics';
 import { useServerOffset, useRemainingMs, HostAwayContext } from './lib/time';
 import { HostAwayOverlay } from './components/HostAwayOverlay';
 import { TactileButton } from './components/TactileButton';
-import { CodeInput } from './components/CodeInput';
+import { CubeAvatar } from './motion/CubeAvatar';
+import { JoinScreen } from './components/lobby/JoinScreen';
+import { ColorPicker } from './components/lobby/ColorPicker';
+import { LobbyScreen } from './components/lobby/LobbyScreen';
+import { LateScreen } from './components/lobby/LateScreen';
 import { WhoInRoomVote, WhoWaiting, WhoInRoomResult } from './components/WhoInRoomVote';
 import {
   PdChoiceScreen,
@@ -70,9 +73,23 @@ export default function App() {
   const [proposedRound, setProposedRound] = useState<number | null>(null);
   const [profitVotedRound, setProfitVotedRound] = useState<number | null>(null);
   const [myProfitVote, setMyProfitVote] = useState(false);
+  const [lobbyStep, setLobbyStep] = useState<'color' | 'ingame'>('ingame');
+  const [late, setLate] = useState(false);
+  const [joinBusy, setJoinBusy] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [qrCode] = useState(() => {
+    const raw = new URLSearchParams(window.location.search)
+      .get('room')
+      ?.replace(/\D/g, '')
+      .slice(0, ROOM_CODE_LENGTH) ?? '';
+    return /^\d{4}$/.test(raw) ? raw : null;
+  });
   const offset = useServerOffset();
 
   const phase = room?.game.phase;
+  useEffect(() => {
+    if (phase && phase !== 'lobby') setLobbyStep('ingame');
+  }, [phase]);
   useEffect(() => {
     if (phase === 'lobby') {
       setAnsweredRound(null);
@@ -93,6 +110,7 @@ export default function App() {
       setMyRequest(0);
       setMyVoteName('');
       setPeekResult(null);
+      setStartError(null);
     }
   }, [phase]);
 
@@ -101,6 +119,7 @@ export default function App() {
     (id) => {
       setPlayerId(id);
       setError(null);
+      setLate(false);
     },
     () => {
       setRoom(null);
@@ -114,6 +133,7 @@ export default function App() {
       setPlayerId(null);
       setAnsweredRound(null);
       setBidRound(null);
+      setLate(false);
       setError('Ведущий закрыл комнату 🌙');
       haptic([60, 40, 60]);
     };
@@ -134,6 +154,74 @@ export default function App() {
     setPlayerId(null);
     setAnsweredRound(null);
     setBidRound(null);
+    setLate(false);
+    setLobbyStep('ingame');
+    setStartError(null);
+  };
+
+  const handleJoin = (code: string, name: string) => {
+    if (joinBusy) return;
+    setJoinBusy(true);
+    setError(null);
+    const finishOk = (playerId: string) => {
+      setJoinBusy(false);
+      setPlayerId(playerId);
+      setLate(false);
+      setLobbyStep('color');
+      haptic([30, 40, 30]);
+    };
+    const fail = (message?: string) => {
+      setJoinBusy(false);
+      if (message && message.startsWith('Игра уже идёт')) {
+        setLate(true);
+      } else {
+        setError(message ?? 'Не удалось войти');
+      }
+      haptic([80, 50, 80]);
+    };
+    const joinAsNew = () => {
+      socket.emit('room:join', { code, name }, (res) => {
+        if (res.ok && res.playerId) {
+          localStorage.setItem('dvorik:code', code);
+          localStorage.setItem('dvorik:name', name);
+          // playerToken — секрет возврата игрока: только в storage, не в UI и не в логи.
+          if (res.playerToken) {
+            savePlayerSession({ code, token: res.playerToken, name, playerId: res.playerId });
+          }
+          finishOk(res.playerId);
+        } else {
+          fail(res.error);
+        }
+      });
+    };
+    const session = loadPlayerSession();
+    if (session && session.code === code) {
+      socket.emit(
+        'room:reclaim_player',
+        { code: session.code, token: session.token },
+        (res) => {
+          if (res.ok && res.playerId) {
+            finishOk(res.playerId);
+            return;
+          }
+          clearPlayerSession();
+          joinAsNew();
+        },
+      );
+      return;
+    }
+    joinAsNew();
+  };
+
+  const pickColor = (color: PlayerColor) =>
+    new Promise<Ack>((resolve) => {
+      socket.emit('player:color', { color }, resolve);
+    });
+
+  const startGame = () => {
+    socket.emit('game:start', (res) => {
+      setStartError(res.ok ? null : res.error ?? 'Не удалось начать игру');
+    });
   };
 
   const submitAnswer = (answer: string) => {
@@ -298,15 +386,16 @@ export default function App() {
     <HostAwayContext.Provider value={hostAway}>
       <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-6 px-5 py-8">
         {!room || !me ? (
-          <JoinScreen
-            error={error}
-            onJoined={(id) => {
-              setPlayerId(id);
-              setError(null);
-              haptic([30, 40, 30]);
-            }}
-            onError={setError}
-          />
+          late ? (
+            <LateScreen
+              onBack={() => {
+                setLate(false);
+                setError(null);
+              }}
+            />
+          ) : (
+            <JoinScreen qrCode={qrCode} error={error} busy={joinBusy} onJoin={handleJoin} />
+          )
         ) : room.game.phase === 'act1_focal' ? (
           answeredRound === room.game.round ? (
             <WaitingScreen room={room} myAnswer={myAnswer} />
@@ -448,177 +537,29 @@ export default function App() {
           <RevealScreen room={room} meId={me.id} />
         ) : room.game.phase === 'intermission' ? (
           <IntermissionScreen room={room} me={me} onLeave={leave} />
+        ) : lobbyStep === 'color' && room.game.startsAt == null ? (
+          <ColorPicker
+            room={room}
+            me={me}
+            onPick={pickColor}
+            onDone={() => setLobbyStep('ingame')}
+          />
         ) : (
-          <LobbyScreen room={room} me={me} onLeave={leave} />
+          <LobbyScreen
+            room={room}
+            me={me}
+            offset={offset}
+            startError={startError}
+            onStart={startGame}
+            onChangeColor={() => setLobbyStep('color')}
+            onLeave={leave}
+          />
         )}
       </main>
       {hostAway && room && (
         <HostAwayOverlay graceEndsAt={room.hostGraceEndsAt ?? null} offset={offset} />
       )}
     </HostAwayContext.Provider>
-  );
-}
-
-function JoinScreen({
-  error,
-  onJoined,
-  onError,
-}: {
-  error: string | null;
-  onJoined: (playerId: string) => void;
-  onError: (message: string | null) => void;
-}) {
-  const [code, setCode] = useState(() => {
-    const fromUrl = new URLSearchParams(window.location.search)
-      .get('room')
-      ?.replace(/\D/g, '')
-      .slice(0, ROOM_CODE_LENGTH);
-    const raw = fromUrl || localStorage.getItem('dvorik:code') || '';
-    return raw.padEnd(ROOM_CODE_LENGTH, ' ');
-  });
-  const [name, setName] = useState(() => localStorage.getItem('dvorik:name') ?? '');
-  const [busy, setBusy] = useState(false);
-  const joiningRef = useRef(false);
-
-  const codeComplete = /^\d{4}$/.test(code);
-  const canJoin = codeComplete && name.trim().length > 0 && !busy;
-
-  const joinAsNew = () => {
-    socket.emit('room:join', { code, name }, (res) => {
-      joiningRef.current = false;
-      setBusy(false);
-      if (res.ok && res.playerId) {
-        localStorage.setItem('dvorik:code', code);
-        localStorage.setItem('dvorik:name', name.trim());
-        // playerToken — секрет возврата игрока: только в storage, не в UI и не в логи.
-        if (res.playerToken) {
-          savePlayerSession({
-            code,
-            token: res.playerToken,
-            name: name.trim(),
-            playerId: res.playerId,
-          });
-        }
-        onJoined(res.playerId);
-      } else {
-        onError(res.error ?? 'Не удалось войти');
-        haptic([80, 50, 80]);
-      }
-    });
-  };
-
-  const join = () => {
-    if (!codeComplete || !name.trim() || joiningRef.current) return;
-    joiningRef.current = true;
-    setBusy(true);
-    onError(null);
-    const session = loadPlayerSession();
-    if (session && session.code === code) {
-      socket.emit(
-        'room:reclaim_player',
-        { code: session.code, token: session.token },
-        (res) => {
-          if (res.ok && res.playerId) {
-            joiningRef.current = false;
-            setBusy(false);
-            onJoined(res.playerId);
-            return;
-          }
-          clearPlayerSession();
-          joinAsNew();
-        },
-      );
-      return;
-    }
-    joinAsNew();
-  };
-
-  useEffect(() => {
-    if (!codeComplete || !name.trim() || busy) return;
-    // Сохранённый токен для этого кода — возврат места делает useRoomSync (reclaim).
-    const session = loadPlayerSession();
-    if (session && session.code === code) return;
-    join();
-  }, [code, name]);
-
-  return (
-    <>
-      <h1 className="text-center font-display text-4xl font-black text-sunset drop-shadow-[3px_3px_0_#000]">
-        Дворик 🏡
-      </h1>
-      <p className="text-center font-semibold text-cream/70">
-        Введи имя и код с экрана телевизора
-      </p>
-      <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-5">
-        <label className="mb-1 block text-sm font-bold uppercase tracking-wider text-cream/60">
-          Твоё имя
-        </label>
-        <input
-          className="w-full rounded-2xl border-3 border-black bg-wood-dark px-4 py-3 font-body text-xl font-bold text-cream outline-none placeholder:text-cream/20 focus:border-grass-light"
-          value={name}
-          onChange={(e) => setName(e.target.value.slice(0, PLAYER_NAME_MAX_LENGTH))}
-          maxLength={PLAYER_NAME_MAX_LENGTH}
-          placeholder="Например, Лиса"
-          autoComplete="nickname"
-          aria-label="Имя игрока"
-          onKeyDown={(e) => e.key === 'Enter' && canJoin && join()}
-        />
-        <label className="mb-2 mt-4 block text-sm font-bold uppercase tracking-wider text-cream/60">
-          Код комнаты
-        </label>
-        <CodeInput value={code} onChange={setCode} />
-        <p className="mt-3 text-center text-sm font-semibold text-cream/50">
-          {codeComplete
-            ? name.trim()
-              ? 'Подключаемся…'
-              : 'Осталось ввести имя ☝️'
-            : '4 цифры с телевизора 📺'}
-        </p>
-      </div>
-      {error && (
-        <p className="w-full rounded-2xl border-3 border-black bg-sunset-dark/40 px-4 py-3 text-center font-semibold">
-          {error}
-        </p>
-      )}
-      <TactileButton variant="grass" disabled={!canJoin} onClick={join}>
-        {busy ? 'Заходим…' : 'Подключиться 🌿'}
-      </TactileButton>
-    </>
-  );
-}
-
-function LobbyScreen({
-  room,
-  me,
-  onLeave,
-}: {
-  room: Room;
-  me: { name: string; emoji: string; insights: number; artifact: ArtifactId | null };
-  onLeave: () => void;
-}) {
-  return (
-    <>
-      <div className="card w-full bg-gradient-to-b from-wood-light to-wood p-6 text-center">
-        <span className="text-7xl" aria-hidden>
-          {me.emoji}
-        </span>
-        <h1 className="mt-3 font-display text-3xl font-black text-sunset">{me.name}</h1>
-        <p className="mt-2 font-semibold text-grass-light">Ты в игре! Комната {room.code}</p>
-        <p className="mt-1 font-display text-lg font-bold text-cream/80">
-          ✨ {me.insights} Инсайтов
-        </p>
-        {me.artifact && <ArtifactChip artifact={me.artifact} />}
-      </div>
-      <p className="text-center text-lg font-semibold text-cream/70">
-        Ждём, пока ведущий начнёт игру… Смотри на телевизор 📺
-      </p>
-      <p className="font-display text-xl font-bold">
-        👥 {room.players.filter((p) => p.connected).length}/{room.players.length} во дворике
-      </p>
-      <TactileButton variant="sunset" onClick={onLeave}>
-        Выйти
-      </TactileButton>
-    </>
   );
 }
 
@@ -941,7 +882,8 @@ function AuctionResultScreen({
         <div className="card w-full p-6 text-center">
           {winner ? (
             <p className="font-semibold text-cream/80">
-              Бокс достался: {winner.emoji}{' '}
+              Бокс достался:{' '}
+              <CubeAvatar color={winner.color} size={28} className="inline-block align-middle" />{' '}
               <span className="font-display font-bold">{winner.name}</span> 📦
             </p>
           ) : (
@@ -1240,10 +1182,10 @@ function RequestScreen({
               {opponents.map((p) => (
                 <button
                   key={p.id}
-                  className="rounded-xl border-3 border-black bg-wood-light px-3 py-1 font-bold active:translate-y-0.5"
+                  className="inline-flex items-center gap-1.5 rounded-xl border-3 border-black bg-wood-light px-3 py-1 font-bold active:translate-y-0.5"
                   onClick={() => onPeek(p)}
                 >
-                  {p.emoji} {p.name}
+                  <CubeAvatar color={p.color} size={28} className="shrink-0" /> {p.name}
                 </button>
               ))}
             </div>
