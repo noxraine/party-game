@@ -479,7 +479,8 @@ export interface SocialState {
 // (docs/balance/2026-12-09-social-actions.md, «Итог для кода»).
 export const SOCIAL_PRICE_DRINK = 1;
 export const SOCIAL_PRICE_PUSH = 2;
-export const SOCIAL_PRICE_CAP_PCT = 0.05;
+// предварительно, GRO-20, на утверждение владельца (кап 10%); значение для отката: 0.05
+export const SOCIAL_PRICE_CAP_PCT = 0.10;
 
 // Единственный источник правды о цене для сервера и телефона. Банк —
 // накопленный Player.insights (не score). null — действие недоступно:
