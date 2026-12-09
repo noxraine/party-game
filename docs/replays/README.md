@@ -132,12 +132,18 @@ player-drop (6 ботов).
 
 | Файл | duration | SERVER_SEED | Код / сид комнаты | Игры | Сценарий |
 | --- | --- | --- | --- | --- | --- |
-| `bot-match-8bots.json` | 10 | — (сервер обёртки) | `2010` / `1918896163` | focal-points | полный матч до results + переподключения chaotic |
-| `host-drop.json` | 20 | 6 | `9638` / `1916765064` | focal-points → fake-artist | два обрыва ТВ (фокальные точки, рисование ФХ) и reclaim по токену |
+| `bot-match-8bots.json` | 10 | — (сервер обёртки) | `6012` / `1505085493` | focal-points | полный матч до results + переподключения chaotic |
+| `host-drop.json` | 20 | 6 | `5257` / `10065456` | focal-points → fake-artist | два обрыва ТВ (фокальные точки, рисование ФХ) и reclaim по токену |
 | `bot-match-seed4.json` | 20 | 4 | `9236` / `1430421160` | focal-points → who-in-room | полный матч до results + переподключения chaotic |
 | `bot-match-seed0.json` | 20 | 0 | `2664` / `1416247` | focal-points → prisoners-dilemma | полный матч до results + переподключения chaotic |
 | `bot-match-seed1.json` | 20 | 1 | `6270` / `11749833` | focal-points → profit-sharing | полный матч до results + переподключения chaotic |
 | `player-drop.json` | 20 | 6 | `5257` / `10065456` | focal-points → fake-artist | три обрыва игрока (фокальные точки, рисование ФХ: не-фейк и фейк) и reclaim по токену, `PLAYER_GRACE_MS=120000` |
+
+Финал каждого матча — акт «Трагедия общин» (`act3_tragedy`, стадии
+`declare` → `reveal` → `request`): в логах есть input-события
+`tragedy:declare` и `tragedy:request`, а переходы стадий — таймерные
+события (стадия `reveal` не пропускается досрочно). Регрессия на эти
+события — `tests/replay/tragedy-events.test.ts`.
 
 ## Как добавить фикстуру
 

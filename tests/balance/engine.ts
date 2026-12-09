@@ -63,10 +63,10 @@ export interface SimRoom {
 export function makeRoom(
   seed: number,
   n: number,
-  opts?: { entryPhase?: GamePhase; seats?: SeatSpec[] },
+  opts?: { entryPhase?: GamePhase; seats?: SeatSpec[]; duration?: 10 | 20 | 30 },
 ): SimRoom {
   const code = `SIM${(roomCounter++).toString(36).toUpperCase()}`;
-  createRoom('sim-host', 10, { code, seed });
+  createRoom('sim-host', opts?.duration ?? 10, { code, seed });
   const ids: string[] = [];
   for (let i = 0; i < n; i++) {
     const id = `${code}p${i}`;
@@ -198,20 +198,39 @@ export function playAuction(r: SimRoom, bids: (number | null)[]): Room {
   return room(r.code);
 }
 
+// Запросы: готовый массив (как раньше) либо функция от публичного контекста
+// стадии request (t40u): pot из зафиксированного снимка и своё объявление
+// (сырая доля из снимка; не подавшим — подставленная справедливая доля).
+export type TragedyRequestFn = (i: number, ctx: { pot: number; myDeclaration: number }) => number | null;
+
 export function playTragedy(
   r: SimRoom,
   declarations: (number | null)[],
-  requests: (number | null)[],
+  requests: (number | null)[] | TragedyRequestFn,
 ): Room {
   tragedy.startTragedy(r.code);
   waitTragedyDeclare(r.code);
   r.ids.forEach((id, i) => {
     if (declarations[i] !== null) ok(tragedy.submitDeclaration(r.code, id, declarations[i]!), 'tragedy:declare');
   });
+  // declare → reveal (12 с, котёл фиксируется) → request: reveal проходит таймером.
   fireUntil(() => room(r.code).game.tragedy?.stage === 'request', 'стадии request');
-  r.ids.forEach((id, i) => {
-    if (requests[i] !== null) ok(tragedy.submitRequest(r.code, id, requests[i]!), 'tragedy:request');
-  });
+  if (typeof requests === 'function') {
+    const t = room(r.code).game.tragedy;
+    if (!t || t.pot === null || t.pot === undefined) {
+      throw new Error('котёл не зафиксирован к стадии request');
+    }
+    const pot = t.pot;
+    r.ids.forEach((id, i) => {
+      const myDeclaration = t.declarations.find((d) => d.playerId === id)?.share ?? 0;
+      const value = requests(i, { pot, myDeclaration });
+      if (value !== null) ok(tragedy.submitRequest(r.code, id, value), 'tragedy:request');
+    });
+  } else {
+    r.ids.forEach((id, i) => {
+      if (requests[i] !== null) ok(tragedy.submitRequest(r.code, id, requests[i]!), 'tragedy:request');
+    });
+  }
   advanceToPhase(r.code, 'results');
   return room(r.code);
 }

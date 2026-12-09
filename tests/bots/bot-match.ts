@@ -124,7 +124,16 @@ async function main(): Promise<void> {
   const probePlayer = await connect();
   const probeJoin = await emit(probePlayer, 'room:join', { code: probeRoom.code, name: 'Probe' });
   if (!probeJoin.ok) die(`FAIL: probe join: ${probeJoin.error}`);
-  await emit(probeHost, 'game:start');
+  // MIN_PLAYERS=2 (t66u): проба должна идти в активном матче, а не в лобби.
+  const probeSolo = await emit(probeHost, 'game:start');
+  if (probeSolo.ok || probeSolo.error !== 'Нужно минимум 2 игрока') {
+    die(`FAIL: старт пробы с 1 игроком: ${JSON.stringify(probeSolo)}`);
+  }
+  const probePlayer2 = await connect();
+  const probeJoin2 = await emit(probePlayer2, 'room:join', { code: probeRoom.code, name: 'Probe2' });
+  if (!probeJoin2.ok) die(`FAIL: probe join 2: ${probeJoin2.error}`);
+  const probeStart = await emit(probeHost, 'game:start');
+  if (!probeStart.ok) die(`FAIL: probe game:start: ${probeStart.error}`);
   await wait(300);
 
   let probeSocketDead = false;
@@ -161,6 +170,7 @@ async function main(): Promise<void> {
   await wait(200);
   probeHost.disconnect();
   probePlayer.disconnect();
+  probePlayer2.disconnect();
 
   if (failures.length > 0) {
     for (const f of failures) console.error(f);

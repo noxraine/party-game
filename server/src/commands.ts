@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Ack, ClientToServerEvents } from '@party-game/shared';
+import { MIN_PLAYERS } from '@party-game/shared';
 import {
   closeRoom,
   createRoom,
@@ -420,7 +421,7 @@ function dispatchValidated(
         return { ok: false, error: 'Сейчас нельзя начать игру' };
       }
       if (!match.startMatch(roomCode)) {
-        return { ok: false, error: 'Нужен хотя бы один подключённый игрок' };
+        return { ok: false, error: `Нужно минимум ${MIN_PLAYERS} игрока` };
       }
       return { ok: true };
     }
@@ -434,7 +435,7 @@ function dispatchValidated(
         return { ok: false, error: 'Сейчас нельзя начать следующий раунд' };
       }
       if (!match.startMatch(roomCode)) {
-        return { ok: false, error: 'Нужен хотя бы один подключённый игрок' };
+        return { ok: false, error: `Нужно минимум ${MIN_PLAYERS} игрока` };
       }
       return { ok: true };
     }
@@ -587,6 +588,7 @@ export function disconnect(conn: Conn, transport: Transport): void {
       focal.maybeEarlyReveal(roomCode);
       fake.maybeEarlyDraw(roomCode);
       profit.maybeEarlyVote(roomCode);
+      tragedy.maybeEarlyAdvanceOnDisconnect(roomCode);
       const graceMs = playerGraceMsByRoom.get(roomCode) ?? PLAYER_GRACE_MS;
       // Старые replay-логи записаны без grace игрока: 0 — таймер не заводим.
       if (graceMs <= 0) return;

@@ -21,6 +21,14 @@ import * as tragedy from '../games/tragedy-of-commons';
 
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, Conn>;
 
+// Симуляционный крючок setPotParamsForSim — только для tests/balance:
+// продакшн-сервер не должен стартовать с PARTY_GAME_SIM.
+if (process.env.NODE_ENV === 'production' && process.env.PARTY_GAME_SIM !== undefined) {
+  throw new Error(
+    'PARTY_GAME_SIM задан при NODE_ENV=production: симуляция разрешена только в tests/balance',
+  );
+}
+
 const PORT = Number(process.env.PORT) || 3000;
 
 const app = express();
@@ -86,6 +94,14 @@ function viewFor(room: Room, socket: GameSocket): Room {
   const hidePositionBanks = room.game.phase === 'tragedy_position';
   const position =
     viewerId === undefined ? undefined : tragedy.getPositionFor(room.code, viewerId);
+  // Своё зафиксированное объявление на стадии declare — только самому игроку.
+  // Чужие значения до reveal не приходят никому (в общем состоянии их нет).
+  const myDeclaration =
+    viewerId !== undefined &&
+    room.game.phase === 'act3_tragedy' &&
+    room.game.tragedy?.stage === 'declare'
+      ? tragedy.getMyDeclaration(room.code, viewerId)
+      : undefined;
   return {
     ...room,
     players: room.players.map((p) => {
@@ -118,11 +134,12 @@ function viewFor(room: Room, socket: GameSocket): Room {
           ? { ...room.game.profit, dictatorId: viewerId }
           : room.game.profit,
       tragedy:
-        room.game.tragedy && (seePulse || position)
+        room.game.tragedy && (seePulse || position || myDeclaration !== undefined)
           ? {
               ...room.game.tragedy,
               ...(seePulse ? { requestSum: tragedy.getRequestSum(room.code) } : {}),
               ...(position ? { position } : {}),
+              ...(myDeclaration !== undefined ? { myDeclaration } : {}),
             }
           : room.game.tragedy,
     },

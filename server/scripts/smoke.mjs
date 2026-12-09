@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client';
+import { POT_LIMIT_SQRT_COEFF, TRAGEDY_POT_MARGIN, TRAGEDY_POT_MIN } from '@party-game/shared';
 
 const URL = process.env.SMOKE_URL ?? 'http://localhost:3000';
 const ARTIFACT_IDS = ['shield_chaos', 'soul_gaze', 'raccoon_legacy', 'gold_vein', 'pot_pulse'];
@@ -119,18 +120,59 @@ assert(
   'банк победителя аукциона: 5 (+8 только с золотой жилой)',
 );
 await emit(p1, 'tragedy:declare', { share: 30 });
+const dupDeclare = await emit(p1, 'tragedy:declare', { share: 55 });
+assert(!dupDeclare.ok, 'повторное объявление отклоняется (одна кнопка)');
 await emit(p2, 'tragedy:declare', { share: 30 });
+assert(hostState.game.tragedy.declaredCount === 2, 'declaredCount: зафиксировали 2 из 3');
+assert(
+  [hostState, p1State, p2State, p3State].every((s) => s.game.tragedy.declarations.length === 0),
+  'до reveal значения объявлений скрыты от ТВ и телефонов',
+);
+assert(p1State.game.tragedy.myDeclaration === 30, 'игрок видит своё зафиксированное объявление');
+assert(p3State.game.tragedy.myDeclaration === undefined, 'не подавший не получает myDeclaration');
+assert(hostState.game.tragedy.myDeclaration === undefined, 'ТВ не получает myDeclaration');
 await emit(p3, 'tragedy:declare', { share: 40 });
 await wait(2600);
+assert(
+  hostState.game.phase === 'act3_tragedy' && hostState.game.tragedy.stage === 'reveal',
+  'стадия reveal после declare (досрочно, все зафиксировали)',
+);
+const gap = Math.max(...banksAtFinale) - Math.min(...banksAtFinale);
+const limitA = POT_LIMIT_SQRT_COEFF * Math.sqrt(3) + gap / 2;
+const expectedPotA = Math.min(limitA, Math.max(TRAGEDY_POT_MIN, Math.floor((1 + TRAGEDY_POT_MARGIN) * 100)));
+const reveal = hostState.game.tragedy;
+assert(reveal.declaredSum === 100, 'declaredSum = 30+30+40 = 100');
+assert(reveal.limit === limitA, `limit = L0 = ${POT_LIMIT_SQRT_COEFF}·√3 + gap/2 = ${limitA}`);
+assert(reveal.pot === expectedPotA, `pot = clamp(floor((1+MARGIN)·100), MIN, L0) = ${expectedPotA}`);
+assert(
+  reveal.declarations.length === 3 &&
+    reveal.declarations.every((d, i) => d.playerId === idsA[i] && d.share === [30, 30, 40][i] && !d.defaulted),
+  'на reveal все объявления раскрыты сырыми значениями',
+);
+const revealLeft = hostState.game.timerEndsAt - hostState.game.serverTime;
+assert(revealLeft > 10000 && revealLeft <= 12000, `таймер reveal 12с (${revealLeft}ms)`);
+assert(
+  [p1State, p2State, p3State].every((s) => s.game.tragedy.pot === expectedPotA && s.game.tragedy.declaredSum === 100),
+  'телефоны видят котёл и сумму объявлений',
+);
+const earlyRequest = await emit(p1, 'tragedy:request', { share: 10 });
+assert(!earlyRequest.ok, 'запрос на стадии reveal отклоняется');
+await wait(12500);
+assert(hostState.game.tragedy.stage === 'request', 'стадия request после reveal (без досрочного пропуска)');
+assert(hostState.game.tragedy.pot === expectedPotA, 'котёл остаётся в состоянии на стадии request');
 await emit(p1, 'tragedy:request', { share: 10 });
 await emit(p2, 'tragedy:request', { share: 10 });
 await emit(p3, 'tragedy:request', { share: 10 });
 await wait(2600);
 assert(hostState.game.phase === 'results', 'RESULTS');
-const gap = Math.max(...banksAtFinale) - Math.min(...banksAtFinale);
 assert(
-  hostState.game.tragedy.limit === 85 * Math.sqrt(3) + gap / 2 && hostState.game.tragedy.exploded === false,
-  `котел стабилен, лимит 85·√N + gap/2 = ${85 * Math.sqrt(3) + gap / 2}`,
+  hostState.game.tragedy.limit === limitA && hostState.game.tragedy.exploded === false,
+  `котел стабилен (сумма 30 ≤ pot ${expectedPotA}), лимит ${POT_LIMIT_SQRT_COEFF}·√N + gap/2 = ${limitA}`,
+);
+assert(hostState.game.tragedy.pot === expectedPotA, 'pot сохранён в results');
+assert(
+  hostState.game.tragedy.overDeclaredCount === 0 && hostState.game.tragedy.overDeclaredTotal === 0,
+  'запросы 10/10/10 не превышают объявлений: агрегат 0/0',
 );
 assert(
   hostState.game.tragedy.winnerId === (boxArtifact === 'gold_vein' ? j1.playerId : j2.playerId),

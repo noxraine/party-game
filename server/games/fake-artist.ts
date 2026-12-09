@@ -13,6 +13,7 @@ import {
   FA_IMAGE_MAX_LENGTH,
   FA_RESULTS_DURATION_MS,
   FA_VOTE_DURATION_MS,
+  MINIGAME_MIN_PLAYERS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
 import { getClock, roomRandom, type TimerHandle } from '../src/runtime';
@@ -96,7 +97,7 @@ export function startRound(code: string): Room | undefined {
     return;
   }
   const connected = room.players.filter((p) => p.connected);
-  if (connected.length < 2) return;
+  if (connected.length < MINIGAME_MIN_PLAYERS['fake-artist']) return;
 
   clearTimers(code);
   const word = drawWord(code);

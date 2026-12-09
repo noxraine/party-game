@@ -17,6 +17,25 @@ export function checkPrivacy(viewer: Viewer, s: Room): void {
   if (g.tragedy && g.phase !== 'results' && g.tragedy.requests !== null) {
     die(`PRIVACY_VIOLATION: ${viewer.name} видит тайные запросы трагедии до раскрытия (фаза ${g.phase})`);
   }
+  // «Котёл с запасом» (t40u): до фиксации (стадия reveal) значения объявлений
+  // скрыты от всех зрителей — declarations пуст, pot ещё null. Своё значение
+  // приходит только самому игроку в myDeclaration, хосту не приходит никогда.
+  if (
+    g.tragedy &&
+    (g.phase === 'tragedy_position' ||
+      (g.phase === 'act3_tragedy' &&
+        (g.tragedy.stage === 'position' || g.tragedy.stage === 'declare')))
+  ) {
+    if (g.tragedy.declarations.length > 0) {
+      die(`PRIVACY_VIOLATION: ${viewer.name} видит значения объявлений до reveal (фаза ${g.phase}, стадия ${g.tragedy.stage})`);
+    }
+    if (g.tragedy.pot !== null && g.tragedy.pot !== undefined) {
+      die(`PRIVACY_VIOLATION: ${viewer.name} видит зафиксированный котёл до reveal (фаза ${g.phase}, стадия ${g.tragedy.stage})`);
+    }
+  }
+  if (viewer.role === 'host' && g.tragedy?.myDeclaration !== undefined) {
+    die(`PRIVACY_VIOLATION: ТВ получил myDeclaration (фаза ${g.phase})`);
+  }
   if (g.who && g.phase === 'who_vote' && g.who.results !== null) {
     die(`PRIVACY_VIOLATION: ${viewer.name} видит голоса who до раскрытия`);
   }

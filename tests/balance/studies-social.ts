@@ -342,13 +342,23 @@ export function studyMatchFlow(): StudyResult {
           // Капитал в финале = insights (t24u); позиция — по подключённым,
           // как getPositionFor на сервере (в match-flow все подключены).
           const capitals = beforeTragedy.filter((p) => p.connected).map((p) => p.insights);
+          // Один rng на игрока: сначала бросок объявления, потом запроса;
+          // запрос видит публичный котёл и своё объявление из снимка (t40u).
+          const rngs = types.map((_, i) => botRng(seed, i));
+          const positions = capitals.map((_, i) => positionOf(capitals, i));
           types.forEach((t, i) => {
-            const res = tragedy.submitDeclaration(r.code, r.ids[i], tragedyDeclare(t, botRng(seed, i), n, positionOf(capitals, i)));
+            const res = tragedy.submitDeclaration(r.code, r.ids[i], tragedyDeclare(t, rngs[i], n, positions[i]));
             if (!res.ok) throw new Error(`tragedy:declare: ${res.error}`);
           });
           fireUntil(() => room(r.code).game.tragedy?.stage === 'request', 'стадии request');
+          const tr = room(r.code).game.tragedy;
+          if (!tr || tr.pot === null || tr.pot === undefined) {
+            throw new Error('котёл не зафиксирован к стадии request');
+          }
+          const pot = tr.pot;
           types.forEach((t, i) => {
-            const res = tragedy.submitRequest(r.code, r.ids[i], tragedyRequest(t, botRng(seed, i), n, undefined, positionOf(capitals, i)));
+            const myDeclaration = tr.declarations.find((d) => d.playerId === r.ids[i])?.share ?? 0;
+            const res = tragedy.submitRequest(r.code, r.ids[i], tragedyRequest(t, rngs[i], n, undefined, positions[i], { pot, myDeclaration }));
             if (!res.ok) throw new Error(`tragedy:request: ${res.error}`);
           });
           fireUntil(() => room(r.code).game.phase === 'results', 'results');

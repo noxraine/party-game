@@ -12,6 +12,7 @@ export type BalanceStrategy =
   | 'sneak'
   | 'all-zero'
   | 'leader-protect'
+  | 'pot-aware'
   | 'value-bid'
   | 'sniper';
 
@@ -61,38 +62,70 @@ function randomShare(rng: () => number, position?: BotPosition): number {
   return position.role === 'behind' ? Math.max(first, second) : Math.min(first, second);
 }
 
+// Публичный контекст стадии request (t40u): котёл из снимка declare → reveal
+// и своё зафиксированное объявление (сырая доля; не подавшим — подставленная
+// справедливая доля из снимка).
+export interface TragedyCtx {
+  pot: number;
+  myDeclaration: number;
+}
+
 export function tragedyDeclare(
   s: BalanceStrategy,
   rng: () => number,
   n: number,
   position?: BotPosition,
 ): number {
-  // greedy: 100 — доминирующая стратегия, позиция не важна.
+  // greedy: 100 — открытый жадный, не лжёт, позиция не важна.
   if (s === 'greedy') return 100;
-  if (s === 'cooperator') return position?.role === 'behind' ? Math.floor(100 / n) : 0;
   if (s === 'all-zero') return 0;
   if (s === 'random') return randomShare(rng, position);
+  // Остальные (cooperator, sneak, fair-share, pot-aware, ...) объявляют fair:
+  // с t40u объявление формирует котёл, занижать его кооператору невыгодно.
   return Math.floor(100 / n);
 }
 
+// Порядок бросков rng фиксирован: сначала объявление (tragedyDeclare), потом
+// запрос — вызывающий использует один rng на игрока ради replay.
 export function tragedyRequest(
   s: BalanceStrategy,
   rng: () => number,
   n: number,
   isLeader?: boolean,
   position?: BotPosition,
+  ctx?: TragedyCtx,
 ): number {
   // greedy/sneak: 100 — доминирующая стратегия, позиция не важна.
   if (s === 'greedy' || s === 'sneak') return 100;
-  if (s === 'cooperator') return position?.role === 'behind' ? Math.floor(100 / n) : 0;
   if (s === 'all-zero') return 0;
-  if (s === 'random') return randomShare(rng, position);
+  const fair = Math.floor(100 / n);
+  if (s === 'cooperator') {
+    // Без ctx — прежнее поведение; с ctx лидеру нужен невзрыв (0),
+    // остальным — не больше объявленного и своей доли котла.
+    if (!ctx) return position?.role === 'behind' ? fair : 0;
+    if (position?.role === 'leader') return 0;
+    return Math.min(ctx.myDeclaration, Math.floor(ctx.pot / n));
+  }
+  if (s === 'pot-aware') {
+    // Без ctx котёл неизвестен — запрашиваем fair.
+    if (!ctx) return fair;
+    const potShare = Math.floor(ctx.pot / n);
+    const role = position?.role ?? 'tied';
+    if (role !== 'behind') return Math.min(ctx.myDeclaration, potShare);
+    // behind: котёл можно взорвать одним запросом — спойлерим, иначе доля.
+    return ctx.pot < 100 ? 100 : potShare;
+  }
+  if (s === 'random') {
+    // С ctx: с вероятностью 0.7 запрос = объявление, иначе новый бросок.
+    if (ctx && rng() < 0.7) return ctx.myDeclaration;
+    return randomShare(rng, position);
+  }
   // position приоритетнее isLeader: tied — не лидер, защита только при строгом отрыве.
   if (s === 'leader-protect') {
     const leader = position ? position.role === 'leader' : isLeader === true;
     return leader ? 0 : 100;
   }
-  return Math.floor(100 / n);
+  return fair;
 }
 
 export function dictatorProposal(

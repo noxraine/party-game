@@ -27,7 +27,7 @@ export interface Player {
 
 // Автомат матча: lobby → раунды ротации (act1_focal → reveal,
 // who_vote → who_reveal, …) → auction → auction_reveal
-// → tragedy_position → act3_tragedy (declare → request) → results.
+// → tragedy_position → act3_tragedy (declare → reveal → request) → results.
 export type GamePhase =
   | 'lobby'
   | 'act1_focal'
@@ -78,17 +78,23 @@ export interface AuctionState {
   readonly burnedTotal: number | null;
 }
 
-export type TragedyStage = 'position' | 'declare' | 'request';
+export type TragedyStage = 'position' | 'declare' | 'reveal' | 'request';
 
 export interface TragedyDeclaration {
   readonly playerId: string;
+  // Сырая доля 0–100 (без ×2 за double_request). defaulted — игрок не подал
+  // объявление, подставлена справедливая доля floor(L0 / N).
   readonly share: number;
+  readonly defaulted?: boolean;
 }
 
 export interface TragedyRequest {
   readonly playerId: string;
   readonly request: number;
   readonly effective: number;
+  // Запрос подставлен в resolve (правило R2): игрок не подал запрос, взято его
+  // объявление из снимка или справедливая доля floor(L0/N). Только в results.
+  readonly defaulted?: boolean;
 }
 
 export interface LegacyTransfer {
@@ -115,6 +121,29 @@ export interface TragedyState {
   // (подключённого), в общем состоянии комнаты и хосту не приходит.
   // gap — неотрицательное целое.
   readonly position?: { role: 'leader' | 'tied' | 'behind'; gap: number };
+  // «Котёл с запасом» (t40u). На стадии declare значения объявлений скрыты:
+  // declarations пуст, виден только счётчик зафиксировавших (из totalPlayers).
+  readonly declaredCount?: number;
+  // Приватность: только id зафиксировавших объявление на стадии declare,
+  // в порядке room.players. Никаких сумм — значения объявлений до reveal
+  // не покидают сервер. Публичное поле: идёт всем (ТВ и телефонам).
+  // Со стадии reveal ключ удаляется.
+  readonly lockedPlayerIds?: readonly string[];
+  // true, пока идёт 5-секундный отсчёт после того, как отключился последний
+  // неподавший (стадии declare/request). Публичное поле, без значений игроков.
+  // При переходе в reveal/request/results ключ удаляется.
+  readonly allSubmittedEarly?: boolean;
+  // Со стадии reveal — публично: котёл = clamp(floor((1+MARGIN)·S), MIN, L0),
+  // declaredSum = S по снимку подключённых на момент declare → reveal.
+  readonly pot?: number | null;
+  readonly declaredSum?: number | null;
+  // Агрегат в results без имён: сколько игроков из снимка запросили больше
+  // объявленного (сравнение сырых значений) и сумма превышений.
+  readonly overDeclaredCount?: number | null;
+  readonly overDeclaredTotal?: number | null;
+  // Своё зафиксированное объявление: только в viewFor самого игрока на
+  // стадии declare, хосту и другим не приходит.
+  readonly myDeclaration?: number;
 }
 
 export interface WhoResult {
@@ -244,9 +273,26 @@ export interface HostLine {
 }
 
 export const ROOM_CODE_LENGTH = 4;
-export const MAX_PLAYERS = 8;
+// решение владельца t66u: игра поддерживает от 2 до 10 игроков
+export const MIN_PLAYERS = 2;
+// решение владельца t66u (было 8)
+export const MAX_PLAYERS = 10;
 export const PLAYER_NAME_MAX_LENGTH = 16;
 export const ANSWER_MAX_LENGTH = 40;
+
+// Минимум подключённых для старта мини-игры: при N=2 «кто в комнате»
+// вырождается в ничью 1:1, а фальшивый художник всегда уходит с +15
+// (второй знает, кто фальшивка).
+// предварительно, t70u, на утверждение владельца
+export const MINIGAME_MIN_PLAYERS: Readonly<
+  Record<'focal-points' | 'who-in-room' | 'fake-artist' | 'prisoners-dilemma' | 'profit-sharing', number>
+> = {
+  'focal-points': 2,
+  'prisoners-dilemma': 2,
+  'profit-sharing': 2,
+  'who-in-room': 3,
+  'fake-artist': 3,
+};
 
 export const FOCAL_ANSWER_DURATION_MS = 30_000;
 export const FOCAL_REVEAL_DURATION_MS = 12_000;
@@ -263,17 +309,59 @@ export const TRAGEDY_POSITION_DURATION_MS = 10_000;
 export const TRAGEDY_DECLARE_DURATION_MS = 20_000;
 export const TRAGEDY_REQUEST_DURATION_MS = 20_000;
 export const TRAGEDY_EARLY_DELAY_MS = 2_000;
+// t73u (ночная автономия): отключение последнего неподавшего ускоряет таймер
+// стадий declare/request. откат: false — отключение не ускоряет таймер.
+export const TRAGEDY_EARLY_ON_DISCONNECT = true;
+export const TRAGEDY_DISCONNECT_EARLY_DELAY_MS = 5_000;
 // выведено, капитал = insights (t24u); 0 ради совместимости импортов
 export const ARTIFACT_CAPITAL_VALUE = 0;
 export const RACCOON_SHARE_PERCENT = 20;
+// t73u (ночная автономия): при взрыве и всех нулевых запросах жертва енота —
+// случайный кандидат (сидированный ГПСЧ). откат: false — жертва первая в списке (прежнее поведение).
+export const RACCOON_RANDOM_VICTIM_ON_ALL_ZERO = true;
+// предварительно, t73u (ночная автономия), на утверждение владельца: енот не
+// работает при N=2 — при двух игроках он всегда качает единственного соперника
+// и усиливает лидера (отчёт docs/balance/2026-12-08-players-2-10.md §7, В2). откат: false.
+export const RACCOON_DISABLED_AT_TWO = true;
 export const GOLD_VEIN_INSIGHTS = 8;
 // Лимит котла: SQRT_COEFF * √N + gap * GAP_FACTOR (gap = max−min инсайтов
 // среди подключённых). утверждено владельцем (t27u)
 export const POT_LIMIT_BASE = 0;
-// выведено, t27u: лимит = 85·√N + gap/2
+// выведено, t27u: лимит = k·√N + gap/2 (k = POT_LIMIT_SQRT_COEFF)
 export const POT_LIMIT_PER_PLAYER = 0;
-export const POT_LIMIT_SQRT_COEFF = 85;
+// утверждено владельцем t58u (было 85, t27u); лимит = 110·√N + gap/2
+export const POT_LIMIT_SQRT_COEFF = 110;
 export const POT_LIMIT_GAP_FACTOR = 0.5;
+// «Котёл с запасом» (t40u): pot = clamp(floor((1+MARGIN)·S), MIN, L0),
+// S — сумма эффективных объявлений по снимку.
+// утверждено владельцем t58u (было 0.75 временно, t52u).
+export const TRAGEDY_POT_MARGIN = 0.5;
+// утверждено владельцем t52u: защита от взрыва при нулевых объявлениях;
+// один игрок (запрос ≤ 100) не может взорвать котёл.
+export const TRAGEDY_POT_MIN = 100;
+export const TRAGEDY_POT_REVEAL_DURATION_MS = 12_000;
+
+// Таблица параметров котла по числу подключённых N (инфраструктура t70u).
+// N=3..8: k=110, margin=0.5 (t58u).
+// откат: вернуть записи 2 и 10 к { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN }
+// и запись 9 к { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN }
+export const TRAGEDY_POT_PARAMS_BY_N: Readonly<Record<number, { k: number; margin: number }>> = {
+  2: { k: POT_LIMIT_SQRT_COEFF, margin: 0.3 }, // предварительно, t70u, на утверждение владельца: τ 0.5→0.3 (взрывы 11%→23%), отчёт 2026-12-08-players-2-10 §4.1
+  3: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  4: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  5: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  6: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  7: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  8: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  9: { k: POT_LIMIT_SQRT_COEFF, margin: 0.4 }, // предварительно, t73u, на утверждение владельца: альтернатива аналитика k110/τ0.4 (взрывы 64.3%, cap 42.1%); было { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN } (110/0.5: взрывы 59.5%, cap 46.7%, хрупко), отчёт 2026-12-08-players-2-10 §4.3
+  10: { k: 120, margin: 0.4 }, // предварительно, t70u, на утверждение владельца: было 110/0.5 (cap 52%), отчёт §4.4
+};
+
+// N вне 2..10 прижимается к ближайшему краю: N≤1 → запись N=2, N>10 → N=10.
+export function potParamsForN(n: number): { k: number; margin: number } {
+  const clamped = Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, n));
+  return TRAGEDY_POT_PARAMS_BY_N[clamped];
+}
 
 export const WHO_VOTE_DURATION_MS = 20_000;
 export const WHO_REVEAL_DURATION_MS = 12_000;
@@ -303,6 +391,10 @@ export const PROFIT_POOL = 30;
 // утверждено владельцем (t24u)
 export const PROFIT_ACCEPT_NUMERATOR = 1;
 export const PROFIT_ACCEPT_DENOMINATOR = 2;
+// При ровно 2 участниках порог ≥1/2 вырождается (голос диктатора = 1/2):
+// предложение принимается только при «за» от обоих («ультиматум»).
+// предварительно, t70u, на утверждение владельца
+export const PROFIT_TWO_PLAYER_UNANIMOUS = true;
 export const PROFIT_DICTATE_DURATION_MS = 30_000;
 export const PROFIT_PROPOSAL_DURATION_MS = 8_000;
 export const PROFIT_VOTE_DURATION_MS = 20_000;

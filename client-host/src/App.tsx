@@ -8,7 +8,9 @@ import {
   FOCAL_REVEAL_DURATION_MS,
   TRAGEDY_DECLARE_DURATION_MS,
   TRAGEDY_POSITION_DURATION_MS,
+  TRAGEDY_POT_REVEAL_DURATION_MS,
   TRAGEDY_REQUEST_DURATION_MS,
+  potParamsForN,
 } from '@party-game/shared';
 import { socket, getPlayerUrl } from './lib/socket';
 import { useRoomSync } from './lib/sync';
@@ -195,6 +197,8 @@ export default function App() {
       ) : room.game.phase === 'act3_tragedy' ? (
         room.game.tragedy?.stage === 'declare' ? (
           <TragedyDeclare room={room} offset={offset} />
+        ) : room.game.tragedy?.stage === 'reveal' ? (
+          <TragedyReveal room={room} offset={offset} />
         ) : (
           <TragedyRequest room={room} offset={offset} />
         )
@@ -604,7 +608,10 @@ function TragedyPosition({ room, offset }: { room: Room; offset: number }) {
 function TragedyDeclare({ room, offset }: { room: Room; offset: number }) {
   const tragedy = room.game.tragedy;
   if (!tragedy) return null;
-  const declared = new Map(tragedy.declarations.map((d) => [d.playerId, d.share]));
+  const declaredCount = tragedy.declaredCount ?? 0;
+  const marginPercent = Math.round(potParamsForN(tragedy.totalPlayers).margin * 100);
+  const progress =
+    tragedy.totalPlayers > 0 ? (declaredCount / tragedy.totalPlayers) * 100 : 0;
   return (
     <>
       <p className="font-display text-xl font-bold uppercase tracking-widest text-grass-light">
@@ -614,7 +621,7 @@ function TragedyDeclare({ room, offset }: { room: Room; offset: number }) {
         Объявите свою долю публично…
       </h1>
       <p className="text-xl font-semibold text-cream/70">
-        …а запросите тайно. Совпадать не обязательно 😉
+        Котёл = сумма объявлений + запас {marginPercent}%
       </p>
       <TimerRing
         endsAt={room.game.timerEndsAt}
@@ -622,30 +629,121 @@ function TragedyDeclare({ room, offset }: { room: Room; offset: number }) {
         durationMs={TRAGEDY_DECLARE_DURATION_MS}
         size={190}
       />
+      {tragedy.allSubmittedEarly && (
+        <p className="font-display text-2xl font-black text-sunset drop-shadow-[3px_3px_0_#000]">
+          Все подали, раскрываем через 5 секунд
+        </p>
+      )}
+      <p className="font-display text-5xl font-black text-grass-light drop-shadow-[3px_3px_0_#000]">
+        🔒 Зафиксировали {declaredCount} из {tragedy.totalPlayers}
+      </p>
+      <div className="w-full max-w-xl">
+        <div className="h-4 overflow-hidden rounded-full border-3 border-black bg-wood-dark">
+          <div
+            className="h-full bg-gradient-to-r from-grass to-grass-light transition-all duration-500"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+      </div>
       <div className="grid w-full grid-cols-2 gap-5 md:grid-cols-4">
         {room.players.map((p) => {
-          const share = declared.get(p.id);
+          const locked = tragedy.lockedPlayerIds?.includes(p.id) ?? false;
           return (
             <div key={p.id} className="card flex flex-col items-center gap-2 px-4 py-5 text-center">
-              <span className={`text-6xl ${share === undefined ? 'pulse-soft' : ''}`} aria-hidden>
+              <span className={`text-6xl ${p.connected ? 'pulse-soft' : ''}`} aria-hidden>
                 {p.emoji}
               </span>
               <span className="max-w-full truncate font-display text-lg font-bold">{p.name}</span>
-              {share === undefined ? (
-                <span className="text-sm font-semibold text-sunset-light">
-                  думает<span className="dot">.</span>
-                  <span className="dot">.</span>
-                  <span className="dot">.</span>
-                </span>
-              ) : (
-                <span className="font-display text-3xl font-black text-grass-light">
-                  {share}%
+              <span
+                className={`text-2xl leading-none ${locked ? '' : 'invisible'}`}
+                role={locked ? 'img' : undefined}
+                aria-label={locked ? 'зафиксировал' : undefined}
+                aria-hidden={locked ? undefined : true}
+              >
+                🔒
+              </span>
+              {!p.connected && (
+                <span className="text-sm font-semibold text-cream/40">отключился</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-lg font-semibold text-cream/50">
+        Значения скрыты до раскрытия 🤫 · фиксация одна, потом — тайный запрос
+      </p>
+    </>
+  );
+}
+
+function TragedyReveal({ room, offset }: { room: Room; offset: number }) {
+  const tragedy = room.game.tragedy;
+  if (!tragedy) return null;
+  const byId = new Map(room.players.map((p) => [p.id, p]));
+  const pot = tragedy.pot ?? 0;
+  const limit = tragedy.limit ?? 0;
+  const withMargin = Math.floor(
+    (1 + potParamsForN(tragedy.totalPlayers).margin) * (tragedy.declaredSum ?? 0),
+  );
+  const potLabel = Math.round(pot * 10) / 10;
+  const clampLabel =
+    pot >= limit ? '⛔ максимум котла' : pot > withMargin ? '🛡️ минимум котла' : null;
+  return (
+    <>
+      <p className="font-display text-xl font-bold uppercase tracking-widest text-grass-light">
+        Акт 3 · Трагедия общин 🍲
+      </p>
+      <div className="flex items-center gap-8">
+        <h1 className="font-display text-5xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
+          Объявления раскрыты! 🎴
+        </h1>
+        <TimerRing
+          endsAt={room.game.timerEndsAt}
+          offset={offset}
+          durationMs={TRAGEDY_POT_REVEAL_DURATION_MS}
+          size={110}
+        />
+      </div>
+      <div className="card rise spotlight flex flex-col items-center gap-2 px-16 py-8 text-center">
+        <p className="font-display text-xl font-bold uppercase tracking-widest text-grass-light">
+          🍲 Котёл
+        </p>
+        <p className="font-display text-8xl font-black text-sunset drop-shadow-[5px_5px_0_#000]">
+          {potLabel}%
+        </p>
+        {clampLabel && (
+          <p className="font-display text-xl font-bold text-cream/80">{clampLabel}</p>
+        )}
+      </div>
+      <div className="grid w-full grid-cols-2 gap-5 md:grid-cols-4">
+        {tragedy.declarations.map((d, i) => {
+          const p = byId.get(d.playerId);
+          if (!p) return null;
+          return (
+            <div
+              key={d.playerId}
+              className="card rise flex flex-col items-center gap-2 px-4 py-5 text-center"
+              style={{ animationDelay: `${i * 100}ms` }}
+            >
+              <span className="text-6xl" aria-hidden>
+                {p.emoji}
+              </span>
+              <span className="max-w-full truncate font-display text-lg font-bold">{p.name}</span>
+              <span className="font-display text-3xl font-black text-grass-light">
+                {d.share}%
+              </span>
+              {d.defaulted && (
+                <span className="text-xs font-semibold text-cream/60">
+                  не успел, честная доля
                 </span>
               )}
             </div>
           );
         })}
       </div>
+      <p className="text-xl font-semibold text-cream/70">
+        Дальше — тайные запросы 🤫 Переполните котёл — победит самый скромный 💥
+      </p>
     </>
   );
 }
@@ -678,6 +776,14 @@ function TragedyRequest({ room, offset }: { room: Room; offset: number }) {
           size={190}
         />
       </div>
+      {tragedy.allSubmittedEarly && (
+        <p className="font-display text-2xl font-black text-sunset drop-shadow-[3px_3px_0_#000]">
+          Все подали, раскрываем через 5 секунд
+        </p>
+      )}
+      <p className="font-display text-3xl font-black text-grass-light">
+        🍲 Котёл: {Math.round((tragedy.pot ?? 0) * 10) / 10}%
+      </p>
       <p className="text-xl font-semibold text-cream/80">
         🤫 Тайные запросы: {tragedy.requestsCount} из {tragedy.totalPlayers}
       </p>
@@ -694,7 +800,7 @@ function Results({ room }: { room: Room }) {
   const winner = room.players.find((p) => p.id === tragedy.winnerId) ?? null;
   const byId = new Map(room.players.map((p) => [p.id, p]));
   const declared = new Map(tragedy.declarations.map((d) => [d.playerId, d.share]));
-  const limitLabel = Math.round((tragedy.limit ?? 100) * 10) / 10;
+  const potLabel = Math.round((tragedy.pot ?? tragedy.limit ?? 100) * 10) / 10;
   return (
     <>
       {tragedy.exploded ? <Explosion /> : <Fireworks />}
@@ -706,9 +812,16 @@ function Results({ room }: { room: Room }) {
         {tragedy.exploded ? 'Котел взорвался! 💥' : 'Котел стабилен ✨'}
       </h1>
       <div className="card relative px-10 py-4 text-center font-display text-2xl font-bold">
-        Сумма запросов: <span className="text-sunset">{tragedy.totalRequests}%</span> · Лимит
-        котла: <span className="text-grass-light">{limitLabel}%</span>
+        Сумма запросов: <span className="text-sunset">{tragedy.totalRequests}%</span> · Котёл:{' '}
+        <span className="text-grass-light">{potLabel}%</span>
       </div>
+      {tragedy.overDeclaredCount !== null && tragedy.overDeclaredCount !== undefined && (
+        <p className="relative font-display text-xl font-bold text-cream/85">
+          {tragedy.overDeclaredCount > 0
+            ? `😈 ${tragedy.overDeclaredCount} запросили больше объявленного (+${tragedy.overDeclaredTotal ?? 0}%)`
+            : '🤝 Все сдержали слово'}
+        </p>
+      )}
       {winner && (
         <div
           className={`card rise relative flex flex-col items-center gap-3 px-16 py-10 text-center ${
