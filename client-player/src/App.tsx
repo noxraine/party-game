@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { Ack, ArtifactId, PdChoice, Player, PlayerColor, Room } from '@party-game/shared';
+import type {
+  Ack,
+  ArtifactId,
+  PdChoice,
+  Player,
+  PlayerColor,
+  Room,
+  SocialActionKind,
+} from '@party-game/shared';
 import {
   ANSWER_MAX_LENGTH,
   ARTIFACTS,
@@ -48,6 +56,7 @@ import {
   ProfitVoteWaiting,
   ProfitResult,
 } from './components/ProfitSharingVote';
+import { SocialActions, SocialInterstitialScreen } from './components/SocialActions';
 import { playBetray, playCooperate } from './lib/sounds';
 import { installSfxUnlock, sfxConfirm, sfxError, sfxTap } from './lib/sfx';
 
@@ -408,7 +417,21 @@ export default function App() {
     });
   };
 
+  const submitSocialAct = (kind: SocialActionKind, targetId: string) =>
+    new Promise<Ack>((resolve) => socket.emit('social:act', { kind, targetId }, resolve));
+
   const hostAway = room?.hostConnected === false;
+
+  // Панель под итогами раунда; key сбрасывает шаги при смене окна действий.
+  const socialPanel = room && me && (
+    <SocialActions
+      key={`${room.game.round}:${room.game.phase}`}
+      room={room}
+      me={me}
+      offset={offset}
+      onAct={submitSocialAct}
+    />
+  );
 
   return (
     <HostAwayContext.Provider value={hostAway}>
@@ -442,7 +465,10 @@ export default function App() {
             <WhoInRoomVote room={room} meId={me.id} offset={offset} onVote={submitVote} />
           )
         ) : room.game.phase === 'who_reveal' ? (
-          <WhoInRoomResult room={room} meId={me.id} />
+          <>
+            <WhoInRoomResult room={room} meId={me.id} />
+            {socialPanel}
+          </>
         ) : room.game.phase === 'pd_subround1' || room.game.phase === 'pd_subround2' ? (
           pdChosenKey === `${room.game.round}:${room.game.pd?.subround}` ? (
             <PdWaiting room={room} choice={myPdChoice} />
@@ -452,7 +478,10 @@ export default function App() {
         ) : room.game.phase === 'pd_intermission' ? (
           <PdIntermissionResult room={room} meId={me.id} offset={offset} />
         ) : room.game.phase === 'pd_reveal' ? (
-          <PdFinalResult room={room} meId={me.id} />
+          <>
+            <PdFinalResult room={room} meId={me.id} />
+            {socialPanel}
+          </>
         ) : room.game.phase === 'fake_artist_drawing' ? (
           drawnRound === room.game.round ? (
             <FakeArtistDrawWaiting room={room} />
@@ -468,7 +497,10 @@ export default function App() {
             <FakeArtistVote room={room} offset={offset} onVote={submitFaVote} />
           )
         ) : room.game.phase === 'fake_artist_results' ? (
-          <FakeArtistResult room={room} meId={me.id} />
+          <>
+            <FakeArtistResult room={room} meId={me.id} />
+            {socialPanel}
+          </>
         ) : room.game.phase === 'profit_dictator' ? (
           room.game.profit?.dictatorId === me.id ? (
             proposedRound === room.game.round ? (
@@ -488,7 +520,10 @@ export default function App() {
             <ProfitSharingVote room={room} offset={offset} onVote={submitProfitVote} />
           )
         ) : room.game.phase === 'profit_results' ? (
-          <ProfitResult room={room} meId={me.id} />
+          <>
+            <ProfitResult room={room} meId={me.id} />
+            {socialPanel}
+          </>
         ) : room.game.phase === 'auction' ? (
           bidRound === room.game.round ? (
             <AuctionWaitingScreen room={room} myBid={myBid} />
@@ -562,9 +597,14 @@ export default function App() {
         ) : room.game.phase === 'results' ? (
           <TragedyResultScreen room={room} me={me} myRequest={myRequest} />
         ) : room.game.phase === 'reveal' ? (
-          <RevealScreen room={room} meId={me.id} />
+          <>
+            <RevealScreen room={room} meId={me.id} />
+            {socialPanel}
+          </>
         ) : room.game.phase === 'intermission' ? (
           <IntermissionScreen room={room} me={me} onLeave={leave} />
+        ) : room.game.phase === 'social_interstitial' ? (
+          <SocialInterstitialScreen />
         ) : lobbyStep === 'color' && room.game.startsAt == null ? (
           <ColorPicker
             room={room}

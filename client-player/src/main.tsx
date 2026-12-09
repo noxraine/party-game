@@ -5,12 +5,22 @@ import './index.css';
 const root = ReactDOM.createRoot(document.getElementById('root')!);
 
 // ?dev=join&step=name|color|ingame|late&vip=1&n=<2..10> — лобби без сокета.
+// ?dev=social&step=target|action|confirm|done|poor — социальные действия без сокета.
 // Динамический импорт: в dev-превью модуль socket не загружается вообще.
-if (new URLSearchParams(window.location.search).get('dev') === 'join') {
+const devPreview = new URLSearchParams(window.location.search).get('dev');
+if (devPreview === 'join') {
   import('./components/lobby/LobbyDevPreview').then(({ default: LobbyDevPreview }) => {
     root.render(
       <React.StrictMode>
         <LobbyDevPreview />
+      </React.StrictMode>,
+    );
+  });
+} else if (devPreview === 'social') {
+  import('./components/SocialDevPreview').then(({ default: SocialDevPreview }) => {
+    root.render(
+      <React.StrictMode>
+        <SocialDevPreview />
       </React.StrictMode>,
     );
   });
