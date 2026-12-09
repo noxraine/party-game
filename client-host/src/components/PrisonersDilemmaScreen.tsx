@@ -6,6 +6,8 @@ import {
   PD_REVEAL_DURATION_MS,
 } from '@party-game/shared';
 import { TimerRing } from './TimerRing';
+import { CharacterSprite } from '../motion/CharacterSprite';
+import { useVhPx } from '../lib/layout';
 import { isMuted } from '../lib/tension';
 import { playBetray, playCooperate } from '../lib/sounds';
 
@@ -14,6 +16,7 @@ function betrayerCount(sub: PdSubroundResult): number {
 }
 
 export function PrisonersDilemmaScreen({ room, offset }: { room: Room; offset: number }) {
+  const chipSprite = useVhPx(40);
   const pd = room.game.pd;
   const phase = room.game.phase;
 
@@ -32,15 +35,15 @@ export function PrisonersDilemmaScreen({ room, offset }: { room: Room; offset: n
     const progress = pd.totalPlayers > 0 ? (pd.choicesCount / pd.totalPlayers) * 100 : 0;
     return (
       <>
-        <p className="font-display text-xl font-bold uppercase tracking-widest text-grass-light">
+        <p className="tv-label font-display font-bold uppercase tracking-widest text-grass-light">
           Раунд {room.game.round} · Дилемма заключённого 🤝🔪
         </p>
-        <h1 className="font-display text-5xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
+        <h1 className="tv-h1 font-display font-black text-sunset drop-shadow-[4px_4px_0_#000]">
           Подраунд {pd.subround} из 2
           {pd.subround === 2 && <span className="ml-4 text-red-400">выплаты ×1.5 🔥</span>}
         </h1>
         {pd.subround === 2 && pd.first && (
-          <p className="text-xl font-semibold text-cream/80">
+          <p className="tv-body font-semibold text-cream/80">
             В подраунде 1 предали: {betrayerCount(pd.first)} — ставки выше, месть или прощение?
           </p>
         )}
@@ -48,10 +51,10 @@ export function PrisonersDilemmaScreen({ room, offset }: { room: Room; offset: n
           endsAt={room.game.timerEndsAt}
           offset={offset}
           durationMs={PD_CHOICE_DURATION_MS}
-          size={210}
+          size={180}
         />
         <div className="w-full max-w-xl text-center">
-          <p className="mb-2 text-xl font-semibold text-cream/80">
+          <p className="tv-body mb-2 font-semibold text-cream/80">
             🤫 Выбирают тайно · {pd.choicesCount} из {pd.totalPlayers}
           </p>
           <div className="h-4 overflow-hidden rounded-full border-3 border-black bg-wood-dark">
@@ -61,14 +64,14 @@ export function PrisonersDilemmaScreen({ room, offset }: { room: Room; offset: n
             />
           </div>
         </div>
-        <div className="flex flex-wrap justify-center gap-4">
+        <div className="flex flex-wrap justify-center gap-[0.8vw]">
           {room.players.map((p) => (
-            <div key={p.id} className="card flex items-center gap-3 px-5 py-3">
-              <span className={`text-3xl ${chooserIds.has(p.id) ? '' : 'pulse-soft'}`} aria-hidden>
-                {p.emoji}
+            <div key={p.id} className="card flex items-center gap-2 px-[0.8vw] py-[0.6vh]">
+              <span className={chooserIds.has(p.id) ? undefined : 'pulse-soft'}>
+                <CharacterSprite color={p.color} anim="idle" size={chipSprite} />
               </span>
-              <span className="font-display text-lg font-bold">{p.name}</span>
-              <span className="text-sm font-semibold text-cream/60">
+              <span className="tv-body max-w-32 truncate font-display font-bold">{p.name}</span>
+              <span className="tv-note font-semibold text-cream/60">
                 {chooserIds.has(p.id) ? '🤐 выбрал' : 'думает…'}
               </span>
             </div>
@@ -82,7 +85,7 @@ export function PrisonersDilemmaScreen({ room, offset }: { room: Room; offset: n
     return (
       <>
         <div className="flex items-center gap-8">
-          <h1 className="font-display text-5xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
+          <h1 className="tv-h1 font-display font-black text-sunset drop-shadow-[4px_4px_0_#000]">
             Обсуждение 🗣️
           </h1>
           <TimerRing
@@ -92,16 +95,16 @@ export function PrisonersDilemmaScreen({ room, offset }: { room: Room; offset: n
             size={100}
           />
         </div>
-        <div className="card w-full max-w-3xl p-8 text-center">
-          <p className="font-display text-xl font-bold text-cream/70">Итог подраунда 1</p>
-          <p className="mt-2 font-display text-6xl font-black text-sunset">
+        <div className="card w-full max-w-3xl p-[2vh] text-center">
+          <p className="tv-body font-display font-bold text-cream/70">Итог подраунда 1</p>
+          <p className="tv-title mt-2 font-display font-black text-sunset">
             Предали: {betrayerCount(pd.first)} из {pd.totalPlayers}
           </p>
         </div>
-        <p className="max-w-2xl text-center text-xl font-semibold text-cream/80">
+        <p className="tv-body max-w-2xl text-center font-semibold text-cream/80">
           Обсудите вслух, не называя имён на табло — их нет. Каждый знает только свой выбор.
         </p>
-        <p className="text-xl font-semibold text-cream/70">
+        <p className="tv-body font-semibold text-cream/70">
           Дальше — подраунд 2, ставки выше. Месть или прощение? 🔥
         </p>
       </>
@@ -112,7 +115,7 @@ export function PrisonersDilemmaScreen({ room, offset }: { room: Room; offset: n
     return (
       <>
         <div className="flex items-center gap-8">
-          <h1 className="font-display text-5xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
+          <h1 className="tv-h1 font-display font-black text-sunset drop-shadow-[4px_4px_0_#000]">
             Дилемма: итоги 💰
           </h1>
           <TimerRing
@@ -122,16 +125,16 @@ export function PrisonersDilemmaScreen({ room, offset }: { room: Room; offset: n
             size={100}
           />
         </div>
-        <div className="card w-full max-w-3xl p-8 text-center">
-          <p className="font-display text-2xl font-bold">
+        <div className="card w-full max-w-3xl p-[2vh] text-center">
+          <p className="tv-h2 font-display font-bold">
             Предали в подраунде 1: <span className="text-sunset">{betrayerCount(pd.first)}</span>
           </p>
-          <p className="mt-3 font-display text-2xl font-bold">
+          <p className="tv-h2 mt-3 font-display font-bold">
             Предали в подраунде 2 (×1.5):{' '}
             <span className="text-sunset">{betrayerCount(pd.second)}</span>
           </p>
         </div>
-        <p className="text-xl font-semibold text-cream/70">
+        <p className="tv-body font-semibold text-cream/70">
           Свои выплаты каждый смотрит на телефоне 📱
         </p>
       </>

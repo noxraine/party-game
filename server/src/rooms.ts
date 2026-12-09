@@ -1,6 +1,7 @@
-import type { GameState, MatchDuration, Player, Room } from '@party-game/shared';
+import type { GameState, MatchDuration, Player, PlayerColor, Room } from '@party-game/shared';
 import {
   MAX_PLAYERS,
+  PLAYER_COLORS,
   PLAYER_NAME_MAX_LENGTH,
   ROOM_CODE_LENGTH,
 } from '@party-game/shared';
@@ -14,6 +15,19 @@ import {
 
 // Первые 8 не менять: порядок зашит в старые replay-записи.
 const PLAYER_EMOJI = ['🦊', '🐸', '🦉', '🐝', '🦝', '🐢', '🦔', '🐙', '🐼', '🦁'];
+
+function isPlayerColor(value: unknown): value is PlayerColor {
+  return typeof value === 'string' && (PLAYER_COLORS as readonly string[]).includes(value);
+}
+
+// Детерминированно, без ГПСЧ: желаемый, если свободен, иначе первый свободный
+// по порядку PLAYER_COLORS. Занятость — по всем игрокам списка (офлайн держат цвет).
+function pickFreeColor(players: readonly Player[], desired?: unknown): PlayerColor {
+  const taken = new Set(players.map((p) => p.color));
+  if (isPlayerColor(desired) && !taken.has(desired)) return desired;
+  // Свободный цвет всегда есть: вход ограничен MAX_PLAYERS = PLAYER_COLORS.length.
+  return PLAYER_COLORS.find((c) => !taken.has(c))!;
+}
 
 const rooms = new Map<string, Room>();
 const roomSeeds = new Map<string, number>();
@@ -98,6 +112,7 @@ export function createRoom(
   hostId: string,
   rawDuration?: number,
   opts?: { code?: string; seed?: number },
+  countdown?: boolean,
 ): Room {
   const duration: MatchDuration =
     rawDuration === 10 || rawDuration === 30 ? rawDuration : 20;
@@ -112,6 +127,8 @@ export function createRoom(
     players: [],
     game: initialGame(),
     createdAt: getClock().now(),
+    // Поле только когда включён: старые записи replay не меняются.
+    ...(countdown === true ? { countdown: true as const } : {}),
   };
   return commit(room);
 }
@@ -125,7 +142,8 @@ export function joinRoom(
   playerId: string,
   rawName: string,
   // Только replay старых логов (до playerTokens): раньше имя возвращало место.
-  opts?: { allowNameReconnect?: boolean },
+  // color — желаемый цвет новичка; реконнект по имени сохраняет прежний.
+  opts?: { allowNameReconnect?: boolean; color?: string },
 ): JoinResult {
   const room = rooms.get(code);
   if (!room) return { ok: false, error: 'Комната не найдена' };
@@ -159,6 +177,7 @@ export function joinRoom(
     id: playerId,
     name,
     emoji: PLAYER_EMOJI[room.players.length % PLAYER_EMOJI.length],
+    color: pickFreeColor(room.players, opts?.color),
     score: 0,
     insights: 0,
     artifact: null,
@@ -167,6 +186,30 @@ export function joinRoom(
   };
   commit({ ...room, players: [...room.players, player] });
   return { ok: true, room: rooms.get(code)!, playerId };
+}
+
+export function setPlayerColor(
+  code: string,
+  playerId: string,
+  color: string,
+): { ok: true } | { ok: false; error: string } {
+  const room = rooms.get(code);
+  if (!room) return { ok: false, error: 'Комната не найдена' };
+  if (room.game.phase !== 'lobby') {
+    return { ok: false, error: 'Цвет можно сменить только в лобби' };
+  }
+  if (!isPlayerColor(color)) return { ok: false, error: 'Неизвестный цвет' };
+  if (room.players.some((p) => p.id !== playerId && p.color === color)) {
+    return { ok: false, error: 'Этот цвет уже занят' };
+  }
+  if (!room.players.some((p) => p.id === playerId)) {
+    return { ok: false, error: 'Игрок не в комнате' };
+  }
+  commit({
+    ...room,
+    players: room.players.map((p) => (p.id === playerId ? { ...p, color } : p)),
+  });
+  return { ok: true };
 }
 
 export function setPlayerConnected(code: string, playerId: string, connected: boolean): void {

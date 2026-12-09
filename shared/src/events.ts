@@ -1,5 +1,5 @@
 import type { StateMeta } from './sync';
-import type { MatchDuration, PdChoice, ProfitShare, Room } from './types';
+import type { MatchDuration, PdChoice, PlayerColor, ProfitShare, Room } from './types';
 
 export interface Ack {
   ok: boolean;
@@ -16,6 +16,12 @@ export interface Ack {
 export interface JoinPayload {
   code: string;
   name: string;
+  // Желаемый цвет; если занят/невалиден — назначается свободный, ошибки нет.
+  color?: PlayerColor;
+}
+
+export interface ColorPayload {
+  color: PlayerColor;
 }
 
 export interface AnswerPayload {
@@ -36,6 +42,8 @@ export interface PeekPayload {
 
 export interface CreatePayload {
   duration?: MatchDuration;
+  // Отсчёт 3-2-1 перед стартом; без поля — старый мгновенный старт.
+  countdown?: boolean;
 }
 
 export interface ReclaimHostPayload {
@@ -77,6 +85,7 @@ export interface ClientToServerEvents {
   'room:join': (payload: JoinPayload, ack: (res: Ack) => void) => void;
   'room:reclaim_host': (payload: ReclaimHostPayload, ack: (res: Ack) => void) => void;
   'room:reclaim_player': (payload: ReclaimPlayerPayload, ack: (res: Ack) => void) => void;
+  'player:color': (payload: ColorPayload, ack: (res: Ack) => void) => void;
   'room:leave': () => void;
   'room:request_full_state': (ack?: (res: Ack) => void) => void;
   'game:start': (ack: (res: Ack) => void) => void;

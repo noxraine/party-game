@@ -1,5 +1,10 @@
 import { io } from 'socket.io-client';
-import { POT_LIMIT_SQRT_COEFF, TRAGEDY_POT_MARGIN, TRAGEDY_POT_MIN } from '@party-game/shared';
+import {
+  PLAYER_COLORS,
+  POT_LIMIT_SQRT_COEFF,
+  TRAGEDY_POT_MARGIN,
+  TRAGEDY_POT_MIN,
+} from '@party-game/shared';
 
 const URL = process.env.SMOKE_URL ?? 'http://localhost:3000';
 const ARTIFACT_IDS = ['shield_chaos', 'soul_gaze', 'raccoon_legacy', 'gold_vein', 'pot_pulse'];
@@ -455,9 +460,129 @@ hostBack.emit('room:leave');
 await wait(250);
 assert(closed, 'явный уход ведущего закрыл комнату');
 hostBack.disconnect();
+
+// ===== ЛОББИ-ЛЕСТНИЦА: цвета, VIP-старт, отсчёт 3-2-1 =====
+const lh = await connect();
+let lhState = null;
+lh.on('room:state', (s) => (lhState = s));
+const colorOf = (id) => lhState.players.find((p) => p.id === id)?.color;
+
+// Комната без отсчёта: цвета и VIP-старт.
+const createdL = await emit(lh, 'room:create', {});
+assert(createdL.ok, `лобби-комната ${createdL.code}`);
+const l1 = await emit(p1, 'room:join', { code: createdL.code, name: 'Лиса', color: 'teal' });
+const l2 = await emit(p2, 'room:join', { code: createdL.code, name: 'Ёж' });
+const l3 = await emit(p3b, 'room:join', { code: createdL.code, name: 'Сова', color: 'teal' });
+assert(l1.ok && l2.ok && l3.ok, 'три игрока вошли в лобби');
+await wait(150);
+assert(colorOf(l1.playerId) === 'teal', 'желаемый свободный цвет выдан (teal)');
+assert(colorOf(l2.playerId) === 'pink', 'без запроса — первый свободный по порядку (pink)');
+assert(colorOf(l3.playerId) === 'yellow', 'занятый желаемый заменён первым свободным (yellow)');
+assert(new Set(lhState.players.map((p) => p.color)).size === 3, 'цвета уникальны');
+assert(lhState.countdown === undefined, 'без countdown поле отсутствует');
+
+const busyColor = await emit(p2, 'player:color', { color: 'teal' });
+assert(!busyColor.ok && busyColor.error === 'Этот цвет уже занят', 'player:color на занятый цвет → ошибка');
+const freeColor = await emit(p2, 'player:color', { color: 'tomato' });
+assert(freeColor.ok, 'player:color на свободный цвет → ok');
+await wait(150);
+assert(colorOf(l2.playerId) === 'tomato', 'смена цвета видна в состоянии');
+const unknownColor = await emit(p2, 'player:color', { color: 'banana' });
+assert(!unknownColor.ok && unknownColor.error === 'Неизвестный цвет', 'неизвестный цвет → ошибка');
+const hostColor = await emit(lh, 'player:color', { color: 'lime' });
+assert(!hostColor.ok, 'ведущий не может менять цвет игрока');
+
+const notVip = await emit(p2, 'game:start');
+assert(!notVip.ok && notVip.error === 'Начать может только ведущий или первый игрок', 'не-VIP не может стартовать');
+const vipStart = await emit(p1, 'game:start');
+assert(vipStart.ok, 'VIP (первый вошедший) стартует с телефона');
+await wait(150);
+assert(lhState.game.phase === 'act1_focal', 'без countdown старт мгновенный');
+assert(lhState.game.startsAt === undefined, 'без countdown startsAt не появляется');
+const colorInGame = await emit(p2, 'player:color', { color: 'lime' });
+assert(!colorInGame.ok && colorInGame.error === 'Цвет можно сменить только в лобби', 'цвет вне лобби не меняется');
+
+await emit(lh, 'game:reset');
+await wait(150);
+p1.emit('room:leave');
+await wait(150);
+const notVip2 = await emit(p3b, 'game:start');
+assert(!notVip2.ok, 'после ухода VIP третий игрок не может стартовать');
+const vip2 = await emit(p2, 'game:start');
+assert(vip2.ok, 'VIP перешёл ко второму игроку');
+await wait(150);
+assert(lhState.game.phase === 'act1_focal', 'новый VIP стартовал матч');
+await emit(lh, 'game:reset');
+await wait(150);
+p3b.emit('room:leave');
+await wait(150);
+const solo = await emit(p2, 'game:start');
+assert(!solo.ok && solo.error === 'Нужно минимум 2 игрока', 'при 1 подключённом старт отклонён');
+
+// Комната с отсчётом: lobby + startsAt, вход во время отсчёта, старт по таймеру.
+const createdD = await emit(lh, 'room:create', { countdown: true });
+assert(createdD.ok, `комната с отсчётом ${createdD.code}`);
+await wait(150);
+assert(lhState.countdown === true, 'countdown сохранён в комнате');
+const d1 = await emit(p1, 'room:join', { code: createdD.code, name: 'Лиса' });
+const d2 = await emit(p2, 'room:join', { code: createdD.code, name: 'Ёж' });
+assert(d1.ok && d2.ok, 'игроки вошли в комнату с отсчётом');
+await wait(150);
+const startD = await emit(p1, 'game:start');
+assert(startD.ok, 'VIP запустил отсчёт');
+await wait(150);
+assert(lhState.game.phase === 'lobby' && typeof lhState.game.startsAt === 'number', 'отсчёт: фаза lobby и startsAt');
+const cdLeft = lhState.game.startsAt - lhState.game.serverTime;
+assert(cdLeft > 2000 && cdLeft <= 3000, `отсчёт 3с (${cdLeft}ms)`);
+const againD = await emit(p1, 'game:start');
+assert(againD.ok, 'повторный game:start во время отсчёта — ok');
+const p4 = await connect();
+const d4 = await emit(p4, 'room:join', { code: createdD.code, name: 'Ворон' });
+assert(d4.ok, 'вход во время отсчёта разрешён');
+await wait(3200);
+assert(lhState.game.phase === 'act1_focal', 'после отсчёта матч стартовал');
+assert(lhState.game.startsAt === undefined, 'после старта startsAt убран');
+
+// Отмена отсчёта: остался 1 подключённый.
+await emit(lh, 'game:reset');
+await wait(150);
+p4.emit('room:leave');
+await wait(150);
+const startC = await emit(p1, 'game:start');
+assert(startC.ok, 'отсчёт запущен при 2 подключённых');
+await wait(150);
+assert(typeof lhState.game.startsAt === 'number', 'startsAt выставлен');
+p2.emit('room:leave');
+await wait(3400);
+assert(lhState.game.phase === 'lobby' && lhState.game.startsAt === null, 'отсчёт отменён: остался 1 игрок');
+
+// Полная комната: 10 цветов по порядку, 11-й не входит.
+const createdF = await emit(lh, 'room:create', {});
+const fullSockets = [p1, p2, p3b, p4];
+for (let i = 0; i < 6; i++) fullSockets.push(await connect());
+for (let i = 0; i < fullSockets.length; i++) {
+  const j = await emit(fullSockets[i], 'room:join', { code: createdF.code, name: `Игрок${i + 1}` });
+  assert(j.ok, `игрок ${i + 1} вошёл в полную комнату`);
+}
+await wait(200);
+assert(
+  lhState.players.length === 10 &&
+    lhState.players.every((p, i) => p.color === PLAYER_COLORS[i]),
+  '10 игроков: цвета по порядку PLAYER_COLORS, без повторов',
+);
+const p11 = await connect();
+const j11 = await emit(p11, 'room:join', { code: createdF.code, name: 'Одиннадцатый' });
+assert(!j11.ok && j11.error === 'Комната заполнена', '11-й игрок отклонён');
+p11.disconnect();
+for (const s of fullSockets.slice(4)) s.disconnect();
+lh.emit('room:leave');
+await wait(250);
+lh.disconnect();
+
 p1.disconnect();
 p2.disconnect();
 p3b.disconnect();
+p4.disconnect();
 
 console.log('\nSMOKE TEST PASSED ✅');
 process.exit(0);

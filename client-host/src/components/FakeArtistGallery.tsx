@@ -6,6 +6,8 @@ import {
   FA_VOTE_DURATION_MS,
 } from '@party-game/shared';
 import { TimerRing } from './TimerRing';
+import { CharacterSprite } from '../motion/CharacterSprite';
+import { gridColsFor, useVhPx, vh } from '../lib/layout';
 
 function DrawingGrid({
   room,
@@ -16,14 +18,18 @@ function DrawingGrid({
   staggerMs: number;
   reveal: boolean;
 }) {
+  const authorSprite = useVhPx(28);
   const fa = room.game.fakeArtist;
   if (!fa || !fa.drawings) return null;
-  const cols = Math.max(2, Math.ceil(Math.sqrt(fa.drawings.length)));
+  const n = fa.drawings.length;
+  const cols = gridColsFor(n);
+  // Высота рисунка ограничена доступной высотой экрана: максимум два ряда.
+  const imgAt1080 = reveal ? (n > 8 ? 170 : 220) : n > 8 ? 230 : n > 6 ? 270 : 320;
   const byId = new Map(room.players.map((p) => [p.id, p]));
   const voteCount = new Map((fa.results ?? []).map((r) => [r.number, r.count]));
   return (
     <div
-      className="grid w-full max-w-4xl gap-6"
+      className="grid w-full gap-[1vh]"
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
     >
       {fa.drawings.map((d, i) => {
@@ -32,22 +38,22 @@ function DrawingGrid({
         return (
           <div
             key={d.number}
-            className={`rise card bg-white p-3 ${
+            className={`rise card min-w-0 bg-white p-[0.4vw] ${
               isFake ? 'betray-flash border-red-500' : ''
             }`}
             style={{ animationDelay: `${i * staggerMs}ms` }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="rounded-xl border-3 border-black bg-gradient-to-b from-sunset-light to-sunset px-3 py-1 font-display text-xl font-black text-wood-dark">
+            <div className="flex items-center justify-between gap-1">
+              <span className="tv-body rounded-xl border-3 border-black bg-gradient-to-b from-sunset-light to-sunset px-2 py-0.5 font-display font-black text-wood-dark">
                 №{d.number}
               </span>
               {isFake && (
-                <span className="rounded-xl border-3 border-black bg-red-500 px-3 py-1 font-display text-sm font-black text-cream">
+                <span className="tv-note rounded-xl border-3 border-black bg-red-500 px-2 py-0.5 font-display font-black text-cream">
                   🎭 Фальшивый!
                 </span>
               )}
               {reveal && !isFake && fa.caught && (
-                <span className="rounded-xl border-3 border-black bg-grass px-3 py-1 font-display text-sm font-black text-cream">
+                <span className="tv-note rounded-xl border-3 border-black bg-grass px-2 py-0.5 font-display font-black text-cream">
                   +5 ✨
                 </span>
               )}
@@ -55,15 +61,23 @@ function DrawingGrid({
             <img
               src={d.image}
               alt={`Рисунок №${d.number}`}
-              className="mt-2 w-full rounded-xl border-3 border-black bg-white"
+              className="mt-1 w-full rounded-xl border-3 border-black bg-white object-contain"
+              style={{ height: vh(imgAt1080) }}
             />
             {reveal && (
-              <p className="mt-2 text-center font-display text-lg font-bold text-wood-dark">
-                {author ? `${author.emoji} ${author.name}` : '❓ не нарисовал'}
-                <span className="ml-2 text-wood-dark/60">
+              <div className="tv-note mt-1 flex items-center justify-center gap-1 text-center font-display font-bold text-wood-dark">
+                {author ? (
+                  <>
+                    <CharacterSprite color={author.color} anim="idle" size={authorSprite} />
+                    <span className="max-w-24 truncate">{author.name}</span>
+                  </>
+                ) : (
+                  '❓ не нарисовал'
+                )}
+                <span className="shrink-0 text-wood-dark/60">
                   🗳️ {voteCount.get(d.number) ?? 0}
                 </span>
-              </p>
+              </div>
             )}
           </div>
         );
@@ -73,6 +87,9 @@ function DrawingGrid({
 }
 
 export function FakeArtistScreen({ room, offset }: { room: Room; offset: number }) {
+  const chipSprite = useVhPx(40);
+  const fakeSprite = useVhPx(90);
+  const guesserSprite = useVhPx(28);
   const fa = room.game.fakeArtist;
   if (!fa) return null;
   const phase = room.game.phase;
@@ -82,17 +99,17 @@ export function FakeArtistScreen({ room, offset }: { room: Room; offset: number 
     const progress = fa.totalPlayers > 0 ? (fa.drawingsCount / fa.totalPlayers) * 100 : 0;
     return (
       <>
-        <p className="font-display text-xl font-bold uppercase tracking-widest text-grass-light">
+        <p className="tv-label font-display font-bold uppercase tracking-widest text-grass-light">
           Раунд {room.game.round} · Фальшивый художник 🎨
         </p>
-        <div className="card max-w-4xl bg-gradient-to-b from-wood-light to-wood px-12 py-8 text-center">
-          <h1 className="font-display text-4xl font-black text-cream">
+        <div className="card max-w-4xl bg-gradient-to-b from-wood-light to-wood px-[2.5vw] py-[2vh] text-center">
+          <h1 className="tv-h2 font-display font-black text-cream">
             Фальшивый художник
           </h1>
-          <p className="mt-3 text-lg font-semibold text-cream/70">
+          <p className="tv-body mt-2 font-semibold text-cream/70">
             Слово раунда — только на телефонах художников 📱
           </p>
-          <p className="mt-1 text-lg font-semibold text-cream/70">
+          <p className="tv-body mt-1 font-semibold text-cream/70">
             Один игрок его не видит и блефует 🎭
           </p>
         </div>
@@ -100,10 +117,10 @@ export function FakeArtistScreen({ room, offset }: { room: Room; offset: number 
           endsAt={room.game.timerEndsAt}
           offset={offset}
           durationMs={FA_DRAW_DURATION_MS}
-          size={200}
+          size={180}
         />
         <div className="w-full max-w-xl text-center">
-          <p className="mb-2 text-xl font-semibold text-cream/80">
+          <p className="tv-body mb-2 font-semibold text-cream/80">
             🖌️ Игроки рисуют на телефонах · {fa.drawingsCount} из {fa.totalPlayers} готово
           </p>
           <div className="h-4 overflow-hidden rounded-full border-3 border-black bg-wood-dark">
@@ -113,17 +130,16 @@ export function FakeArtistScreen({ room, offset }: { room: Room; offset: number 
             />
           </div>
         </div>
-        <div className="flex flex-wrap justify-center gap-4">
+        <div className="flex flex-wrap justify-center gap-[0.8vw]">
           {room.players.map((p) => (
-            <div key={p.id} className="card flex items-center gap-3 px-5 py-3">
+            <div key={p.id} className="card flex items-center gap-2 px-[0.8vw] py-[0.6vh]">
               <span
-                className={`text-3xl ${drawerIds.has(p.id) || !p.connected ? '' : 'pulse-soft'}`}
-                aria-hidden
+                className={drawerIds.has(p.id) || !p.connected ? undefined : 'pulse-soft'}
               >
-                {p.emoji}
+                <CharacterSprite color={p.color} anim="idle" size={chipSprite} />
               </span>
-              <span className="font-display text-lg font-bold">{p.name}</span>
-              <span className="text-sm font-semibold text-cream/60">
+              <span className="tv-body max-w-32 truncate font-display font-bold">{p.name}</span>
+              <span className="tv-note font-semibold text-cream/60">
                 {!p.connected
                   ? 'отключился'
                   : drawerIds.has(p.id)
@@ -141,18 +157,18 @@ export function FakeArtistScreen({ room, offset }: { room: Room; offset: number 
     return (
       <>
         <div className="flex items-center gap-8">
-          <h1 className="font-display text-5xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
+          <h1 className="tv-h1 font-display font-black text-sunset drop-shadow-[4px_4px_0_#000]">
             Галерея рисунков 🖼️
           </h1>
           <TimerRing
             endsAt={room.game.timerEndsAt}
             offset={offset}
             durationMs={FA_GALLERY_DURATION_MS}
-            size={110}
+            size={100}
           />
         </div>
         <DrawingGrid room={room} staggerMs={500} reveal={false} />
-        <p className="text-xl font-semibold text-cream/70">
+        <p className="tv-body font-semibold text-cream/70">
           Все рисунки анонимны. Запоминайте номера — скоро голосование! 🗳️
         </p>
       </>
@@ -164,19 +180,19 @@ export function FakeArtistScreen({ room, offset }: { room: Room; offset: number 
     return (
       <>
         <div className="flex items-center gap-8">
-          <h1 className="font-display text-5xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
+          <h1 className="tv-h1 font-display font-black text-sunset drop-shadow-[4px_4px_0_#000]">
             Кто Фальшивый художник? 🎭
           </h1>
           <TimerRing
             endsAt={room.game.timerEndsAt}
             offset={offset}
             durationMs={FA_VOTE_DURATION_MS}
-            size={110}
+            size={100}
           />
         </div>
         <DrawingGrid room={room} staggerMs={120} reveal={false} />
         <div className="w-full max-w-xl text-center">
-          <p className="mb-2 text-xl font-semibold text-cream/80">
+          <p className="tv-body mb-2 font-semibold text-cream/80">
             📱 Выберите номер рисунка на телефоне · {fa.votesCount} из {fa.totalPlayers}
           </p>
           <div className="h-4 overflow-hidden rounded-full border-3 border-black bg-wood-dark">
@@ -196,7 +212,7 @@ export function FakeArtistScreen({ room, offset }: { room: Room; offset: number 
     <>
       <div className="flex items-center gap-8">
         <h1
-          className={`font-display text-5xl font-black drop-shadow-[4px_4px_0_#000] ${
+          className={`tv-h1 font-display font-black drop-shadow-[4px_4px_0_#000] ${
             fa.caught ? 'text-grass-light' : 'text-sunset-dark'
           }`}
         >
@@ -206,44 +222,43 @@ export function FakeArtistScreen({ room, offset }: { room: Room; offset: number 
           endsAt={room.game.timerEndsAt}
           offset={offset}
           durationMs={FA_RESULTS_DURATION_MS}
-          size={110}
+          size={90}
         />
       </div>
       <DrawingGrid room={room} staggerMs={120} reveal />
       {fake && (
-        <div className="card rise spotlight flex items-center gap-6 px-10 py-6 text-center">
-          <span className="text-7xl" aria-hidden>
-            {fake.emoji}
-          </span>
-          <div>
-            <p className="font-display text-3xl font-black text-sunset">{fake.name}</p>
-            <p className="text-lg font-semibold text-cream/80">
+        <div className="card rise spotlight flex items-center gap-[1vw] px-[1.5vw] py-[0.8vh] text-center">
+          <CharacterSprite color={fake.color} anim="idle" size={fakeSprite} />
+          <div className="min-w-0">
+            <p className="tv-h2 truncate font-display font-black text-sunset">{fake.name}</p>
+            <p className="tv-note font-semibold text-cream/80">
               не знал слово раунда{' '}
               {fa.fakeNumber !== null && `· рисовал №${fa.fakeNumber}`}
             </p>
-            <p className="font-display text-2xl font-black text-grass-light">
+            <p className="tv-body font-display font-black text-grass-light">
               {fa.caught ? '+0 ✨ · остальные +5 ✨' : '+15 ✨ за идеальный блеф'}
             </p>
           </div>
         </div>
       )}
       {guessers.size > 0 && (
-        <div className="flex flex-wrap justify-center gap-3">
+        <div className="flex flex-wrap justify-center gap-2">
           {[...guessers].map((id) => {
             const p = room.players.find((pl) => pl.id === id);
             if (!p) return null;
             return (
-              <span
+              <div
                 key={id}
-                className="coop-glow rounded-2xl border-3 border-black bg-grass-dark/60 px-4 py-2 font-display text-lg font-bold"
+                className="coop-glow tv-note inline-flex items-center gap-1 rounded-2xl border-3 border-black bg-grass-dark/60 px-2 py-0.5 font-display font-bold"
               >
-                {p.emoji} {p.name} 🎯 угадал
-              </span>
+                <CharacterSprite color={p.color} anim="idle" size={guesserSprite} />
+                <span className="max-w-28 truncate">{p.name}</span> 🎯 угадал
+              </div>
             );
           })}
         </div>
       )}
-      <p className="text-xl font-semibold text-cream/70">
+      <p className="tv-body font-semibold text-cream/70">
         {fa.caught
           ? 'Его рисунок набрал больше всех голосов — все остальные получают +5 ✨'
           : 'Его рисунок не вычислили — фальшивый художник получает +15 ✨'}

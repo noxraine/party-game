@@ -2,6 +2,7 @@ import type { Room } from '@party-game/shared';
 import { haptic } from '../lib/haptics';
 import { useRemainingMs } from '../lib/time';
 import { TactileButton } from './TactileButton';
+import { CubeAvatar } from '../motion/CubeAvatar';
 
 function ProposalList({ room }: { room: Room }) {
   const profit = room.game.profit;
@@ -16,8 +17,9 @@ function ProposalList({ room }: { room: Room }) {
             key={share.playerId}
             className="flex items-center justify-between rounded-2xl border-3 border-black bg-wood-light px-4 py-2 font-bold"
           >
-            <span className="truncate">
-              {p.emoji} {p.name}
+            <span className="flex min-w-0 items-center gap-2">
+              <CubeAvatar color={p.color} size={28} className="shrink-0" />
+              <span className="truncate">{p.name}</span>
             </span>
             <span className="ml-3 shrink-0 font-display text-xl text-sunset">
               {share.amount} ✨
@@ -153,7 +155,8 @@ export function ProfitResult({ room, meId }: { room: Room; meId: string }) {
       >
         {dictator && (
           <p className="font-semibold text-cream/80">
-            Диктатор: {dictator.emoji}{' '}
+            Диктатор:{' '}
+            <CubeAvatar color={dictator.color} size={28} className="inline-block align-middle" />{' '}
             <span className="font-display font-bold text-sunset-light">{dictator.name}</span>
             {iAmDictator && ' (ты)'}
           </p>

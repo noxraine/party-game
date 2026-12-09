@@ -4,6 +4,7 @@ import { PROFIT_POOL } from '@party-game/shared';
 import { haptic } from '../lib/haptics';
 import { useRemainingMs } from '../lib/time';
 import { TactileButton } from './TactileButton';
+import { CubeAvatar } from '../motion/CubeAvatar';
 
 export function DictatorDistribution({
   room,
@@ -69,9 +70,7 @@ export function DictatorDistribution({
             key={p.id}
             className="card flex items-center gap-3 px-4 py-3"
           >
-            <span className="text-3xl" aria-hidden>
-              {p.emoji}
-            </span>
+            <CubeAvatar color={p.color} size={36} className="shrink-0" />
             <span className="flex-1 truncate font-display text-lg font-bold">
               {p.name}
               {p.id === room.game.profit?.dictatorId && ' (ты)'}

@@ -1,6 +1,7 @@
 import type { Room } from '@party-game/shared';
 import { haptic } from '../lib/haptics';
 import { useRemainingMs } from '../lib/time';
+import { CubeAvatar } from '../motion/CubeAvatar';
 
 export function FakeArtistGalleryWait({ room }: { room: Room }) {
   const fa = room.game.fakeArtist;
@@ -56,11 +57,18 @@ export function FakeArtistVote({
           {seconds} ⏳
         </p>
       </div>
-      <div className="grid w-full grid-cols-2 gap-3">
+      {/* До 10 рисунков: ceil(N/2) колонок в 2 ряда, кнопки не меньше 56 px. */}
+      <div
+        className="grid w-full gap-2"
+        style={{
+          gridTemplateColumns: `repeat(${Math.max(2, Math.ceil(fa.drawings.length / 2))}, minmax(0, 1fr))`,
+        }}
+      >
         {fa.drawings.map((d) => (
           <button
             key={d.number}
-            className="card bg-white p-2 transition-transform duration-100 active:translate-x-0.5 active:translate-y-0.5 active:shadow-chunky-sm"
+            className="card bg-white p-1.5 transition-transform duration-100 active:translate-x-0.5 active:translate-y-0.5 active:shadow-chunky-sm"
+            style={{ minHeight: 56 }}
             onClick={() => {
               haptic(30);
               onVote(d.number);
@@ -70,9 +78,9 @@ export function FakeArtistVote({
             <img
               src={d.image}
               alt={`Рисунок ${d.number}`}
-              className="w-full rounded-xl border-3 border-black bg-white"
+              className="w-full rounded-lg border-3 border-black bg-white"
             />
-            <span className="mt-2 block rounded-xl border-3 border-black bg-gradient-to-b from-sunset-light to-sunset px-3 py-1 font-display text-2xl font-black text-wood-dark">
+            <span className="mt-1.5 block rounded-lg border-3 border-black bg-gradient-to-b from-sunset-light to-sunset px-1 py-0.5 font-display text-xl font-black text-wood-dark">
               {d.number}
             </span>
           </button>
@@ -138,7 +146,8 @@ export function FakeArtistResult({ room, meId }: { room: Room; meId: string }) {
       >
         {fake && (
           <p className="font-semibold text-cream/80">
-            Фальшивый художник: {fake.emoji}{' '}
+            Фальшивый художник:{' '}
+            <CubeAvatar color={fake.color} size={28} className="inline-block align-middle" />{' '}
             <span className="font-display font-bold text-sunset-light">{fake.name}</span>
           </p>
         )}

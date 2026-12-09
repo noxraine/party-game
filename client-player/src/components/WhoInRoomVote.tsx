@@ -1,6 +1,7 @@
 import type { Player, Room } from '@party-game/shared';
 import { haptic } from '../lib/haptics';
 import { useRemainingMs } from '../lib/time';
+import { CubeAvatar } from '../motion/CubeAvatar';
 
 export function WhoInRoomVote({
   room,
@@ -43,9 +44,7 @@ export function WhoInRoomVote({
               onVote(p);
             }}
           >
-            <span className="text-4xl" aria-hidden>
-              {p.emoji}
-            </span>
+            <CubeAvatar color={p.color} size={40} className="shrink-0" />
             <span className="flex-1 truncate font-display text-xl font-bold">{p.name}</span>
             <span className="text-2xl" aria-hidden>
               👈
@@ -127,8 +126,9 @@ export function WhoInRoomResult({ room, meId }: { room: Room; meId: string }) {
               key={r.targetId}
               className="flex items-center justify-between rounded-2xl border-3 border-black bg-wood-light px-4 py-2 font-bold"
             >
-              <span className="truncate">
-                {p.emoji} {p.name}
+              <span className="flex min-w-0 items-center gap-2">
+                <CubeAvatar color={p.color} size={28} className="shrink-0" />
+                <span className="truncate">{p.name}</span>
               </span>
               <span className="ml-3 shrink-0 font-display text-sunset">×{r.count}</span>
             </div>

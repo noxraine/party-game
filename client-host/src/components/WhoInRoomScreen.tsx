@@ -1,6 +1,9 @@
 import type { Room } from '@party-game/shared';
 import { WHO_REVEAL_DURATION_MS, WHO_VOTE_DURATION_MS } from '@party-game/shared';
 import { TimerRing } from './TimerRing';
+import { PlayerGrid } from './PlayerGrid';
+import { CharacterSprite } from '../motion/CharacterSprite';
+import { useVhPx } from '../lib/layout';
 
 export function WhoInRoomScreen({
   room,
@@ -11,6 +14,8 @@ export function WhoInRoomScreen({
   offset: number;
   mode: 'vote' | 'reveal';
 }) {
+  const chipSprite = useVhPx(40);
+  const voterSprite = useVhPx(30);
   const who = room.game.who;
   if (!who) return null;
 
@@ -19,11 +24,11 @@ export function WhoInRoomScreen({
     const progress = who.totalPlayers > 0 ? (who.votesCount / who.totalPlayers) * 100 : 0;
     return (
       <>
-        <p className="font-display text-xl font-bold uppercase tracking-widest text-grass-light">
+        <p className="tv-label font-display font-bold uppercase tracking-widest text-grass-light">
           Раунд {room.game.round} · Кто в этой комнате 👀
         </p>
-        <div className="card max-w-4xl bg-gradient-to-b from-wood-light to-wood px-12 py-10 text-center">
-          <h1 className="font-display text-5xl font-black leading-tight text-cream">
+        <div className="card max-w-4xl bg-gradient-to-b from-wood-light to-wood px-[2.5vw] py-[2.5vh] text-center">
+          <h1 className="tv-h1 font-display font-black leading-tight text-cream">
             {who.question}
           </h1>
         </div>
@@ -31,10 +36,10 @@ export function WhoInRoomScreen({
           endsAt={room.game.timerEndsAt}
           offset={offset}
           durationMs={WHO_VOTE_DURATION_MS}
-          size={220}
+          size={180}
         />
         <div className="w-full max-w-xl text-center">
-          <p className="mb-2 text-xl font-semibold text-cream/80">
+          <p className="tv-body mb-2 font-semibold text-cream/80">
             🤫 Голосуйте тайно на телефонах · {who.votesCount} из {who.totalPlayers}
           </p>
           <div className="h-4 overflow-hidden rounded-full border-3 border-black bg-wood-dark">
@@ -44,14 +49,14 @@ export function WhoInRoomScreen({
             />
           </div>
         </div>
-        <div className="flex flex-wrap justify-center gap-4">
+        <div className="flex flex-wrap justify-center gap-[0.8vw]">
           {room.players.map((p) => (
-            <div key={p.id} className="card flex items-center gap-3 px-5 py-3">
-              <span className={`text-3xl ${voterIds.has(p.id) ? '' : 'pulse-soft'}`} aria-hidden>
-                {p.emoji}
+            <div key={p.id} className="card flex items-center gap-2 px-[0.8vw] py-[0.6vh]">
+              <span className={voterIds.has(p.id) ? undefined : 'pulse-soft'}>
+                <CharacterSprite color={p.color} anim="idle" size={chipSprite} />
               </span>
-              <span className="font-display text-lg font-bold">{p.name}</span>
-              <span className="text-sm font-semibold text-cream/60">
+              <span className="tv-body max-w-32 truncate font-display font-bold">{p.name}</span>
+              <span className="tv-note font-semibold text-cream/60">
                 {voterIds.has(p.id) ? '🤐 проголосовал' : 'думает…'}
               </span>
             </div>
@@ -68,7 +73,7 @@ export function WhoInRoomScreen({
   return (
     <>
       <div className="flex items-center gap-8">
-        <h1 className="font-display text-5xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
+        <h1 className="tv-h1 font-display font-black text-sunset drop-shadow-[4px_4px_0_#000]">
           Голоса раскрыты! 🗳️
         </h1>
         <TimerRing
@@ -78,54 +83,58 @@ export function WhoInRoomScreen({
           size={110}
         />
       </div>
-      <div className="grid w-full grid-cols-2 gap-6 lg:grid-cols-4">
-        {room.players.map((p, i) => {
+      <PlayerGrid
+        players={room.players}
+        spriteAt1080={96}
+        staggerMs={120}
+        cardClassName={(p) =>
+          penalized.has(p.id)
+            ? 'border-red-500 bg-red-950/40'
+            : bonus.has(p.id)
+              ? 'border-grass-light bg-grass-dark/40'
+              : ''
+        }
+        renderStatus={(p) => {
           const result = results.find((r) => r.targetId === p.id);
-          const isPenalized = penalized.has(p.id);
-          const isBonus = bonus.has(p.id);
           return (
-            <div
-              key={p.id}
-              className={`card rise flex flex-col items-center gap-2 px-4 py-6 text-center ${
-                isPenalized
-                  ? 'border-red-500 bg-red-950/40'
-                  : isBonus
-                    ? 'border-grass-light bg-grass-dark/40'
-                    : ''
-              }`}
-              style={{ animationDelay: `${i * 120}ms` }}
-            >
-              <span className="text-6xl" aria-hidden>
-                {p.emoji}
-              </span>
-              <span className="max-w-full truncate font-display text-xl font-bold">
-                {p.name}
-              </span>
-              <span className="font-display text-4xl font-black text-sunset">
+            <>
+              <span className="tv-h2 font-display font-black text-sunset">
                 {result?.count ?? 0}
               </span>
-              <span className="text-sm font-semibold text-cream/60">
+              <div className="tv-note flex min-h-[1em] flex-wrap items-center justify-center gap-0.5 font-semibold text-cream/60">
                 {result && result.voterIds.length > 0
-                  ? result.voterIds.map((id) => byId.get(id)?.emoji ?? '❓').join(' ')
+                  ? result.voterIds.map((id) => {
+                      const voter = byId.get(id);
+                      return voter ? (
+                        <CharacterSprite
+                          key={id}
+                          color={voter.color}
+                          anim="idle"
+                          size={voterSprite}
+                        />
+                      ) : (
+                        <span key={id}>❓</span>
+                      );
+                    })
                   : 'без голосов'}
-              </span>
+              </div>
               <span className="flex gap-2">
-                {isPenalized && (
-                  <span className="rounded-xl border-3 border-black bg-red-500 px-3 py-1 font-display text-sm font-black text-cream">
+                {penalized.has(p.id) && (
+                  <span className="tv-note rounded-xl border-3 border-black bg-red-500 px-2 py-0.5 font-display font-black text-cream">
                     −5 🔥
                   </span>
                 )}
-                {isBonus && (
-                  <span className="rounded-xl border-3 border-black bg-grass px-3 py-1 font-display text-sm font-black text-cream">
+                {bonus.has(p.id) && (
+                  <span className="tv-note rounded-xl border-3 border-black bg-grass px-2 py-0.5 font-display font-black text-cream">
                     +5 🎯
                   </span>
                 )}
               </span>
-            </div>
+            </>
           );
-        })}
-      </div>
-      <p className="text-xl font-semibold text-cream/70">
+        }}
+      />
+      <p className="tv-body font-semibold text-cream/70">
         Больше всех голосов — штраф −5 ✨ · Угадал большинство — бонус +5 ✨
       </p>
     </>

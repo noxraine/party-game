@@ -14,10 +14,27 @@ export interface Artifact {
   readonly description: string;
 }
 
+// Палитра игроков (GRO-17): порядок = id 1..10, совпадает с docs/art/palette.json
+// players[] и PlayerColorName клиентов. Не менять порядок.
+export const PLAYER_COLORS = [
+  'pink',
+  'yellow',
+  'teal',
+  'tomato',
+  'lime',
+  'periwinkle',
+  'orange',
+  'violet',
+  'green',
+  'snow',
+] as const;
+export type PlayerColor = (typeof PLAYER_COLORS)[number];
+
 export interface Player {
   readonly id: string;
   readonly name: string;
   readonly emoji: string;
+  readonly color: PlayerColor;
   readonly score: number;
   readonly insights: number;
   readonly artifact: ArtifactId | null;
@@ -235,6 +252,9 @@ export interface GameState {
   readonly round: number;
   readonly timerEndsAt: number | null;
   readonly serverTime: number;
+  // Конец отсчёта 3-2-1 перед стартом (серверные мс), только в lobby.
+  // Отсутствие поля = отсчёта нет (совместимость со старыми записями replay).
+  readonly startsAt?: number | null;
   readonly focal: FocalState | null;
   readonly who: WhoState | null;
   readonly pd: PdState | null;
@@ -254,6 +274,20 @@ export interface Room {
   // Отсутствие поля = ведущий на месте (совместимость со старыми записями replay).
   readonly hostConnected?: boolean;
   readonly hostGraceEndsAt?: number | null;
+  // Отсчёт 3-2-1 перед стартом включён. Поле отсутствует, если не передан
+  // (совместимость со старыми записями replay).
+  readonly countdown?: true;
+}
+
+// VIP — подключённый игрок с минимальным joinedAt (при равенстве — порядок
+// в массиве). Единственный источник правды о VIP для сервера и клиентов.
+export function getVipId(room: Pick<Room, 'players'>): string | null {
+  let vip: Player | null = null;
+  for (const p of room.players) {
+    if (!p.connected) continue;
+    if (vip === null || p.joinedAt < vip.joinedAt) vip = p;
+  }
+  return vip === null ? null : vip.id;
 }
 
 export interface Question {
@@ -293,6 +327,9 @@ export const MINIGAME_MIN_PLAYERS: Readonly<
   'who-in-room': 3,
   'fake-artist': 3,
 };
+
+// Отсчёт 3-2-1 перед стартом матча из лобби (GRO-17, вариант A).
+export const LOBBY_COUNTDOWN_MS = 3_000;
 
 export const FOCAL_ANSWER_DURATION_MS = 30_000;
 export const FOCAL_REVEAL_DURATION_MS = 12_000;

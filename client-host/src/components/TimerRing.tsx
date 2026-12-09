@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
+import { useVhPx } from '../lib/layout';
 
 interface Props {
   endsAt: number | null;
   offset: number;
   durationMs: number;
+  // px на 1080p; на 720p кольцо масштабируется по высоте экрана.
   size?: number;
 }
 
-export function TimerRing({ endsAt, offset, durationMs, size = 220 }: Props) {
+export function TimerRing({ endsAt, offset, durationMs, size: sizeAt1080 = 220 }: Props) {
+  const size = useVhPx(sizeAt1080);
   const [remaining, setRemaining] = useState(() =>
     endsAt !== null ? Math.max(0, endsAt - (Date.now() + offset)) : 0,
   );
