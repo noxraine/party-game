@@ -1,0 +1,48 @@
+{
+ "idle-1-mc8.svg": {
+  "kb": 50.1,
+  "paths": 137,
+  "fill_colors": 8
+ },
+ "idle-1-q8.svg": {
+  "kb": 38.6,
+  "paths": 158,
+  "fill_colors": 76
+ },
+ "idle-1-raw.svg": {
+  "kb": 52.2,
+  "paths": 208,
+  "fill_colors": 146
+ },
+ "idle-1-repo.svg": {
+  "kb": 42.3,
+  "paths": 173,
+  "fill_colors": 19
+ },
+ "walk-1-mc8.svg": {
+  "kb": 54.8,
+  "paths": 160,
+  "fill_colors": 8
+ },
+ "walk-1-q8.svg": {
+  "kb": 54.2,
+  "paths": 277,
+  "fill_colors": 104
+ },
+ "walk-1-raw.svg": {
+  "kb": 58.7,
+  "paths": 294,
+  "fill_colors": 151
+ },
+ "walk-1-repo.svg": {
+  "kb": 50.5,
+  "paths": 271,
+  "fill_colors": 18
+ },
+ "_summary": {
+  "visual": "raw and mc8 variants are visually indistinguishable from the PNG sprite at 512px; edges clean, no holes",
+  "lint": "art-vectorize.py (character preset) output passes art:lint SVG rules (<=150KB, palette) but palette snap shifts yellow to lime #F1F333 and shade to decking #D9AE72: the palette has no character shade/headphone colours",
+  "mc8": "max_colors=8 keeps the true look (8 flat fills, 137-160 paths, ~50KB) but fails palette lint (needs shade/headphone colours in palette.json)",
+  "limits": "paths are colour clusters, not body parts: no separable limbs/head; Motion can animate whole-sprite transforms or flip frames, not rig the character"
+ }
+}
