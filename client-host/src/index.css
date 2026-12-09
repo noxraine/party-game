@@ -85,6 +85,27 @@ body {
   animation: twinkle 2.6s ease-in-out infinite;
 }
 
+/* Блики-волны бассейна (GRO-20, PoolScene): лёгкое покачивание без blur. */
+@keyframes pool-wave {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(24px);
+  }
+}
+
+.pool-wave {
+  animation: pool-wave 4.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pool-wave {
+    animation: none;
+  }
+}
+
 @keyframes rise {
   from {
     opacity: 0;

@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { GamePhase, MatchDuration, Room } from '@party-game/shared';
 import {
   MIN_PLAYERS,
+  SOCIAL_ACTIONS_ENABLED,
+  SOCIAL_LEAD_MS,
+  SOCIAL_SCENE_MS,
   AUCTION_DURATION_MS,
   AUCTION_REVEAL_DURATION_MS,
   FOCAL_ANSWER_DURATION_MS,
@@ -38,6 +41,7 @@ import { ChaosBackground } from './components/ChaosBackground';
 import { WhoInRoomScreen } from './components/WhoInRoomScreen';
 import { PlayerGrid } from './components/PlayerGrid';
 import { CharacterSprite } from './motion/CharacterSprite';
+import PoolScene from './motion/PoolScene';
 import { gridColsFor, useVhPx, vh } from './lib/layout';
 import { PrisonersDilemmaScreen } from './components/PrisonersDilemmaScreen';
 import { FakeArtistScreen } from './components/FakeArtistGallery';
@@ -51,6 +55,15 @@ const ROUND_END_PHASES: ReadonlySet<GamePhase> = new Set([
   'profit_results',
   'auction_reveal',
   'results',
+]);
+
+// GRO-20: окна, в которых с телефона можно угостить/столкнуть (итоги мини-игр).
+const SOCIAL_WINDOW_PHASES: ReadonlySet<GamePhase> = new Set([
+  'reveal',
+  'who_reveal',
+  'pd_reveal',
+  'fake_artist_results',
+  'profit_results',
 ]);
 
 export default function App() {
@@ -250,8 +263,47 @@ export default function App() {
     );
   }
 
+  // GRO-20: интерстишл социальных действий — полноэкранная сцена у бассейна.
+  // Без флага/сцен фаза уходит в обычный fallback «Перерыв» (Intermission).
+  const socialScenes = room.game.social?.scenes;
+  if (
+    room.game.phase === 'social_interstitial' &&
+    SOCIAL_ACTIONS_ENABLED &&
+    socialScenes &&
+    socialScenes.length > 0
+  ) {
+    const duration = SOCIAL_LEAD_MS + socialScenes.length * SOCIAL_SCENE_MS;
+    const phaseStartAt = (room.game.timerEndsAt ?? room.game.serverTime + duration) - duration;
+    return (
+      <>
+        {controls}
+        <PoolScene
+          players={room.players}
+          scenes={socialScenes}
+          phaseStartAt={phaseStartAt}
+          offset={offset}
+        />
+      </>
+    );
+  }
+
+  const socialPlaque =
+    SOCIAL_ACTIONS_ENABLED && room.game.social && SOCIAL_WINDOW_PHASES.has(room.game.phase) ? (
+      <div
+        className="card fixed bottom-[1.5vh] left-1/2 z-40 -translate-x-1/2 px-[1.2vw] py-[0.6vh] text-center"
+      >
+        <p className="tv-note font-bold text-cream">
+          Телефон: угости или столкни в бассейн 🍹/💦
+        </p>
+        <p className="tv-note font-semibold text-cream/70">
+          Действий в очереди: <span className="font-display font-black text-sunset">{room.game.social.queued}</span>
+        </p>
+      </div>
+    ) : null;
+
   return (
     <main className="sunset-bg relative z-0 mx-auto flex min-h-screen w-full max-w-[min(1400px,calc(100vw_-_360px))] flex-col items-center justify-center gap-[1.8vh] px-[1vw] py-[3vh]">
+      {socialPlaque}
       {inChaos && <ChaosBackground />}
       <FoxHost
         phase={room.game.phase}
