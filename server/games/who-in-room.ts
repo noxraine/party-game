@@ -1,5 +1,6 @@
 import type { Question, Room, WhoResult } from '@party-game/shared';
 import {
+  MINIGAME_MIN_PLAYERS,
   WHO_BONUS,
   WHO_EARLY_DELAY_MS,
   WHO_PENALTY,
@@ -71,7 +72,7 @@ export function startRound(code: string): Room | undefined {
     return;
   }
   const connected = room.players.filter((p) => p.connected);
-  if (connected.length < 2) return;
+  if (connected.length < MINIGAME_MIN_PLAYERS['who-in-room']) return;
 
   clearTimers(code);
   votes.set(code, new Map());

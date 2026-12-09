@@ -264,9 +264,26 @@ export interface HostLine {
 }
 
 export const ROOM_CODE_LENGTH = 4;
-export const MAX_PLAYERS = 8;
+// решение владельца t66u: игра поддерживает от 2 до 10 игроков
+export const MIN_PLAYERS = 2;
+// решение владельца t66u (было 8)
+export const MAX_PLAYERS = 10;
 export const PLAYER_NAME_MAX_LENGTH = 16;
 export const ANSWER_MAX_LENGTH = 40;
+
+// Минимум подключённых для старта мини-игры: при N=2 «кто в комнате»
+// вырождается в ничью 1:1, а фальшивый художник всегда уходит с +15
+// (второй знает, кто фальшивка).
+// предварительно, t70u, на утверждение владельца
+export const MINIGAME_MIN_PLAYERS: Readonly<
+  Record<'focal-points' | 'who-in-room' | 'fake-artist' | 'prisoners-dilemma' | 'profit-sharing', number>
+> = {
+  'focal-points': 2,
+  'prisoners-dilemma': 2,
+  'profit-sharing': 2,
+  'who-in-room': 3,
+  'fake-artist': 3,
+};
 
 export const FOCAL_ANSWER_DURATION_MS = 30_000;
 export const FOCAL_REVEAL_DURATION_MS = 12_000;
@@ -304,6 +321,27 @@ export const TRAGEDY_POT_MARGIN = 0.5;
 export const TRAGEDY_POT_MIN = 100;
 export const TRAGEDY_POT_REVEAL_DURATION_MS = 12_000;
 
+// Таблица параметров котла по числу подключённых N (инфраструктура t70u).
+// N=3..9: k=110, margin=0.5 (t58u).
+// откат: вернуть записи 2 и 10 к { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN }
+export const TRAGEDY_POT_PARAMS_BY_N: Readonly<Record<number, { k: number; margin: number }>> = {
+  2: { k: POT_LIMIT_SQRT_COEFF, margin: 0.3 }, // предварительно, t70u, на утверждение владельца: τ 0.5→0.3 (взрывы 11%→23%), отчёт 2026-12-08-players-2-10 §4.1
+  3: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  4: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  5: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  6: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  7: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  8: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  9: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  10: { k: 120, margin: 0.4 }, // предварительно, t70u, на утверждение владельца: было 110/0.5 (cap 52%), отчёт §4.4
+};
+
+// N вне 2..10 прижимается к ближайшему краю: N≤1 → запись N=2, N>10 → N=10.
+export function potParamsForN(n: number): { k: number; margin: number } {
+  const clamped = Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, n));
+  return TRAGEDY_POT_PARAMS_BY_N[clamped];
+}
+
 export const WHO_VOTE_DURATION_MS = 20_000;
 export const WHO_REVEAL_DURATION_MS = 12_000;
 export const WHO_EARLY_DELAY_MS = 2_000;
@@ -332,6 +370,10 @@ export const PROFIT_POOL = 30;
 // утверждено владельцем (t24u)
 export const PROFIT_ACCEPT_NUMERATOR = 1;
 export const PROFIT_ACCEPT_DENOMINATOR = 2;
+// При ровно 2 участниках порог ≥1/2 вырождается (голос диктатора = 1/2):
+// предложение принимается только при «за» от обоих («ультиматум»).
+// предварительно, t70u, на утверждение владельца
+export const PROFIT_TWO_PLAYER_UNANIMOUS = true;
 export const PROFIT_DICTATE_DURATION_MS = 30_000;
 export const PROFIT_PROPOSAL_DURATION_MS = 8_000;
 export const PROFIT_VOTE_DURATION_MS = 20_000;

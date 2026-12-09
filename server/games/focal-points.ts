@@ -7,6 +7,7 @@ import {
   INSIGHTS_MAJORITY,
   INSIGHTS_PARTICIPATION,
   INSIGHTS_TIE,
+  MINIGAME_MIN_PLAYERS,
   QUESTIONS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
@@ -73,7 +74,7 @@ export function startAct1(code: string): Room | undefined {
     return;
   }
   const connected = room.players.filter((p) => p.connected);
-  if (connected.length === 0) return;
+  if (connected.length < MINIGAME_MIN_PLAYERS['focal-points']) return;
 
   clearTimers(code);
   answers.set(code, new Map());

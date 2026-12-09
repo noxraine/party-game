@@ -1,5 +1,6 @@
 import type { ProfitShare, Room } from '@party-game/shared';
 import {
+  MINIGAME_MIN_PLAYERS,
   PROFIT_ACCEPT_DENOMINATOR,
   PROFIT_ACCEPT_NUMERATOR,
   PROFIT_DICTATE_DURATION_MS,
@@ -7,6 +8,7 @@ import {
   PROFIT_POOL,
   PROFIT_PROPOSAL_DURATION_MS,
   PROFIT_RESULTS_DURATION_MS,
+  PROFIT_TWO_PLAYER_UNANIMOUS,
   PROFIT_VOTE_DURATION_MS,
 } from '@party-game/shared';
 import { getRoom, updateRoom } from '../src/rooms';
@@ -88,7 +90,7 @@ export function startRound(code: string): Room | undefined {
     return;
   }
   const connected = room.players.filter((p) => p.connected);
-  if (connected.length < 2) return;
+  if (connected.length < MINIGAME_MIN_PLAYERS['profit-sharing']) return;
 
   clearTimers(code);
   const dictatorId = pickDictator(code, room, connected);
@@ -288,9 +290,16 @@ function endVoting(code: string): void {
   if (!round || !round.proposal) return;
   // Принято, если «за» не меньше порога PROFIT_ACCEPT_*; молчание — не «за».
   const acceptCount = [...round.votes.values()].filter(Boolean).length;
-  const accepted =
-    acceptCount * PROFIT_ACCEPT_DENOMINATOR >=
-    round.participantIds.length * PROFIT_ACCEPT_NUMERATOR;
+  let accepted: boolean;
+  if (PROFIT_TWO_PLAYER_UNANIMOUS && round.participantIds.length === 2) {
+    // t70u (предварительно): при 2 участниках порог ≥1/2 вырождается —
+    // нужно «за» от обоих («ультиматум»).
+    accepted = acceptCount === round.participantIds.length;
+  } else {
+    accepted =
+      acceptCount * PROFIT_ACCEPT_DENOMINATOR >=
+      round.participantIds.length * PROFIT_ACCEPT_NUMERATOR;
+  }
   finishRound(code, accepted);
 }
 

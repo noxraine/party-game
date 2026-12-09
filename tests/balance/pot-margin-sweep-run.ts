@@ -6,7 +6,9 @@
 // кандидат (константы из @party-game/shared) против эталонов t58u по правилу
 // t39u: ok, если эталон попадает в 95% ДИ Вальда фактической доли (n=1000);
 // несовпадение валит прогон. Эталоны t52u (52.2/59.8/71.9 при k=85, τ=0.75)
-// — исторические, не проверяются.
+// — исторические, не проверяются. Временные эталоны t70u (N=2/3/5/7/9/10,
+// предварительно, на утверждение владельца) проверяются по тому же правилу,
+// только если N входит в SWEEP_NS; без env поведение и артефакты прежние.
 // Запуск: node orchestration/lib/check.mjs tests/balance/pot-margin-sweep-run.ts
 //
 // Раннер НИЧЕГО не выбирает: только считает метрики по сетке кандидатов.
@@ -18,7 +20,8 @@
 // часы, настоящие server/games), setFlow('match'), 5 opening'ов × 200 сидов
 // BASE_SEED…, боты с позицией aware, стратегии из ./strategies с ctx котла
 // (один rng на игрока: сначала объявление, потом запрос — как в studies).
-// Группы: sampled N=4/6/8 (по 1000) + fixed N=8 «8 жадных» (стресс, 1000).
+// Группы: sampled N=4/6/8 (по 1000, настраивается SWEEP_NS) + fixed N=8
+// «8 жадных» (стресс, 1000; только если 8 входит в SWEEP_NS).
 // Два пула: pool8 (как nonlinear, для сравнимости) и pool9 (+ 'pot-aware').
 // Сетка: τ ∈ {0.10,0.15,…,0.75} (14) × P_min ∈ {0,10,50,100,half=floor(0.5·L0)}.
 // 'half' считается в каждом матче по его L0 (после бокса/жилы) через
@@ -41,9 +44,21 @@
 //                    n8Fit (explodeRate N=8 в [0.50,0.70] по всему ДИ / по точке
 //                    + potAtLimitRate < 0.5 на sampled N=4/6/8). Без SWEEP_KS
 //                    поведение и артефакты байт-в-байт прежние.
-// Продакшн-кандидат (константы @party-game/shared, k=POT_LIMIT_SQRT_COEFF)
-// всегда добавляется в сетку, даже если его нет в SWEEP_KS/SWEEP_MARGINS/
-// SWEEP_MINS: регрессия t58u работает при любой сетке.
+//   SWEEP_NS       — sampled N через запятую (целые 2..10, t66u/t70u),
+//                    например "2,3,4,5,6,7,8,9,10"; по умолчанию 4,6,8.
+//                    Группа fixed «8 жадных» — только если 8 входит в список.
+//                    Opening'и с MINIGAME_MIN_PLAYERS[game] > N подменяются на
+//                    focal-points (те же сиды, n на группу остаётся 1000);
+//                    подмены фиксируются в JSON (openingSubstitutions).
+//                    При заданном SWEEP_KS и/или SWEEP_NS в JSON добавляется
+//                    perNFit[pool][N].ci/.point — кандидаты (k, τ), где
+//                    explodeRate в цели N (по всему ДИ / по точке) и
+//                    potAtLimitRate < 0.5 на этом N. Без env поведение и
+//                    артефакты байт-в-байт прежние.
+// Продакшн-кандидат (константы @party-game/shared; k и τ берутся из
+// potParamsForN(N) для каждого N) всегда добавляется в сетку, даже если его
+// нет в SWEEP_KS/SWEEP_MARGINS/SWEEP_MINS: регрессия t58u (N=4/6/8) работает
+// при любой сетке; для остальных N продакшн-кандидат — только информативно.
 //
 // Каждый кандидат — настоящие матчи: боты реагируют на pot из зафиксированного
 // снимка движка. Полный прогон 560k матчей не укладывается в лимит проверки,
@@ -63,7 +78,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   GOLD_VEIN_INSIGHTS,
+  MINIGAME_MIN_PLAYERS,
   POT_LIMIT_SQRT_COEFF,
+  potParamsForN,
   TRAGEDY_POT_MARGIN,
   TRAGEDY_POT_MIN,
   type Player,
@@ -131,6 +148,9 @@ interface Candidate {
   margin: number;
   minId: MinId;
   k?: number; // задан только при SWEEP_KS; undefined = константа shared
+  // Продакшн-кандидат: k и τ берутся из potParamsForN(N) для каждого N,
+  // а не из фиксированных полей (таблица t70u может стать неоднородной).
+  prod?: boolean;
   id: string;
 }
 
@@ -186,9 +206,28 @@ function parseKs(): number[] | null {
   return [...new Set(values)].sort((a, b) => a - b);
 }
 
+// t70u: null-флаг не нужен — SAMPLED_NS всегда список; NS_SET отличает
+// «env не задан» (артефакты байт-в-байт прежние) от заданного SWEEP_NS.
+function parseNs(): number[] {
+  const raw = process.env.SWEEP_NS;
+  const values = raw
+    ? raw.split(',').map((s) => {
+        const v = Number(s.trim());
+        if (!Number.isInteger(v) || v < 2 || v > 10) {
+          throw new Error(`SWEEP_NS: некорректный N "${s.trim()}" (целое 2..10)`);
+        }
+        return v;
+      })
+    : [4, 6, 8];
+  if (values.length === 0) throw new Error('SWEEP_NS: пустой список');
+  return [...new Set(values)].sort((a, b) => a - b);
+}
+
 const MARGINS = parseMargins();
 const MIN_IDS = parseMins();
 const KS = parseKs();
+const NS_SET = Boolean(process.env.SWEEP_NS);
+const SAMPLED_NS = parseNs();
 
 const CANDIDATES: Candidate[] = [];
 for (const k of KS ?? [undefined]) {
@@ -199,27 +238,65 @@ for (const k of KS ?? [undefined]) {
   }
 }
 
-// Продакшн-кандидат (t58u, k=POT_LIMIT_SQRT_COEFF) всегда в сетке — регрессия
-// эталонов не зависит от env.
+// Продакшн-кандидат (t58u) всегда в сетке — регрессия эталонов не зависит от
+// env. k и τ для него берутся из potParamsForN(N) (таблица t70u, пока k=110,
+// τ=0.5 для всех N); id строится от текущих констант shared.
 const prodCandidate = makeCandidate(TRAGEDY_POT_MARGIN, String(TRAGEDY_POT_MIN));
-if (!CANDIDATES.some((c) => c.id === prodCandidate.id)) {
+prodCandidate.prod = true;
+const gridProd = CANDIDATES.find((c) => c.id === prodCandidate.id);
+if (!gridProd) {
   CANDIDATES.push(prodCandidate);
   if (!MARGINS.includes(prodCandidate.margin)) MARGINS.push(prodCandidate.margin);
   if (!MIN_IDS.includes(prodCandidate.minId)) MIN_IDS.push(prodCandidate.minId);
+} else {
+  // Сетка уже содержит продакшн-точку: регрессия считается по ней, параметры
+  // для этого кандидата также берутся из potParamsForN(N).
+  gridProd.prod = true;
 }
 
 const GRID_KS = KS ? [...new Set(CANDIDATES.map((c) => c.k!))].sort((a, b) => a - b) : null;
 
-const SAMPLED_NS = [4, 6, 8] as const;
 const FIXED_TYPES: BalanceStrategy[] = Array(8).fill('greedy'); // стресс «8 жадных»
 const SEED_COUNT = 200;
 
-// Дизайн-цели sampled (t39u/t40u): ДИ пересекается с интервалом.
+// Дизайн-цели sampled: ДИ пересекается с интервалом.
+// 4/6/8 утверждены (t39u/t40u); 2/3/5/7/9/10 — ПРЕДВАРИТЕЛЬНЫЕ (t70u,
+// линейно +5 п.п. на игрока, сверху не выше 0.75), на утверждение владельца.
 const DESIGN_RANGES: Record<number, [number, number]> = {
+  2: [0.20, 0.40], // предварительно t70u
+  3: [0.25, 0.45], // предварительно t70u
   4: [0.30, 0.50],
+  5: [0.35, 0.55], // предварительно t70u
   6: [0.40, 0.60],
+  7: [0.45, 0.65], // предварительно t70u
   8: [0.50, 0.70],
+  9: [0.55, 0.75], // предварительно t70u
+  10: [0.55, 0.75], // предварительно t70u
 };
+
+// В JSON идут только цели фактически прогоняемых N (без env — прежние 4/6/8).
+const designRangesForJson = Object.fromEntries(SAMPLED_NS.map((n) => [n, DESIGN_RANGES[n]]));
+
+// Opening'и, недоступные при данном N (MINIGAME_MIN_PLAYERS), подменяются на
+// focal-points с теми же сидами; фиксируем подмены для JSON.
+function resolveOpening(opening: Opening, n: number): Opening {
+  return MINIGAME_MIN_PLAYERS[opening] > n ? 'focal-points' : opening;
+}
+const openingSubstitutions: Record<number, Opening[]> = {};
+for (const n of SAMPLED_NS) {
+  const subs = OPENINGS.filter((o) => MINIGAME_MIN_PLAYERS[o] > n);
+  if (subs.length > 0) openingSubstitutions[n] = subs;
+}
+
+// Эффективные k/τ кандидата для группы N: у продакшн-кандидата — из таблицы
+// potParamsForN(N), у остальных — поля сетки.
+function candidateParamsForN(c: Candidate, n: number): { margin: number; k?: number } {
+  if (c.prod) {
+    const p = potParamsForN(n);
+    return { margin: p.margin, k: KS ? p.k : undefined };
+  }
+  return { margin: c.margin, k: c.k };
+}
 
 function resolveMin(minId: MinId, limit: number): number {
   return minId === 'half' ? Math.floor(0.5 * limit) : Number(minId);
@@ -229,9 +306,11 @@ function resolveMin(minId: MinId, limit: number): number {
 // (иначе лимит считался бы с k предыдущего кандидата). min для 'half' зависит
 // от L0, поэтому params выставляются в два приёма; возвращает L0 кандидата.
 function applyCandidateParams(c: Candidate, players: readonly Player[]): number {
-  tragedy.setPotParamsForSim({ margin: c.margin, min: 0, k: c.k });
+  const n = players.filter((p) => p.connected).length;
+  const { margin, k } = candidateParamsForN(c, n);
+  tragedy.setPotParamsForSim({ margin, min: 0, k });
   const limit = tragedy.calculateAdaptiveLimit(players);
-  tragedy.setPotParamsForSim({ margin: c.margin, min: resolveMin(c.minId, limit), k: c.k });
+  tragedy.setPotParamsForSim({ margin, min: resolveMin(c.minId, limit), k });
   return limit;
 }
 
@@ -515,13 +594,15 @@ interface CandidateSummary {
 
 function summarize(pool: string, group: string, n: number, c: Candidate, agg: Agg): CandidateSummary {
   const explodeRate = agg.exploded / agg.n;
-  const sampledN = group.startsWith('sampled/') ? Number(group.split('=')[1]) : null;
+  const groupN = Number(group.split('=')[1]);
+  const sampledN = group.startsWith('sampled/') ? groupN : null;
   const designRange = sampledN !== null ? DESIGN_RANGES[sampledN] : null;
   const ci95 = waldCi95(explodeRate, agg.n);
   const designOk = designRange ? ci95[1] >= designRange[0] && ci95[0] <= designRange[1] : null;
+  const eff = candidateParamsForN(c, groupN);
   return {
-    pool, group, n: agg.n, candidate: c.id, margin: c.margin, min: c.minId,
-    ...(KS ? { k: c.k } : {}),
+    pool, group, n: agg.n, candidate: c.id, margin: eff.margin, min: c.minId,
+    ...(KS ? { k: eff.k } : {}),
     explodeRate, ci95,
     zeroSumRate: agg.zeroSum / agg.n,
     potAtMinRate: agg.potAtMin / agg.n,
@@ -592,26 +673,30 @@ function main(): void {
           composition: 'sampled' as const, n,
           types: (seed: number, oi: number) => sampleTypes(pool.types, n, seed, oi),
         })),
-        { composition: 'fixed' as const, n: 8, types: () => [...FIXED_TYPES] },
+        // Стресс «8 жадных» — только если 8 входит в SWEEP_NS.
+        ...(SAMPLED_NS.includes(8)
+          ? [{ composition: 'fixed' as const, n: 8, types: () => [...FIXED_TYPES] }]
+          : []),
       ];
 
       for (const g of groups) {
         const group = groupKey(g.composition, g.n);
         // Контрольная выборка: клон против полного прогона на тех же матчах.
         for (let oi = 0; oi < OPENINGS.length; oi++) {
+          const opening = resolveOpening(OPENINGS[oi], g.n);
           for (const seed of CONTROL_SEEDS) {
             const types = g.types(seed, oi);
-            const base = playBase(seed, g.n, OPENINGS[oi], types);
+            const base = playBase(seed, g.n, opening, types);
             try {
               for (const c of CONTROL_CANDIDATES) {
                 const cloned = replayCandidate(base, c);
-                const full = playFull(seed, g.n, OPENINGS[oi], types, c);
+                const full = playFull(seed, g.n, opening, types, c);
                 controlComparisons += 1;
                 if (!outcomesEqual(cloned, full)) {
                   controlMismatches += 1;
                   if (controlMismatches <= 3) {
                     console.error(
-                      `CONTROL MISMATCH: pool=${pool.id} group=${group} seed=${seed} opening=${OPENINGS[oi]} cand=${c.id}\n` +
+                      `CONTROL MISMATCH: pool=${pool.id} group=${group} seed=${seed} opening=${opening} cand=${c.id}\n` +
                         `  clone=${JSON.stringify(cloned)}\n  full =${JSON.stringify(full)}`,
                     );
                   }
@@ -626,9 +711,10 @@ function main(): void {
 
         // Основной прогон: 1000 матчей × кандидаты сетки.
         for (let oi = 0; oi < OPENINGS.length; oi++) {
+          const opening = resolveOpening(OPENINGS[oi], g.n);
           for (const seed of seedList) {
             const types = g.types(seed, oi);
-            const base = playBase(seed, g.n, OPENINGS[oi], types);
+            const base = playBase(seed, g.n, opening, types);
             const leaderIndex = strictLeaderIndex(base);
             try {
               for (const c of CANDIDATES) {
@@ -657,8 +743,12 @@ function main(): void {
 
   // Summary по всем кандидатам.
   const summaries: CandidateSummary[] = [];
+  const summaryGroups = [
+    ...SAMPLED_NS.map((n) => groupKey('sampled', n)),
+    ...(SAMPLED_NS.includes(8) ? [groupKey('fixed', 8)] : []),
+  ];
   for (const pool of POOLS) {
-    for (const g of [...SAMPLED_NS.map((n) => groupKey('sampled', n)), groupKey('fixed', 8)]) {
+    for (const g of summaryGroups) {
       for (const c of CANDIDATES) {
         const a = agg.get(pool.id)?.get(g)?.get(c.id);
         if (!a) throw new Error(`нет агрегата ${pool.id}/${g}/${c.id}`);
@@ -713,6 +803,32 @@ function main(): void {
     }
   }
 
+  // t70u (при SWEEP_KS и/или SWEEP_NS): для каждого пула и каждого N —
+  // кандидаты (k, τ), где explodeRate в цели N по всему ДИ Вальда (ci) либо
+  // по точечной доле (point), и в обоих случаях potAtLimitRate < 0.5 на этом N.
+  const perNFit: Record<string, Record<number, { ci: string[]; point: string[] }>> | null =
+    KS || NS_SET ? {} : null;
+  if (perNFit) {
+    for (const pool of POOLS) {
+      perNFit[pool.id] = {};
+      for (const n of SAMPLED_NS) {
+        const target = DESIGN_RANGES[n];
+        const row = (c: Candidate) =>
+          summaries.find((x) => x.pool === pool.id && x.group === groupKey('sampled', n) && x.candidate === c.id);
+        perNFit[pool.id][n] = {
+          ci: CANDIDATES.filter((c) => {
+            const s = row(c);
+            return s !== undefined && s.ci95[0] >= target[0] && s.ci95[1] <= target[1] && s.potAtLimitRate < POT_AT_LIMIT_MAX;
+          }).map((c) => c.id),
+          point: CANDIDATES.filter((c) => {
+            const s = row(c);
+            return s !== undefined && s.explodeRate >= target[0] && s.explodeRate <= target[1] && s.potAtLimitRate < POT_AT_LIMIT_MAX;
+          }).map((c) => c.id),
+        };
+      }
+    }
+  }
+
   // --- Регрессия утверждённого продакшн-кандидата (t58u) ---
   // Эталоны владельца t58u: pool9 (с pot-aware), sampled n=1000,
   // k=110/τ=0.5/P_min=100. Правило t39u: ok, если эталон попадает в 95% ДИ
@@ -720,13 +836,21 @@ function main(): void {
   // стресс «8 жадных» и доли упора в L0 — справочно.
   // Исторические эталоны t52u (k=85, τ=0.75): 52.2/59.8/71.9 — не проверяются.
   const T58U_REFS: Record<number, number> = { 4: 0.425, 6: 0.483, 8: 0.619 };
+  // Временные эталоны t70u (предварительно, на утверждение владельца) для
+  // продакшн-таблицы potParamsForN (N=2: k110/τ0.3, N=10: k120/τ0.4):
+  // pool9, n=1000, правило t39u — эталон внутри 95% ДИ Вальда факта.
+  // Проверяются только если N входит в SWEEP_NS; без env (N=4/6/8) не
+  // участвуют — поведение и артефакты байт-в-байт прежние.
+  const T70U_REFS: Record<number, number> = { 2: 0.231, 3: 0.328, 5: 0.453, 7: 0.547, 9: 0.595, 10: 0.642 };
   // Справочные доли упора в L0 (t58u), без падения.
   const T58U_L0_REFS: Record<number, number> = { 4: 0.42, 6: 0.35, 8: 0.42 };
+  // Regression rows — по всем sampled N; эталоны t58u есть только для 4/6/8,
+  // для остальных N строка информативная (ref=null, ok=true, не валит прогон).
   const regressionRows = SAMPLED_NS.map((n) => {
     const s = summaries.find(
       (x) => x.pool === 'pool9' && x.group === groupKey('sampled', n) && x.candidate === prodCandidate.id,
     )!;
-    const ref = T58U_REFS[n];
+    const ref = T58U_REFS[n] ?? T70U_REFS[n] ?? null;
     return {
       n,
       ref,
@@ -735,8 +859,8 @@ function main(): void {
       designRange: s.designRange,
       designOk: s.designOk,
       potAtLimitRate: s.potAtLimitRate,
-      potAtLimitRef: T58U_L0_REFS[n],
-      ok: ref >= s.ci95[0] && ref <= s.ci95[1],
+      potAtLimitRef: T58U_L0_REFS[n] ?? null,
+      ok: ref === null ? true : ref >= s.ci95[0] && ref <= s.ci95[1],
     };
   });
   const regressionOk = regressionRows.every((r) => r.ok);
@@ -763,19 +887,30 @@ function main(): void {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.writeFileSync(path.join(OUT_DIR, `${OUT_NAME}.csv`), csvLines.join('\n') + '\n');
 
+  const groupCount = SAMPLED_NS.length + (SAMPLED_NS.includes(8) ? 1 : 0);
   const json = {
     study: OUT_NAME,
     note: 'Раннер только считает; выбор предложит аналитик, утвердит владелец. Продакшн не менялся.',
     baseSeed: BASE_SEED,
     seedCount: SEED_COUNT,
     openings: [...OPENINGS],
+    ...(Object.keys(openingSubstitutions).length > 0 ? { openingSubstitutions } : {}),
     pools: POOLS.map((p) => ({ id: p.id, types: p.types })),
-    grid: { ...(GRID_KS ? { ks: GRID_KS } : {}), margins: MARGINS, mins: [...MIN_IDS] },
+    grid: { ...(GRID_KS ? { ks: GRID_KS } : {}), ...(NS_SET ? { ns: SAMPLED_NS } : {}), margins: MARGINS, mins: [...MIN_IDS] },
     mode: 'clone-at-auction_reveal',
     control: { comparisons: controlComparisons, mismatches: controlMismatches, ok: controlMismatches === 0 },
-    designRanges: DESIGN_RANGES,
+    designRanges: designRangesForJson,
     fitting,
     ...(n8Fit ? { n8Fit } : {}),
+    ...(perNFit
+      ? {
+          perNFit,
+          perNFitCriteria:
+            'для каждого sampled N: explodeRate в DESIGN_RANGES[N] (ci — весь 95% ДИ Вальда внутри интервала, ' +
+            `point — точечная доля внутри интервала) и potAtLimitRate < ${POT_AT_LIMIT_MAX} на этом N; ` +
+            'цели N=2/3/5/7/9/10 предварительные (t70u)',
+        }
+      : {}),
     approvedRegression: {
       decision: 't58u',
       margin: TRAGEDY_POT_MARGIN,
@@ -787,8 +922,8 @@ function main(): void {
       ok: regressionOk,
     },
     candidates: summaries,
-    baseMatches: POOLS.length * (SAMPLED_NS.length + 1) * SEED_COUNT * OPENINGS.length,
-    candidateMatches: POOLS.length * (SAMPLED_NS.length + 1) * SEED_COUNT * OPENINGS.length * CANDIDATES.length,
+    baseMatches: POOLS.length * groupCount * SEED_COUNT * OPENINGS.length,
+    candidateMatches: POOLS.length * groupCount * SEED_COUNT * OPENINGS.length * CANDIDATES.length,
     elapsedMs: Date.now() - t0,
   };
   const jsonPath = path.join(OUT_DIR, `${OUT_NAME}.json`);
@@ -832,6 +967,14 @@ function main(): void {
       if (n8Fit.point[pool.id].length > 0) console.log(`  точка: ${n8Fit.point[pool.id].join(', ')}`);
     }
   }
+  if (perNFit) {
+    for (const pool of POOLS) {
+      const parts = SAMPLED_NS.map(
+        (n) => `N${n}: ДИ ${perNFit[pool.id][n].ci.length}, точка ${perNFit[pool.id][n].point.length}`,
+      );
+      console.log(`\n=== ${pool.id}: perNFit (t70u, кандидаты в цели N + potAtLimitRate<0.5) — ${parts.join('; ')} ===`);
+    }
+  }
   console.log(
     `\n=== Регрессия t58u: продакшн-кандидат ${prodCandidate.id} (pool9, константы shared k=${POT_LIMIT_SQRT_COEFF}, τ=${TRAGEDY_POT_MARGIN}, P_min=${TRAGEDY_POT_MIN}) ===`,
   );
@@ -840,20 +983,30 @@ function main(): void {
       ? `дизайн ${(r.designRange[0] * 100).toFixed(0)}–${(r.designRange[1] * 100).toFixed(0)}%: ` +
         `ДИ ${r.designOk ? 'пересекается' : 'НЕ пересекается'} с целью (информативно)`
       : '';
-    console.log(
-      `  N=${r.n}: факт ${(r.explodeRate * 100).toFixed(1)}% ` +
-        `ДИ [${(r.ci95[0] * 100).toFixed(1)}, ${(r.ci95[1] * 100).toFixed(1)}] ` +
-        `эталон ${(r.ref * 100).toFixed(1)}% → ${r.ok ? 'ok' : 'MISMATCH'}; ${design}`,
-    );
+    if (r.ref === null) {
+      console.log(
+        `  N=${r.n}: факт ${(r.explodeRate * 100).toFixed(1)}% ` +
+          `ДИ [${(r.ci95[0] * 100).toFixed(1)}, ${(r.ci95[1] * 100).toFixed(1)}] ` +
+          `(справочно, эталона t58u для этого N нет); ${design}`,
+      );
+    } else {
+      console.log(
+        `  N=${r.n}: факт ${(r.explodeRate * 100).toFixed(1)}% ` +
+          `ДИ [${(r.ci95[0] * 100).toFixed(1)}, ${(r.ci95[1] * 100).toFixed(1)}] ` +
+          `эталон ${(r.ref * 100).toFixed(1)}%${T58U_REFS[r.n] === undefined ? ' (t70u, временно)' : ''} → ${r.ok ? 'ok' : 'MISMATCH'}; ${design}`,
+      );
+    }
     console.log(
       `    упор в L0 (справочно, без проверки): факт ${(r.potAtLimitRate * 100).toFixed(1)}%, ` +
-        `эталон t58u ${(r.potAtLimitRef * 100).toFixed(1)}%`,
+        `эталон t58u ${r.potAtLimitRef === null ? '—' : `${(r.potAtLimitRef * 100).toFixed(1)}%`}`,
     );
   }
-  const stress = summaries.find(
-    (x) => x.pool === 'pool9' && x.group === groupKey('fixed', 8) && x.candidate === prodCandidate.id,
-  )!;
-  console.log(`  стресс «8 жадных» (справочно, без проверки): ${(stress.explodeRate * 100).toFixed(1)}%`);
+  if (SAMPLED_NS.includes(8)) {
+    const stress = summaries.find(
+      (x) => x.pool === 'pool9' && x.group === groupKey('fixed', 8) && x.candidate === prodCandidate.id,
+    )!;
+    console.log(`  стресс «8 жадных» (справочно, без проверки): ${(stress.explodeRate * 100).toFixed(1)}%`);
+  }
 
   console.log(`\nArtifacts: ${OUT_DIR}/${OUT_NAME}.{csv,json} (${summaries.length} candidate-rows, ${Date.now() - t0}ms)`);
   if (!regressionOk) {

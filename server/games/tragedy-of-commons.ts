@@ -9,12 +9,11 @@ import type {
 import {
   GOLD_VEIN_INSIGHTS,
   POT_LIMIT_GAP_FACTOR,
-  POT_LIMIT_SQRT_COEFF,
+  potParamsForN,
   RACCOON_SHARE_PERCENT,
   TRAGEDY_DECLARE_DURATION_MS,
   TRAGEDY_EARLY_DELAY_MS,
   TRAGEDY_POSITION_DURATION_MS,
-  TRAGEDY_POT_MARGIN,
   TRAGEDY_POT_MIN,
   TRAGEDY_POT_REVEAL_DURATION_MS,
   TRAGEDY_REQUEST_DURATION_MS,
@@ -94,7 +93,7 @@ export function cleanupRoom(code: string): void {
 function adaptiveLimitFromInsights(insights: readonly number[], k?: number): number {
   if (insights.length === 0) return 0;
   const gap = Math.max(...insights) - Math.min(...insights);
-  const coeff = k ?? potParamsOverride?.k ?? POT_LIMIT_SQRT_COEFF;
+  const coeff = k ?? potParamsOverride?.k ?? potParamsForN(insights.length).k;
   return (
     coeff * Math.sqrt(insights.length) +
     gap * POT_LIMIT_GAP_FACTOR
@@ -107,7 +106,8 @@ export function calculateAdaptiveLimit(players: readonly Player[]): number {
   );
 }
 
-// Чистая функция снимка (без часов и случайности): L0 = POT_LIMIT_SQRT_COEFF·√N + gap/2,
+// Чистая функция снимка (без часов и случайности): L0 = k(N)·√N + gap/2
+// (k и margin — из potParamsForN(N), N = число записей снимка),
 // S = Σ эффективных объявлений (не подавшим — справедливая доля floor(L0/N),
 // double_request удваивает поданное объявление, но не дефолт),
 // pot = clamp(floor((1+margin)·S), min, L0). Порядок суммирования — порядок
@@ -120,7 +120,7 @@ export function calculatePot(
   params?: { margin: number; min: number; k?: number },
 ): PotCalculation {
   const { margin, min } =
-    params ?? potParamsOverride ?? { margin: TRAGEDY_POT_MARGIN, min: TRAGEDY_POT_MIN };
+    params ?? potParamsOverride ?? { margin: potParamsForN(snapshot.length).margin, min: TRAGEDY_POT_MIN };
   const limit = adaptiveLimitFromInsights(snapshot.map((e) => e.insights), params?.k);
   const fairShare = snapshot.length > 0 ? Math.floor(limit / snapshot.length) : 0;
   const listed: TragedyDeclaration[] = [];

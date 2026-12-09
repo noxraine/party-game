@@ -46,7 +46,13 @@ const created = dispatch(host, 'room:create', { duration: 10 }, transport, {
 assert(created.ok && created.hostToken === TOKEN, 'комната создана с заданным токеном и grace');
 const player: Conn = { id: 'grace-p1' };
 dispatch(player, 'room:join', { code: CODE, name: 'Бот' }, transport);
-dispatch(host, 'game:start', undefined, transport);
+// MIN_PLAYERS=2 (t66u): с одним игроком старт отклонён, ГПСЧ не потреблён.
+const solo = dispatch(host, 'game:start', undefined, transport);
+assert(solo.ok === false && solo.error === 'Нужно минимум 2 игрока', 'старт с 1 игроком отклонён');
+const player2: Conn = { id: 'grace-p2' };
+dispatch(player2, 'room:join', { code: CODE, name: 'Бот2' }, transport);
+const started = dispatch(host, 'game:start', undefined, transport);
+assert(started.ok, 'старт с 2 игроками принят');
 assert(getRoom(CODE)?.game.phase === 'act1_focal', 'фаза act1_focal');
 
 clock.advanceTo(clock.now() + 3000);
@@ -56,9 +62,11 @@ const paused = getRoom(CODE);
 assert(paused !== undefined && paused.hostConnected === false, 'ведущий отключён, комната жива');
 assert(paused?.hostGraceEndsAt === tDisconnect + GRACE_MS, 'hostGraceEndsAt = момент отключения + grace');
 
-// Ответ во время паузы создаёт таймер досрочного раскрытия — он сразу на паузе.
+// Ответы обоих во время паузы создают таймер досрочного раскрытия — он сразу на паузе.
 const answer = dispatch(player, 'focal:answer', { answer: 'кот' }, transport);
 assert(answer.ok, 'игрок может отвечать во время паузы');
+const answer2 = dispatch(player2, 'focal:answer', { answer: 'кот' }, transport);
+assert(answer2.ok, 'второй игрок может отвечать во время паузы');
 
 // До истечения grace: комната жива, в очереди только grace-таймер,
 // таймеры фазы (ответ 30с и досрочное раскрытие 2с) на паузе.

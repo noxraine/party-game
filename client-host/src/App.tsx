@@ -8,9 +8,9 @@ import {
   FOCAL_REVEAL_DURATION_MS,
   TRAGEDY_DECLARE_DURATION_MS,
   TRAGEDY_POSITION_DURATION_MS,
-  TRAGEDY_POT_MARGIN,
   TRAGEDY_POT_REVEAL_DURATION_MS,
   TRAGEDY_REQUEST_DURATION_MS,
+  potParamsForN,
 } from '@party-game/shared';
 import { socket, getPlayerUrl } from './lib/socket';
 import { useRoomSync } from './lib/sync';
@@ -609,7 +609,7 @@ function TragedyDeclare({ room, offset }: { room: Room; offset: number }) {
   const tragedy = room.game.tragedy;
   if (!tragedy) return null;
   const declaredCount = tragedy.declaredCount ?? 0;
-  const marginPercent = Math.round(TRAGEDY_POT_MARGIN * 100);
+  const marginPercent = Math.round(potParamsForN(tragedy.totalPlayers).margin * 100);
   const progress =
     tragedy.totalPlayers > 0 ? (declaredCount / tragedy.totalPlayers) * 100 : 0;
   return (
@@ -666,7 +666,9 @@ function TragedyReveal({ room, offset }: { room: Room; offset: number }) {
   const byId = new Map(room.players.map((p) => [p.id, p]));
   const pot = tragedy.pot ?? 0;
   const limit = tragedy.limit ?? 0;
-  const withMargin = Math.floor((1 + TRAGEDY_POT_MARGIN) * (tragedy.declaredSum ?? 0));
+  const withMargin = Math.floor(
+    (1 + potParamsForN(tragedy.totalPlayers).margin) * (tragedy.declaredSum ?? 0),
+  );
   const potLabel = Math.round(pot * 10) / 10;
   const clampLabel =
     pot >= limit ? '⛔ максимум котла' : pot > withMargin ? '🛡️ минимум котла' : null;

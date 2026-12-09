@@ -58,6 +58,9 @@ p1.on('room:state', (s, meta) => {
 });
 const j1 = await emit(p1, 'room:join', { code: created.code, name: 'Лиса' });
 assert(j1.ok, 'игрок вошёл');
+const p2 = await connect();
+const j2 = await emit(p2, 'room:join', { code: created.code, name: 'Ёж' });
+assert(j2.ok, 'второй игрок вошёл (MIN_PLAYERS=2)');
 
 await emit(host, 'game:start');
 await wait(150);
@@ -74,6 +77,8 @@ assert(
 // Ответ во время паузы создаёт таймер досрочного раскрытия — он сразу на паузе.
 const answer = await emit(p1, 'focal:answer', { answer: 'ёлка' });
 assert(answer.ok, 'комната жива: игрок может отвечать без ведущего');
+// Отвечают оба: таймер досрочного раскрытия создаётся и сразу встаёт на паузу.
+assert((await emit(p2, 'focal:answer', { answer: 'ёлка' })).ok, 'второй игрок ответил без ведущего');
 await wait(100);
 const endsAtPaused = p1State.game.timerEndsAt;
 assert(p1State.game.phase === 'act1_focal', 'досрочное раскрытие ещё не сработало');
@@ -145,6 +150,7 @@ assert(
 );
 stray.disconnect();
 p1.disconnect();
+p2.disconnect();
 host2.disconnect();
 
 // ===== часть 2: in-process, виртуальные часы =====
@@ -168,6 +174,7 @@ const createA = dispatch(hostA, 'room:create', { duration: 10 }, noop, {
 });
 assert(createA.ok && createA.hostToken === 'ab'.repeat(16), 'in-process: комната создана с заданным токеном');
 dispatch({ id: 'playerA' }, 'room:join', { code: '910001', name: 'Бот' }, noop);
+dispatch({ id: 'playerA2' }, 'room:join', { code: '910001', name: 'Бот2' }, noop);
 dispatch(hostA, 'game:start', undefined, noop);
 assert(getRoom('910001').game.phase === 'act1_focal', 'in-process: фаза act1_focal');
 clockA.advanceTo(clockA.now() + 5000);
@@ -194,6 +201,7 @@ dispatch(hostB, 'room:create', { duration: 10 }, noop, {
   forceRoom: { code: '910002', seed: 9, hostToken: 'cd'.repeat(16), hostGraceMs: 5000 },
 });
 dispatch({ id: 'playerB' }, 'room:join', { code: '910002', name: 'Бот' }, noop);
+dispatch({ id: 'playerB2' }, 'room:join', { code: '910002', name: 'Бот2' }, noop);
 dispatch(hostB, 'game:start', undefined, noop);
 clockB.advanceTo(clockB.now() + 3000);
 disconnect(hostB, noop);

@@ -1,5 +1,6 @@
 import type { PdChoice, PdPlayerResult, PdSubroundResult, Room } from '@party-game/shared';
 import {
+  MINIGAME_MIN_PLAYERS,
   PD_CHOICE_DURATION_MS,
   PD_EARLY_DELAY_MS,
   PD_INTERMISSION_DURATION_MS,
@@ -90,7 +91,7 @@ export function startRound(code: string): Room | undefined {
     return;
   }
   const connected = room.players.filter((p) => p.connected);
-  if (connected.length < 2) return;
+  if (connected.length < MINIGAME_MIN_PLAYERS['prisoners-dilemma']) return;
 
   clearTimers(code);
   choices.set(code, new Map());

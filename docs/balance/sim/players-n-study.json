@@ -1,0 +1,651 @@
+{
+  "study": "players-n-study",
+  "baseSeed": 20261201,
+  "seedCount": 200,
+  "ns": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "pool": [
+    "greedy",
+    "cooperator",
+    "random",
+    "value-bid",
+    "sniper",
+    "fair-share",
+    "sneak",
+    "all-zero",
+    "pot-aware"
+  ],
+  "minigameMinPlayers": {
+    "focal-points": 2,
+    "prisoners-dilemma": 2,
+    "profit-sharing": 2,
+    "who-in-room": 3,
+    "fake-artist": 3
+  },
+  "profitTwoPlayerUnanimous": true,
+  "skipped": {
+    "2": [
+      "who-in-room",
+      "fake-artist"
+    ]
+  },
+  "perN": {
+    "2": {
+      "focal-points": {
+        "runs": 200,
+        "majorityRate": 0.64,
+        "tieRate": 0,
+        "meanInsightsDelta": 6.76
+      },
+      "prisoners-dilemma": {
+        "runs": 200,
+        "betrayerDistribution1": {
+          "0": 133,
+          "1": 63,
+          "2": 4
+        },
+        "betrayerDistribution2": {
+          "0": 133,
+          "1": 63,
+          "2": 4
+        },
+        "meanInsightsDelta": 17.0625,
+        "meanTotalDelta": 34.125
+      },
+      "profit-sharing": {
+        "runs": 200,
+        "acceptRate": 0.315,
+        "meanDictatorShare": 14.1,
+        "twoPlayerUnanimous": true
+      },
+      "auction": {
+        "runs": 200,
+        "runsWithWinner": 141,
+        "tieAtWinningBidRate": 0.06382978723404255,
+        "meanWinnerBid": 11.801418439716311
+      },
+      "match": {
+        "runs": 200,
+        "leaderRuns": 53,
+        "leaderWinRate": 0.7358490566037735,
+        "explodeRate": 0.205,
+        "winRateByRole": {
+          "leader": 0.8738738738738738,
+          "tied": 0.47752808988764045,
+          "behind": 0.12612612612612611
+        },
+        "roleCounts": {
+          "leader": 111,
+          "tied": 178,
+          "behind": 111
+        },
+        "fairWinRate": 0.5
+      }
+    },
+    "3": {
+      "focal-points": {
+        "runs": 200,
+        "majorityRate": 0.95,
+        "tieRate": 0,
+        "meanInsightsDelta": 8.11
+      },
+      "prisoners-dilemma": {
+        "runs": 200,
+        "betrayerDistribution1": {
+          "0": 129,
+          "1": 57,
+          "2": 14
+        },
+        "betrayerDistribution2": {
+          "0": 129,
+          "1": 57,
+          "2": 14
+        },
+        "meanInsightsDelta": 15.07,
+        "meanTotalDelta": 45.21
+      },
+      "profit-sharing": {
+        "runs": 200,
+        "acceptRate": 0.605,
+        "meanDictatorShare": 10.08
+      },
+      "auction": {
+        "runs": 200,
+        "runsWithWinner": 169,
+        "tieAtWinningBidRate": 0.1301775147928994,
+        "meanWinnerBid": 11.887573964497042
+      },
+      "who-in-room": {
+        "runs": 200,
+        "tieRate": 0.195,
+        "meanInsightsDelta": 2.683333333333333,
+        "allZeroRate": 0.195
+      },
+      "fake-artist": {
+        "runs": 200,
+        "caughtRate": 0.3,
+        "meanFakeDelta": 10.5,
+        "meanHonestDelta": 1.5
+      },
+      "match": {
+        "runs": 200,
+        "leaderRuns": 104,
+        "leaderWinRate": 0.6826923076923077,
+        "explodeRate": 0.345,
+        "winRateByRole": {
+          "leader": 0.6331877729257642,
+          "tied": 0.3333333333333333,
+          "behind": 0.10135135135135136
+        },
+        "roleCounts": {
+          "leader": 229,
+          "tied": 75,
+          "behind": 296
+        },
+        "fairWinRate": 0.3333333333333333
+      }
+    },
+    "4": {
+      "focal-points": {
+        "runs": 200,
+        "majorityRate": 0.925,
+        "tieRate": 0.075,
+        "meanInsightsDelta": 7.96375
+      },
+      "prisoners-dilemma": {
+        "runs": 200,
+        "betrayerDistribution1": {
+          "0": 97,
+          "1": 77,
+          "2": 23,
+          "3": 3
+        },
+        "betrayerDistribution2": {
+          "0": 97,
+          "1": 77,
+          "2": 23,
+          "3": 3
+        },
+        "meanInsightsDelta": 12.98625,
+        "meanTotalDelta": 51.945
+      },
+      "profit-sharing": {
+        "runs": 200,
+        "acceptRate": 0.725,
+        "meanDictatorShare": 7.405
+      },
+      "auction": {
+        "runs": 200,
+        "runsWithWinner": 174,
+        "tieAtWinningBidRate": 0.13793103448275862,
+        "meanWinnerBid": 13.413793103448276
+      },
+      "who-in-room": {
+        "runs": 200,
+        "tieRate": 0.25,
+        "meanInsightsDelta": 2.4875,
+        "allZeroRate": 0.08
+      },
+      "fake-artist": {
+        "runs": 200,
+        "caughtRate": 0.245,
+        "meanFakeDelta": 11.325,
+        "meanHonestDelta": 1.225
+      },
+      "match": {
+        "runs": 200,
+        "leaderRuns": 131,
+        "leaderWinRate": 0.5877862595419847,
+        "explodeRate": 0.355,
+        "winRateByRole": {
+          "leader": 0.5662650602409639,
+          "tied": 0.25,
+          "behind": 0.08280254777070063
+        },
+        "roleCounts": {
+          "leader": 249,
+          "tied": 80,
+          "behind": 471
+        },
+        "fairWinRate": 0.25
+      }
+    },
+    "5": {
+      "focal-points": {
+        "runs": 200,
+        "majorityRate": 0.98,
+        "tieRate": 0.02,
+        "meanInsightsDelta": 8.083
+      },
+      "prisoners-dilemma": {
+        "runs": 200,
+        "betrayerDistribution1": {
+          "0": 80,
+          "1": 86,
+          "2": 27,
+          "3": 6,
+          "4": 1
+        },
+        "betrayerDistribution2": {
+          "0": 80,
+          "1": 86,
+          "2": 27,
+          "3": 6,
+          "4": 1
+        },
+        "meanInsightsDelta": 11.166,
+        "meanTotalDelta": 55.83
+      },
+      "profit-sharing": {
+        "runs": 200,
+        "acceptRate": 0.595,
+        "meanDictatorShare": 7.415
+      },
+      "auction": {
+        "runs": 200,
+        "runsWithWinner": 189,
+        "tieAtWinningBidRate": 0.19047619047619047,
+        "meanWinnerBid": 14.417989417989418
+      },
+      "who-in-room": {
+        "runs": 200,
+        "tieRate": 0.315,
+        "meanInsightsDelta": 2.4,
+        "allZeroRate": 0.015
+      },
+      "fake-artist": {
+        "runs": 200,
+        "caughtRate": 0.195,
+        "meanFakeDelta": 12.075,
+        "meanHonestDelta": 0.975
+      },
+      "match": {
+        "runs": 200,
+        "leaderRuns": 120,
+        "leaderWinRate": 0.525,
+        "explodeRate": 0.505,
+        "winRateByRole": {
+          "leader": 0.43103448275862066,
+          "tied": 0.2,
+          "behind": 0.09193548387096774
+        },
+        "roleCounts": {
+          "leader": 290,
+          "tied": 90,
+          "behind": 620
+        },
+        "fairWinRate": 0.2
+      }
+    },
+    "6": {
+      "focal-points": {
+        "runs": 200,
+        "majorityRate": 0.985,
+        "tieRate": 0.015,
+        "meanInsightsDelta": 8.2075
+      },
+      "prisoners-dilemma": {
+        "runs": 200,
+        "betrayerDistribution1": {
+          "0": 71,
+          "1": 82,
+          "2": 43,
+          "3": 4
+        },
+        "betrayerDistribution2": {
+          "0": 71,
+          "1": 82,
+          "2": 43,
+          "3": 4
+        },
+        "meanInsightsDelta": 10.12,
+        "meanTotalDelta": 60.72
+      },
+      "profit-sharing": {
+        "runs": 200,
+        "acceptRate": 0.68,
+        "meanDictatorShare": 6.475
+      },
+      "auction": {
+        "runs": 200,
+        "runsWithWinner": 196,
+        "tieAtWinningBidRate": 0.32653061224489793,
+        "meanWinnerBid": 14.53061224489796
+      },
+      "who-in-room": {
+        "runs": 200,
+        "tieRate": 0.46,
+        "meanInsightsDelta": 2.25,
+        "allZeroRate": 0.01
+      },
+      "fake-artist": {
+        "runs": 200,
+        "caughtRate": 0.145,
+        "meanFakeDelta": 12.825,
+        "meanHonestDelta": 0.725
+      },
+      "match": {
+        "runs": 200,
+        "leaderRuns": 126,
+        "leaderWinRate": 0.49206349206349204,
+        "explodeRate": 0.5,
+        "winRateByRole": {
+          "leader": 0.4185303514376997,
+          "tied": 0.16666666666666666,
+          "behind": 0.069221260815822
+        },
+        "roleCounts": {
+          "leader": 313,
+          "tied": 78,
+          "behind": 809
+        },
+        "fairWinRate": 0.16666666666666666
+      }
+    },
+    "7": {
+      "focal-points": {
+        "runs": 200,
+        "majorityRate": 1,
+        "tieRate": 0,
+        "meanInsightsDelta": 8.11
+      },
+      "prisoners-dilemma": {
+        "runs": 200,
+        "betrayerDistribution1": {
+          "0": 61,
+          "1": 82,
+          "2": 39,
+          "3": 15,
+          "4": 3
+        },
+        "betrayerDistribution2": {
+          "0": 61,
+          "1": 82,
+          "2": 39,
+          "3": 15,
+          "4": 3
+        },
+        "meanInsightsDelta": 8.547857142857143,
+        "meanTotalDelta": 59.835
+      },
+      "profit-sharing": {
+        "runs": 200,
+        "acceptRate": 0.495,
+        "meanDictatorShare": 4.95
+      },
+      "auction": {
+        "runs": 200,
+        "runsWithWinner": 198,
+        "tieAtWinningBidRate": 0.25757575757575757,
+        "meanWinnerBid": 15.474747474747474
+      },
+      "who-in-room": {
+        "runs": 200,
+        "tieRate": 0.435,
+        "meanInsightsDelta": 2.1857142857142855,
+        "allZeroRate": 0.005
+      },
+      "fake-artist": {
+        "runs": 200,
+        "caughtRate": 0.17,
+        "meanFakeDelta": 12.45,
+        "meanHonestDelta": 0.85
+      },
+      "match": {
+        "runs": 200,
+        "leaderRuns": 119,
+        "leaderWinRate": 0.40336134453781514,
+        "explodeRate": 0.565,
+        "winRateByRole": {
+          "leader": 0.3333333333333333,
+          "tied": 0.14285714285714285,
+          "behind": 0.07225130890052356
+        },
+        "roleCounts": {
+          "leader": 354,
+          "tied": 91,
+          "behind": 955
+        },
+        "fairWinRate": 0.14285714285714285
+      }
+    },
+    "8": {
+      "focal-points": {
+        "runs": 200,
+        "majorityRate": 1,
+        "tieRate": 0,
+        "meanInsightsDelta": 8.014375
+      },
+      "prisoners-dilemma": {
+        "runs": 200,
+        "betrayerDistribution1": {
+          "0": 53,
+          "1": 70,
+          "2": 53,
+          "3": 21,
+          "4": 3
+        },
+        "betrayerDistribution2": {
+          "0": 53,
+          "1": 70,
+          "2": 53,
+          "3": 21,
+          "4": 3
+        },
+        "meanInsightsDelta": 7.53375,
+        "meanTotalDelta": 60.27
+      },
+      "profit-sharing": {
+        "runs": 200,
+        "acceptRate": 0.665,
+        "meanDictatorShare": 5.235
+      },
+      "auction": {
+        "runs": 200,
+        "runsWithWinner": 197,
+        "tieAtWinningBidRate": 0.38578680203045684,
+        "meanWinnerBid": 16.17766497461929
+      },
+      "who-in-room": {
+        "runs": 200,
+        "tieRate": 0.485,
+        "meanInsightsDelta": 2.078125,
+        "allZeroRate": 0
+      },
+      "fake-artist": {
+        "runs": 200,
+        "caughtRate": 0.12,
+        "meanFakeDelta": 13.2,
+        "meanHonestDelta": 0.6
+      },
+      "match": {
+        "runs": 200,
+        "leaderRuns": 123,
+        "leaderWinRate": 0.43902439024390244,
+        "explodeRate": 0.575,
+        "winRateByRole": {
+          "leader": 0.30952380952380953,
+          "tied": 0.125,
+          "behind": 0.0626118067978533
+        },
+        "roleCounts": {
+          "leader": 378,
+          "tied": 104,
+          "behind": 1118
+        },
+        "fairWinRate": 0.125
+      }
+    },
+    "9": {
+      "focal-points": {
+        "runs": 200,
+        "majorityRate": 0.99,
+        "tieRate": 0.01,
+        "meanInsightsDelta": 8.22
+      },
+      "prisoners-dilemma": {
+        "runs": 200,
+        "betrayerDistribution1": {
+          "0": 43,
+          "1": 80,
+          "2": 53,
+          "3": 16,
+          "4": 5,
+          "5": 1,
+          "6": 2
+        },
+        "betrayerDistribution2": {
+          "0": 43,
+          "1": 80,
+          "2": 53,
+          "3": 16,
+          "4": 5,
+          "5": 1,
+          "6": 2
+        },
+        "meanInsightsDelta": 6.638333333333334,
+        "meanTotalDelta": 59.745
+      },
+      "profit-sharing": {
+        "runs": 200,
+        "acceptRate": 0.52,
+        "meanDictatorShare": 5.2
+      },
+      "auction": {
+        "runs": 200,
+        "runsWithWinner": 199,
+        "tieAtWinningBidRate": 0.40703517587939697,
+        "meanWinnerBid": 16.884422110552762
+      },
+      "who-in-room": {
+        "runs": 200,
+        "tieRate": 0.49,
+        "meanInsightsDelta": 1.9777777777777779,
+        "allZeroRate": 0.005
+      },
+      "fake-artist": {
+        "runs": 200,
+        "caughtRate": 0.09,
+        "meanFakeDelta": 13.65,
+        "meanHonestDelta": 0.45
+      },
+      "match": {
+        "runs": 200,
+        "leaderRuns": 109,
+        "leaderWinRate": 0.3761467889908257,
+        "explodeRate": 0.715,
+        "winRateByRole": {
+          "leader": 0.25806451612903225,
+          "tied": 0.1111111111111111,
+          "behind": 0.06283118849356548
+        },
+        "roleCounts": {
+          "leader": 434,
+          "tied": 45,
+          "behind": 1321
+        },
+        "fairWinRate": 0.1111111111111111
+      }
+    },
+    "10": {
+      "focal-points": {
+        "runs": 200,
+        "majorityRate": 0.99,
+        "tieRate": 0.01,
+        "meanInsightsDelta": 8.0335
+      },
+      "prisoners-dilemma": {
+        "runs": 200,
+        "betrayerDistribution1": {
+          "0": 37,
+          "1": 53,
+          "2": 69,
+          "3": 27,
+          "4": 11,
+          "5": 3
+        },
+        "betrayerDistribution2": {
+          "0": 37,
+          "1": 53,
+          "2": 69,
+          "3": 27,
+          "4": 11,
+          "5": 3
+        },
+        "meanInsightsDelta": 5.6235,
+        "meanTotalDelta": 56.235
+      },
+      "profit-sharing": {
+        "runs": 200,
+        "acceptRate": 0.695,
+        "meanDictatorShare": 5.21
+      },
+      "auction": {
+        "runs": 200,
+        "runsWithWinner": 198,
+        "tieAtWinningBidRate": 0.3686868686868687,
+        "meanWinnerBid": 17.005050505050505
+      },
+      "who-in-room": {
+        "runs": 200,
+        "tieRate": 0.525,
+        "meanInsightsDelta": 1.9125,
+        "allZeroRate": 0
+      },
+      "fake-artist": {
+        "runs": 200,
+        "caughtRate": 0.08,
+        "meanFakeDelta": 13.8,
+        "meanHonestDelta": 0.4
+      },
+      "match": {
+        "runs": 200,
+        "leaderRuns": 113,
+        "leaderWinRate": 0.3274336283185841,
+        "explodeRate": 0.675,
+        "winRateByRole": {
+          "leader": 0.2404255319148936,
+          "tied": 0.1,
+          "behind": 0.05416666666666667
+        },
+        "roleCounts": {
+          "leader": 470,
+          "tied": 90,
+          "behind": 1440
+        },
+        "fairWinRate": 0.1
+      }
+    }
+  },
+  "note": "Раннер только считает; выбор предложит аналитик, утвердит владелец. Продакшн не менялся.",
+  "thresholds": [
+    {
+      "id": "metrics-informative",
+      "kind": "design",
+      "status": "pass",
+      "detail": "метрики по N=2..10 справочные (t66u/t70u); раннер ничего не выбирает и не меняет продакшн"
+    },
+    {
+      "id": "n2-minigames-skipped",
+      "kind": "design",
+      "status": "pass",
+      "detail": "при N=2 пропущены игры с MINIGAME_MIN_PLAYERS>2: N=2: who-in-room+fake-artist"
+    },
+    {
+      "id": "n2-profit-unanimous",
+      "kind": "design",
+      "status": "pass",
+      "detail": "раздел прибыли при N=2 считается с текущим флагом PROFIT_TWO_PLAYER_UNANIMOUS=true (предварительно t70u)"
+    }
+  ],
+  "verdict": "pass"
+}
