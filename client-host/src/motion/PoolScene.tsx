@@ -56,7 +56,10 @@ export interface PoolSceneProps {
 const DECK_TOP = 56;
 const FEET_Y = 66;
 const POOL = { left: 6, right: 94, top: 73, bottom: 94 };
-const WATERLINE = 76.8;
+// Px-геометрия бортика: общая для Backdrop и расчёта поверхности воды.
+const POOL_BORDER = 5;
+const POOL_TILE = 16; // при 1080p, масштабируется по высоте
+const WATER_BORDER = 4;
 const FALL_PEAK = 12;
 
 const SOUND_EVENTS: Record<SocialSceneKind, ReadonlyArray<{ at: number; play: () => void }>> = {
@@ -128,7 +131,8 @@ function choreograph(
   let sub: string | null = null;
 
   if (scene.kind === 'drink') {
-    title = `${nameA} приносит напиток ${nameB} 🍹`;
+    title = 'Угощение! 🍹';
+    sub = `${nameA} → ${nameB}`;
     let ax: number;
     if (t < 700) ax = mv(xA, stopX, t / 700, reduced);
     else if (t < 2200) ax = stopX;
@@ -158,7 +162,8 @@ function choreograph(
   }
 
   if (scene.kind === 'push') {
-    title = `${nameA} толкает ${nameB} в бассейн! 💦`;
+    title = 'В бассейн! 💦';
+    sub = `${nameA} → ${nameB}`;
     let ax: number;
     if (t < 600) ax = mv(xA, stopX, t / 600, reduced);
     else if (t < 1600) ax = stopX;
@@ -188,12 +193,12 @@ function choreograph(
         facing: face(-dir),
         rotate: reduced ? 0 : -dir * 45 * Math.sin(Math.PI * clamp01(u)),
       };
-    } else if (t < 2000) {
+    } else if (t < 2050) {
       bPose = { x: xB, feetY: waterFeetY, anim: 'waterChest', facing: face(-dir), rotate: 0 };
-    } else if (t < 2500) {
+    } else if (t < 2550) {
       bPose = {
         x: xB,
-        feetY: mv(waterFeetY, FEET_Y, (t - 2000) / 500, reduced),
+        feetY: mv(waterFeetY, FEET_Y, (t - 2050) / 500, reduced),
         anim: 'climb',
         facing: face(-dir),
         rotate: 0,
@@ -211,7 +216,7 @@ function choreograph(
   }
 
   // mutual_push: оба идут навстречу, толкают друг друга и падают рядом.
-  title = 'Взаимный толчок!';
+  title = 'Взаимный толчок! 💦';
   sub = `${nameA} ↔ ${nameB}`;
   const mid = (xA + xB) / 2;
   const stopA = mid - dir * gap * 0.5;
@@ -241,20 +246,20 @@ function choreograph(
         rotate: reduced ? 0 : -pushDir * 45 * Math.sin(Math.PI * clamp01(u)),
       };
     }
-    if (t < 2000) {
+    if (t < 2150) {
       return { x: land, feetY: waterFeetY, anim: 'waterChest', facing: face(pushDir), rotate: 0 };
     }
-    if (t < 2450) {
+    if (t < 2600) {
       return {
         x: land,
-        feetY: mv(waterFeetY, FEET_Y, (t - 2000) / 450, reduced),
+        feetY: mv(waterFeetY, FEET_Y, (t - 2150) / 450, reduced),
         anim: 'climb',
         facing: face(pushDir),
         rotate: 0,
       };
     }
     if (t < 2950) {
-      return { x: mv(land, slot, (t - 2450) / 500, reduced), feetY: FEET_Y, anim: 'walk', facing: face(slot >= land ? 1 : -1), rotate: 0 };
+      return { x: mv(land, slot, (t - 2600) / 350, reduced), feetY: FEET_Y, anim: 'walk', facing: face(slot >= land ? 1 : -1), rotate: 0 };
     }
     return idlePose(slot);
   };
@@ -293,8 +298,10 @@ function useStageSize(): { w: number; h: number } {
   return size;
 }
 
+// Закат → ночь: градиент растянут только на видимое небо (0..DECK_TOP),
+// тёплая полоса у горизонта над забором, выше фиолет, вверху ночь со звёздами.
 const SKY =
-  'linear-gradient(to bottom, #0A0920 0%, #1E1650 30%, #5B2F8F 55%, #C2417D 80%, #FF7A59 100%)';
+  'linear-gradient(to bottom, #0A0920 0%, #1E1650 30%, #5B2F8F 55%, #C2417D 78%, #FF7A59 100%)';
 
 const STARS: ReadonlyArray<{ left: string; top: string; s: number }> = [
   { left: '6%', top: '6%', s: 6 },
@@ -328,7 +335,7 @@ function Backdrop({ h }: { h: number }) {
   const tileSeams = Array.from({ length: 15 }, (_, i) => POOL.left + 2 + i * 6);
   return (
     <div className="absolute inset-0" aria-hidden>
-      <div className="absolute inset-0" style={{ background: SKY }} />
+      <div className="absolute inset-x-0 top-0" style={{ height: `${DECK_TOP}%`, background: SKY }} />
       {STARS.map((s, i) => (
         <span
           key={i}
@@ -423,10 +430,10 @@ function Backdrop({ h }: { h: number }) {
           top: `${POOL.top}%`,
           height: `${POOL.bottom - POOL.top}%`,
           background: '#F4F4F0',
-          border: '5px solid #000',
+          border: `${POOL_BORDER}px solid #000`,
           borderRadius: 12,
           boxShadow: '10px 10px 0 0 #000',
-          padding: px(16),
+          padding: px(POOL_TILE),
           boxSizing: 'border-box',
         }}
       >
@@ -445,29 +452,8 @@ function Backdrop({ h }: { h: number }) {
         ))}
         <div
           className="relative h-full w-full overflow-hidden"
-          style={{ background: '#14B8B8', border: '4px solid #000', borderRadius: 8 }}
-        >
-          {[
-            { left: '12%', top: '22%', width: '10%', delay: '0s' },
-            { left: '46%', top: '52%', width: '13%', delay: '-1.4s' },
-            { left: '74%', top: '28%', width: '9%', delay: '-2.6s' },
-          ].map((w, i) => (
-            <span
-              key={i}
-              className="pool-wave absolute"
-              style={{
-                left: w.left,
-                top: w.top,
-                width: w.width,
-                height: px(14),
-                background: '#F4F4F0',
-                border: '3px solid #000',
-                borderRadius: 8,
-                animationDelay: w.delay,
-              }}
-            />
-          ))}
-        </div>
+          style={{ background: '#14B8B8', border: `${WATER_BORDER}px solid #000`, borderRadius: 8 }}
+        />
       </div>
     </div>
   );
@@ -610,8 +596,15 @@ export default function PoolScene({
   const size = Math.max(64, Math.round((200 * h) / 1080));
   const spritePctX = (size / Math.max(1, w)) * 100;
   const gap = Math.max(4, spritePctX * 0.55);
-  const waterFeetY = WATERLINE + (size / Math.max(1, h)) * 100 * 0.1;
-  const waterY = (WATERLINE / 100) * h;
+  // Реальная поверхность воды из геометрии бортика Backdrop (border + плитка + обводка воды).
+  const px = (at1080: number) => Math.max(1, Math.round((at1080 * h) / 1080));
+  const waterInset = POOL_BORDER + px(POOL_TILE) + WATER_BORDER;
+  const waterTop = (POOL.top / 100) * h + waterInset;
+  const waterBottom = (POOL.bottom / 100) * h - waterInset;
+  const surfaceY = waterTop - WATER_BORDER; // верх чёрной линии поверхности
+  const surfacePct = (surfaceY / Math.max(1, h)) * 100;
+  const waterY = waterTop; // всплеск и капли — на поверхности воды
+  const waterFeetY = (((waterTop + waterBottom) / 2) / Math.max(1, h)) * 100; // якорь на середине воды
   const anchor = anchorOffset(size);
 
   const slots = new Map<string, number>();
@@ -682,8 +675,8 @@ export default function PoolScene({
         const pose = frame?.poses.get(p.id) ?? idlePose(slotX(i, players.length));
         const left = (pose.x / 100) * w - size / 2;
         const top = (pose.feetY / 100) * h - anchor.y;
-        const submerged = pose.feetY > WATERLINE + 0.2;
-        const clipH = waterY + size * 0.06 - top;
+        const submerged = pose.feetY > surfacePct + 0.2;
+        const clipH = surfaceY - top;
         return (
           <div
             key={p.id}
@@ -709,6 +702,45 @@ export default function PoolScene({
           </div>
         );
       })}
+
+      {/* Вода поверх персонажей: плоская полоса с чёрной линией поверхности и бликами,
+          чтобы нижняя часть утопленного спрайта была скрыта водой. */}
+      <div
+        aria-hidden
+        className="absolute overflow-hidden"
+        style={{
+          left: `calc(${POOL.left}% + ${waterInset}px)`,
+          width: `calc(${POOL.right - POOL.left}% - ${2 * waterInset}px)`,
+          top: surfaceY,
+          height: waterBottom - surfaceY,
+          background: '#14B8B8',
+          borderTop: `${WATER_BORDER}px solid #000`,
+          borderRadius: '0 0 4px 4px',
+          boxSizing: 'border-box',
+          zIndex: 15,
+        }}
+      >
+        {[
+          { left: '12%', top: '22%', width: '10%', delay: '0s' },
+          { left: '46%', top: '52%', width: '13%', delay: '-1.4s' },
+          { left: '74%', top: '28%', width: '9%', delay: '-2.6s' },
+        ].map((wave, i) => (
+          <span
+            key={i}
+            className="pool-wave absolute"
+            style={{
+              left: wave.left,
+              top: wave.top,
+              width: wave.width,
+              height: px(14),
+              background: '#F4F4F0',
+              border: '3px solid #000',
+              borderRadius: 8,
+              animationDelay: wave.delay,
+            }}
+          />
+        ))}
+      </div>
 
       {/* FX поверх персонажей. */}
       <div className="absolute inset-0" style={{ zIndex: 20 }} aria-hidden>
