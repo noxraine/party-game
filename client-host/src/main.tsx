@@ -22,6 +22,14 @@ if (devMode === 'sprites') {
       </React.StrictMode>,
     );
   });
+} else if (devMode === 'grid') {
+  import('./screens/GridDevPreview').then(({ default: GridDevPreview }) => {
+    root.render(
+      <React.StrictMode>
+        <GridDevPreview />
+      </React.StrictMode>,
+    );
+  });
 } else {
   // Динамический импорт: dev-превью не создают socket.io-подключение.
   import('./App').then(({ default: App }) => {
