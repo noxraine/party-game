@@ -101,7 +101,7 @@ assert(
 for (let n = 2; n <= 10; n++) {
   const p = potParamsForN(n);
   const k = n === 10 ? 120 : 110;
-  const margin = n === 2 ? 0.3 : n === 10 ? 0.4 : 0.5;
+  const margin = n === 2 ? 0.3 : n === 9 || n === 10 ? 0.4 : 0.5; // N=9 — предварительно t73u
   assert(p.k === k && p.margin === margin, `potParamsForN(${n}) = ${k}/${margin}`);
 }
 assert(

@@ -124,6 +124,15 @@ export interface TragedyState {
   // «Котёл с запасом» (t40u). На стадии declare значения объявлений скрыты:
   // declarations пуст, виден только счётчик зафиксировавших (из totalPlayers).
   readonly declaredCount?: number;
+  // Приватность: только id зафиксировавших объявление на стадии declare,
+  // в порядке room.players. Никаких сумм — значения объявлений до reveal
+  // не покидают сервер. Публичное поле: идёт всем (ТВ и телефонам).
+  // Со стадии reveal ключ удаляется.
+  readonly lockedPlayerIds?: readonly string[];
+  // true, пока идёт 5-секундный отсчёт после того, как отключился последний
+  // неподавший (стадии declare/request). Публичное поле, без значений игроков.
+  // При переходе в reveal/request/results ключ удаляется.
+  readonly allSubmittedEarly?: boolean;
   // Со стадии reveal — публично: котёл = clamp(floor((1+MARGIN)·S), MIN, L0),
   // declaredSum = S по снимку подключённых на момент declare → reveal.
   readonly pot?: number | null;
@@ -300,9 +309,20 @@ export const TRAGEDY_POSITION_DURATION_MS = 10_000;
 export const TRAGEDY_DECLARE_DURATION_MS = 20_000;
 export const TRAGEDY_REQUEST_DURATION_MS = 20_000;
 export const TRAGEDY_EARLY_DELAY_MS = 2_000;
+// t73u (ночная автономия): отключение последнего неподавшего ускоряет таймер
+// стадий declare/request. откат: false — отключение не ускоряет таймер.
+export const TRAGEDY_EARLY_ON_DISCONNECT = true;
+export const TRAGEDY_DISCONNECT_EARLY_DELAY_MS = 5_000;
 // выведено, капитал = insights (t24u); 0 ради совместимости импортов
 export const ARTIFACT_CAPITAL_VALUE = 0;
 export const RACCOON_SHARE_PERCENT = 20;
+// t73u (ночная автономия): при взрыве и всех нулевых запросах жертва енота —
+// случайный кандидат (сидированный ГПСЧ). откат: false — жертва первая в списке (прежнее поведение).
+export const RACCOON_RANDOM_VICTIM_ON_ALL_ZERO = true;
+// предварительно, t73u (ночная автономия), на утверждение владельца: енот не
+// работает при N=2 — при двух игроках он всегда качает единственного соперника
+// и усиливает лидера (отчёт docs/balance/2026-12-08-players-2-10.md §7, В2). откат: false.
+export const RACCOON_DISABLED_AT_TWO = true;
 export const GOLD_VEIN_INSIGHTS = 8;
 // Лимит котла: SQRT_COEFF * √N + gap * GAP_FACTOR (gap = max−min инсайтов
 // среди подключённых). утверждено владельцем (t27u)
@@ -322,8 +342,9 @@ export const TRAGEDY_POT_MIN = 100;
 export const TRAGEDY_POT_REVEAL_DURATION_MS = 12_000;
 
 // Таблица параметров котла по числу подключённых N (инфраструктура t70u).
-// N=3..9: k=110, margin=0.5 (t58u).
+// N=3..8: k=110, margin=0.5 (t58u).
 // откат: вернуть записи 2 и 10 к { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN }
+// и запись 9 к { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN }
 export const TRAGEDY_POT_PARAMS_BY_N: Readonly<Record<number, { k: number; margin: number }>> = {
   2: { k: POT_LIMIT_SQRT_COEFF, margin: 0.3 }, // предварительно, t70u, на утверждение владельца: τ 0.5→0.3 (взрывы 11%→23%), отчёт 2026-12-08-players-2-10 §4.1
   3: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
@@ -332,7 +353,7 @@ export const TRAGEDY_POT_PARAMS_BY_N: Readonly<Record<number, { k: number; margi
   6: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
   7: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
   8: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
-  9: { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN },
+  9: { k: POT_LIMIT_SQRT_COEFF, margin: 0.4 }, // предварительно, t73u, на утверждение владельца: альтернатива аналитика k110/τ0.4 (взрывы 64.3%, cap 42.1%); было { k: POT_LIMIT_SQRT_COEFF, margin: TRAGEDY_POT_MARGIN } (110/0.5: взрывы 59.5%, cap 46.7%, хрупко), отчёт 2026-12-08-players-2-10 §4.3
   10: { k: 120, margin: 0.4 }, // предварительно, t70u, на утверждение владельца: было 110/0.5 (cap 52%), отчёт §4.4
 };
 

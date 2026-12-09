@@ -10,9 +10,13 @@ import {
   GOLD_VEIN_INSIGHTS,
   POT_LIMIT_GAP_FACTOR,
   potParamsForN,
+  RACCOON_DISABLED_AT_TWO,
+  RACCOON_RANDOM_VICTIM_ON_ALL_ZERO,
   RACCOON_SHARE_PERCENT,
   TRAGEDY_DECLARE_DURATION_MS,
+  TRAGEDY_DISCONNECT_EARLY_DELAY_MS,
   TRAGEDY_EARLY_DELAY_MS,
+  TRAGEDY_EARLY_ON_DISCONNECT,
   TRAGEDY_POSITION_DURATION_MS,
   TRAGEDY_POT_MIN,
   TRAGEDY_POT_REVEAL_DURATION_MS,
@@ -217,6 +221,7 @@ export function startTragedy(code: string): Room | undefined {
         totalPlayers: connected.length,
         declarations: [],
         declaredCount: 0,
+        lockedPlayerIds: [],
         requestsCount: 0,
         limit: null,
         pot: null,
@@ -304,7 +309,12 @@ export function submitDeclaration(code: string, playerId: string, raw: number): 
           game: {
             ...r.game,
             serverTime: getClock().now(),
-            tragedy: { ...r.game.tragedy, declaredCount: roomDeclarations.size },
+            tragedy: {
+              ...r.game.tragedy,
+              declaredCount: roomDeclarations.size,
+              // Только id зафиксировавших, без сумм: значения скрыты до reveal.
+              lockedPlayerIds: r.players.filter((p) => roomDeclarations.has(p.id)).map((p) => p.id),
+            },
           },
         }
       : r,
@@ -316,6 +326,15 @@ export function submitDeclaration(code: string, playerId: string, raw: number): 
 // Своё зафиксированное объявление для viewFor игрока (стадия declare).
 export function getMyDeclaration(code: string, playerId: string): number | undefined {
   return declarations.get(code)?.get(playerId);
+}
+
+// Ключи стадии declare (замки и ранний отсчёт по отключению) удаляются
+// из состояния при переходе в reveal и далее — ключ не остаётся со значением undefined.
+function stripDeclareFields(tragedy: TragedyState): TragedyState {
+  const { lockedPlayerIds, allSubmittedEarly, ...rest } = tragedy;
+  void lockedPlayerIds;
+  void allSubmittedEarly;
+  return rest;
 }
 
 // Фиксация снимка declare → reveal: только подключённые в этот момент,
@@ -347,7 +366,7 @@ function beginRevealStage(code: string): void {
       serverTime: now,
       tragedy: r.game.tragedy
         ? {
-            ...r.game.tragedy,
+            ...stripDeclareFields(r.game.tragedy),
             stage: 'reveal',
             declarations: snapshot.declarations,
             limit: snapshot.limit,
@@ -373,7 +392,7 @@ function beginRequestStage(code: string): void {
       ...r.game,
       timerEndsAt: now + TRAGEDY_REQUEST_DURATION_MS,
       serverTime: now,
-      tragedy: r.game.tragedy ? { ...r.game.tragedy, stage: 'request' } : null,
+      tragedy: r.game.tragedy ? { ...stripDeclareFields(r.game.tragedy), stage: 'request' } : null,
     },
   }));
 }
@@ -432,6 +451,43 @@ function maybeEarlyAdvance(code: string): void {
   updateRoom(code, (r) => ({
     ...r,
     game: { ...r.game, timerEndsAt: endsAt, serverTime: getClock().now() },
+  }));
+}
+
+// Отключение последнего неподавшего (GRO-16a): тот же ранний переход, что
+// maybeEarlyAdvance, но с отсчётом TRAGEDY_DISCONNECT_EARLY_DELAY_MS и публичным
+// allSubmittedEarly. Если до конца таймера уже ≤ 5 с — ничего не меняем.
+export function maybeEarlyAdvanceOnDisconnect(code: string): void {
+  if (!TRAGEDY_EARLY_ON_DISCONNECT) return;
+  const room = getRoom(code);
+  if (!room || room.game.phase !== 'act3_tragedy' || !room.game.tragedy) return;
+  const stage = room.game.tragedy.stage;
+  if (stage !== 'declare' && stage !== 'request') return;
+  const submitted = stage === 'declare' ? declarations.get(code) : requests.get(code);
+  if (!submitted) return;
+  const connected = room.players.filter((p) => p.connected);
+  if (connected.length === 0 || !connected.every((p) => submitted.has(p.id))) return;
+  if (
+    room.game.timerEndsAt !== null &&
+    room.game.timerEndsAt - getClock().now() <= TRAGEDY_DISCONNECT_EARLY_DELAY_MS
+  ) {
+    return;
+  }
+  clearTimer(code);
+  const advance = stage === 'declare' ? beginRevealStage : resolve;
+  stageTimers.set(
+    code,
+    getClock().setTimer(code, () => advance(code), TRAGEDY_DISCONNECT_EARLY_DELAY_MS),
+  );
+  const now = getClock().now();
+  updateRoom(code, (r) => ({
+    ...r,
+    game: {
+      ...r.game,
+      timerEndsAt: now + TRAGEDY_DISCONNECT_EARLY_DELAY_MS,
+      serverTime: now,
+      tragedy: r.game.tragedy ? { ...r.game.tragedy, allSubmittedEarly: true } : null,
+    },
   }));
 }
 
@@ -532,14 +588,27 @@ function resolve(code: string): void {
   const transfers: LegacyTransfer[] = [];
   const insightDelta = new Map<string, number>();
   const raccoonHolders = finalePlayers.filter((p) => p.artifact === 'raccoon_legacy');
-  if (raccoonHolders.length > 0 && finalePlayers.length > 1) {
+  if (
+    raccoonHolders.length > 0 &&
+    finalePlayers.length > 1 &&
+    !(RACCOON_DISABLED_AT_TWO && finalePlayers.length === 2)
+  ) {
     // R7: жертва — только среди кандидатов R4, вне-снимочные нули защищены.
     const eligible = finalePlayers.filter((p) => !p.excluded);
-    const loser = exploded
-      ? [...eligible].sort((a, b) => b.effectiveRequest - a.effectiveRequest)[0]
-      : [...eligible]
-          .filter((p) => p.id !== winnerId)
-          .sort((a, b) => a.capital - b.capital)[0];
+    let loser: FinalePlayer | undefined;
+    if (exploded && RACCOON_RANDOM_VICTIM_ON_ALL_ZERO && totalRequests === 0) {
+      // Все нули: случайная жертва (сидированный ГПСЧ, порядок finalePlayers),
+      // держатели енота исключены; если кандидатов нет — жертвы и перевода нет.
+      const holderIds = new Set(raccoonHolders.map((p) => p.id));
+      const candidates = eligible.filter((p) => !holderIds.has(p.id));
+      if (candidates.length > 0) loser = pickRandom(code, candidates);
+    } else {
+      loser = exploded
+        ? [...eligible].sort((a, b) => b.effectiveRequest - a.effectiveRequest)[0]
+        : [...eligible]
+            .filter((p) => p.id !== winnerId)
+            .sort((a, b) => a.capital - b.capital)[0];
+    }
     if (loser) {
       let available = loser.insights;
       for (const holder of raccoonHolders) {
@@ -577,7 +646,7 @@ function resolve(code: string): void {
       serverTime: getClock().now(),
       tragedy: r.game.tragedy
         ? {
-            ...r.game.tragedy,
+            ...stripDeclareFields(r.game.tragedy),
             limit,
             pot,
             totalRequests,
