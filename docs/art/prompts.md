@@ -125,7 +125,7 @@ Hard neo-brutalist flat vector poster illustration: every character, object and 
 - `{SAND_HEX}`: закат `#F6E2B3`, сумерки `#D9B77A`, ночь `#C9A66B`; для ночи вместо солнца — плоский жёлтый диск-луна, звёзды допустимы.
 - Верхняя треть кадра — спокойное небо под UI-панели (композиция мастера).
 
-### Шаблон квадратноголового аватара (ref = уже квадратноголовый результат, только перекраска)
+### Шаблон квадратноголового аватара (исторический v3c: голова с плитой отвергнута t60u; актуальный эталон — чистый куб, блок v3f ниже)
 
 `Keep this avatar exactly the same: same pose, same square box-shaped head with flat top and flat sides, same face and accessory, same thick black outline and hard black offset shadow, same dark indigo #1E1C42 background. Only recolor: the body, head and hands become flat {COLOR}, and the circle plate behind becomes {PLATE_COLOR}. Flat solid colors only. No cream or white outer border. No text.`
 
@@ -147,9 +147,10 @@ Hard neo-brutalist flat vector poster illustration: every character, object and 
   Hex'ы: закат `#F0D3A0`, сумерки `#E3C08A`, ночь `#D9AE72` (`themes.*.accents.decking`); финальный цвет — colorSnap, не промпт.
 - **Низкое солнце (закат).** `A big flat yellow sun disc #FFC900 with a thick black outline, low on the horizon, half-hidden behind the bushes.
   No stars, no moon.` Частичное перекрытие солнца гирляндой допустимо (принято в v3d).
-- **Кратеры луны (ночь).** Только явной подсказкой с фиксацией позиции и размера:
-  `Keep the moon exactly in the same place and the same size (top right). Add 3 flat dark-yellow ochre #E0A800 craters on the moon disc,
-  each crater a flat solid shape with its own thick black outline. Keep the stars.` Луна наверху справа, звёзды есть; 2–4 кратера (библия, раздел 8).
+- **Кратеры луны (ночь) — формулировка v3d ОТВЕРГНУТА (t61u/t73u).** «Add 3 flat dark-yellow ochre #E0A800 craters … each with its own thick black outline»
+  дала контурные охровые кратеры; владелец отверг и чёрный контур у кратеров, и саму форму «круги с обводкой».
+  Актуальное правило — плоские пятна без обводки, как блики на воде (блок v3f ниже). Из урока v3d остаётся только механика:
+  целевая правка с фиксацией позиции и размера луны («keep the moon exactly in the same place and the same size»).
 - **Смена конструкции тела — ref = уже квадратноголовый семейный результат.** Капсула и куб удались только от
   `assets/art/approved/style-test-v3d/char-fam-square.png`; от аватарного ref (`avatar-sq-teal-yellow.png`) конструкция съезжала обратно в квадрат (2/2).
 - **Мимика от семейного ref — с первого раунда (6/6).** Рабочая формулировка:
@@ -178,5 +179,57 @@ Hard neo-brutalist flat vector poster illustration: every character, object and 
 
 - `{DECK_HEX}`: закат `#F0D3A0`, сумерки `#E3C08A`, ночь `#D9AE72`.
 - `{SUN_OR_MOON}` закат: `A big flat yellow sun disc #FFC900 low on the horizon, half-hidden behind the bushes. No stars, no moon.`
-- `{SUN_OR_MOON}` ночь: `The flat yellow moon disc #FFC900 stays top right, same place and size, with 3 flat dark-yellow ochre #E0A800 craters, each with a thick black outline. Keep the stars. No sun.`
+- `{SUN_OR_MOON}` ночь (актуально, финал t73u): `The flat yellow moon disc #FFC900 stays top right, same place and size, with 9 flat irregular organic spots #E6BE2A like the pool water highlights — flat irregular spots, no outline, no gradient inside; only the outer moon disc keeps its thick black outline. Keep the stars. No sun.`
+  Прежняя строка «3 flat dark-yellow ochre #E0A800 craters, each with a thick black outline» отвергнута (t61u/t73u) — не использовать.
 - Для целевой правки раунда 2 менять только один дефект и добавлять `Keep everything else exactly the same` с перечислением (уроки выше).
+
+## Уроки стиль-теста v3f (t60u + t61u + финал t73u/t74u): голова-куб, крестики, кратеры-пятна
+
+Источник: `docs/art/reviews/style-test-v3f.md` (13 Kontext × $0.04 = $0.52 из лимита $0.80 + локальные перерисовки $0).
+Решения владельца — библия, блок t60u–t74u, разделы 8–9, 13, 15–17. Приоритет над формулировками v3c/v3d выше.
+
+### Что работает
+
+- **Смена формы головы — только от ref, где куб уже чистый.** Рабочая схема (как и раньше с перекраской): взять чистую голову-куб
+  (`assets/art/raw/style-test-v3f/char-cube-r1-C-yellow.png`, пусть и без тела) и достроить тело вокруг неё — 2/3 принято.
+  Эталон головы — `assets/art/approved/style-test-v3f/char-cube-yellow.png`; ключевая фраза: `clean solid cube head, no plate or lid on top`.
+- **Крестики в глазах работают, спирали — нет.** `eyes two bold black X, mouth big O` дали читаемую позу «отброшен взрывом» с первого раунда;
+  спирали Kontext не нарисовал снова (2/2 rejected, подтверждение v3e). Идею со спиралями не заказывать.
+- **Поза «отброшен взрывом» принята как есть (t61u)** — `pose-knocked-cube.png`; точный наклон модель не держит («tilted back ~45 degrees»
+  читается почти как прыжок), владелец принял слабый наклон и малое число обломков — не перегенерировать ради них.
+- **Кратеры луны — как блики на воде в том же кадре (финал t73u, вариант A):** 9 неровных органических плоских пятен `#E6BE2A`
+  (`themes.night.accents.crater`), слегка другого оттенка, чем луна; `flat irregular spots, no outline, no gradient`;
+  чёрная обводка — только у внешнего диска луны. Утверждённая сцена — `assets/art/approved/style-test-v3f/bg-pool-night-deck-moon-a.png`.
+- **Локальная перерисовка области — $0 и без риска для сцены:** меняются только пиксели внутри диска луны, остальное побитово идентично
+  (варианты A/B/C t61u). Утверждён A (9 пятен `#E6BE2A`); B (`#DAB224`, 12) и C (`#CEA620`, 15) отклонены t73u.
+
+### Что не работает
+
+- **Убрать плиту формулировкой от ref с плитой — не работает (6/6 rejected).** «Three-quarter view», «straight from the front, top face NOT visible»,
+  «toy dice without dots» от `char-fam-square.png` — плита/крышка сверху осталась во всех трёх формулировках для обоих цветов.
+  Форма головы меняется только от ref, где нужная форма уже есть (урок v3c/v3d, подтверждён).
+- **Перекраска не меняет форму:** локальный recolor t60u сохранил чёрные контуры кратеров побитово — и именно контуры владелец отверг (t61u).
+  Контурные круги → органические пятна требует перерисовки области, не перекраски.
+- **Аксессуар без фиксации позиции съезжает:** «blue headphones» без «on the sides of the cube» дал наушники на торсе (r2-a rejected).
+- **Hex не держится** (снова): бирюзовый куб светлее `#23A094` — финальный цвет только colorSnap к палитре.
+
+### Шаблон тела вокруг чистой головы-куба (ref = чистый куб, напр. `char-cube-r1-C-yellow.png` / `char-cube-yellow.png`)
+
+`Edit the reference image: keep this exact clean solid cube head, no plate or lid on top; zoom out and draw a small cartoon body: short flat torso, thin bendy rubber-hose arms and legs, blue headphones on the sides of the cube; chibi proportions, giant cube head about half of the figure. Thick black outline, hard black offset shadow zero blur, flat solid colors, no gradients, no soft shading. No text.`
+
+- Перекраска в другие цвета игроков — от принятого куб-результата, только цвет; тень граней = цвет игрока × 0.82 (`palette.json.character`, эталон жёлтого `#CE9534`);
+  наушники `#2F5577`/`#5A86A8` не перекрашиваются.
+
+### Шаблон позы «отброшен взрывом» на кубе (ref = `char-cube-yellow.png`; принят t61u)
+
+`Edit the reference image: keep the same yellow character with the same clean cube head; flying backward diagonally after an explosion, arms thrown wide, one leg bent one kicked up, mouth wide open shout, eyes two bold black X, flat orange explosion cloud with black outline, flat debris and black stars, speed lines; exactly two arms and two legs. Flat solid colors, no gradients, no soft shading. No text.`
+
+- Не просить спирали в глазах (не рисует) и точный угол наклона (не держит); крестики + рот-О — рабочая мимика оглушения.
+
+### Шаблон кратеров луны (финал t73u; для сцены или целевой правки диска)
+
+`The flat yellow moon disc #FFC900 stays in the same place and the same size (top right), thick black outline on the outer disc only. Inside the disc: 9 flat irregular organic spots #E6BE2A, slightly different shade than the moon, like the pool water highlights in the same scene — flat irregular spots, no outline, no gradient inside. Keep the stars and everything else exactly the same.`
+
+- Отвергнутые формулировки (не использовать): «2–4 craters #E0A800 with black outline» (t57u/t60u), «12 spots #DAB224» (t61u, рекомендация B отменена t73u).
+- Надёжнее всего — локальная перерисовка внутри диска (python/numpy, $0): стереть старые кратеры базовым жёлтым, нарисовать пятна с антиалиасингом,
+  сохранить внешнюю обводку и все пиксели вне диска (манифест v3f, moon-a).
