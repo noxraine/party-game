@@ -1,0 +1,133 @@
+/* ГУРТ v3.1 — CSS-токены тем для статических макетов (ui-mockups-v3b).
+   Цвета — ровно docs/art/palette.json (themes). Размеры — creative-bible.md v3.1, разделы 5–7.
+   rim отвергнут (t53u): контур и жёсткая тень везде только чёрные #000000.
+   Градиент — только небо (--sky-gradient / .sky); всё остальное плоское.
+   Запрещено: blur, glow, opacity < 1, box-shadow с размытием.
+   Использование: <html data-theme="sunset|dusk|night|day">; :root ниже — fallback sunset. */
+
+:root {
+  /* шрифты */
+  --font-display: 'Unbounded', sans-serif;
+  --font-body: 'Golos Text', sans-serif;
+
+  /* размеры ТВ 1080p */
+  --tv-outline: 6px;
+  --tv-hero-outline: 8px;
+  --tv-shadow: 10px 10px 0 0;
+  --tv-hero-shadow: 12px 12px 0 0;
+  --tv-shadow-small: 6px 6px 0 0;
+  --tv-radius: 12px;
+  --tv-radius-min: 8px;
+
+  /* размеры телефона */
+  --ph-outline: 3px;
+  --ph-shadow: 4px 4px 0 0;
+  --ph-radius: 8px;
+
+  /* фигуры игроков: stroke в user units viewBox 0 0 120 120, только чёрный.
+     ТВ рендер 160px (масштаб 4/3): 6u → 8px (обводка героя).
+     Телефон рендер 60px (масштаб 0.5): 6u → 3px. */
+  --fig-ink-tv: 6px;
+  --fig-ink-phone: 6px;
+
+  /* плита под PNG-картинки с тёмным фоном ассета (= themes.night.surface) */
+  --img-plate: #1E1C42;
+
+  /* фокус: пунктирный контур другого цвета, не совпадает с чёрной тенью */
+  --focus: #6C4CFF;
+
+  /* fallback = sunset (ровно palette.themes.sunset) */
+  --surface: #FFF1D6;
+  --panel: #FFF1D6;
+  --text: #1B1030;
+  --text-muted: #242423;
+  --outline: #000000;
+  --shadow: #000000;
+  --sky-gradient: linear-gradient(to bottom, #4B2A8A 0%, #D6336C 35%, #FF7A00 68%, #FFC900 100%); /* sky only */
+  --pool: #19C3C0;
+  --sun: #FFC900;
+  --lights: #FFC900;
+  --lantern-1: #FF90E8;
+  --lantern-2: #FF7A00;
+  /* карточка/плашка основного смысла: на светлом — панель темы, на тёмном — крем (см. темы ниже) */
+  --card: #FFF1D6;
+  --card-text: #1B1030;
+  /* вторичная кнопка: на светлом — чёрная заливка, на тёмном — яркая (библия §6) */
+  --btn2-bg: #000000;
+  --btn2-text: #F4F4F0;
+}
+
+[data-theme="sunset"] {
+  --surface: #FFF1D6;
+  --panel: #FFF1D6;
+  --text: #1B1030;
+  --text-muted: #242423;
+  --outline: #000000;
+  --shadow: #000000;
+  --sky-gradient: linear-gradient(to bottom, #4B2A8A 0%, #D6336C 35%, #FF7A00 68%, #FFC900 100%); /* sky only */
+  --pool: #19C3C0;
+  --sun: #FFC900;
+  --lights: #FFC900;
+  --lantern-1: #FF90E8;
+  --lantern-2: #FF7A00;
+  --card: #FFF1D6;
+  --card-text: #1B1030;
+  --btn2-bg: #000000;
+  --btn2-text: #F4F4F0;
+}
+
+[data-theme="dusk"] {
+  --surface: #221A4E;
+  --panel: #3B2F7E;
+  --text: #FFF3DA;
+  --text-muted: #CFC3AE;
+  --outline: #000000;
+  --shadow: #000000;
+  --sky-gradient: linear-gradient(to bottom, #1E1650 0%, #5B2F8F 40%, #C2417D 75%, #FF7A59 100%); /* sky only */
+  --pool: #19C3C0;
+  --lights: #FFC900;
+  --lantern-1: #FF90E8;
+  --lantern-2: #FF7A00;
+  /* яркие заливки на тёмной поверхности: крем = themes.dusk.text, текст чёрный */
+  --card: #FFF3DA;
+  --card-text: #000000;
+  --btn2-bg: #FFF3DA;
+  --btn2-text: #000000;
+}
+
+[data-theme="night"] {
+  --surface: #1E1C42;
+  --panel: #2B2A5C;
+  --text: #FFF3DA;
+  --text-muted: #CFC3AE;
+  --outline: #000000;
+  --shadow: #000000;
+  --sky-gradient: linear-gradient(to bottom, #0A0920 0%, #17163F 55%, #3A2F7E 100%); /* sky only */
+  --pool: #14B8B8;
+  --lights: #FFC900;
+  --lantern-1: #FF90E8;
+  --lantern-2: #FF7A00;
+  --card: #FFF3DA;
+  --card-text: #000000;
+  --btn2-bg: #FFF3DA;
+  --btn2-text: #000000;
+}
+
+[data-theme="day"] {
+  --surface: #F4F4F0;
+  --panel: #FFFFFF;
+  --text: #000000;
+  --text-muted: #242423;
+  --outline: #000000;
+  --shadow: #000000;
+  --sky-gradient: linear-gradient(to bottom, #F4F4F0 0%, #F4F4F0 50%, #F4F4F0 100%); /* sky only */
+  --pool: #23A094;
+  --sun: #FFC900;
+  --lights: #FFC900;
+  --lantern-1: #FF90E8;
+  --lantern-2: #FF7A00;
+  --card: #FFFFFF;
+  --card-text: #000000;
+  --btn2-bg: #000000;
+  --btn2-text: #F4F4F0;
+}

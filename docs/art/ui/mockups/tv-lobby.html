@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="sunset">
+<head>
+<meta charset="UTF-8">
+<title>ГУРТ — ТВ-лобби (v3.1, статический макет)</title>
+<!-- Тема: ?theme=sunset|dusk|night (по умолчанию sunset). Открывается по file://, сборка не нужна. -->
+<script>
+(function () {
+  var t = new URLSearchParams(location.search).get('theme');
+  if (['sunset', 'dusk', 'night'].indexOf(t) < 0) t = 'sunset';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Golos+Text:wght@400;600;800&display=swap&subset=cyrillic" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  /* ТВ 1920×1080, безопасная зона 96 px по бокам / 54 px сверху-снизу.
+     Обводка 6 px / герой 8 px, тень 10/12 px, радиус 8–12 px, всё чёрное.
+     Текст ≥ 36 px, имена ≥ 48, код комнаты ≥ 96, «ГУРТ» ≥ 120.
+     Градиент — только небо (.sky). Сцена — одобренная картинка за панелями. */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; }
+  body { font-family: var(--font-body); background: var(--surface); color: var(--text); overflow: hidden; }
+
+  .stage { position: relative; width: 1920px; height: 1080px; background: var(--surface); overflow: hidden; }
+
+  /* небо: единственный градиент, из palette.themes.*.sky */
+  .sky { position: absolute; inset: 0; background: var(--sky-gradient); }
+
+  /* сцена: одобренная картинка в нижней зоне за панелями, небо над ней — CSS .sky */
+  .scene { position: absolute; left: 0; bottom: 0; width: 1920px; height: 660px; object-fit: cover; object-position: center bottom; display: none; }
+  [data-theme="sunset"] .scene-sunset { display: block; }
+  [data-theme="dusk"] .scene-dusk { display: block; }
+  [data-theme="night"] .scene-night { display: block; }
+
+  /* верхняя панель: вторичный контейнер (панель темы), текст темы */
+  .topbar { position: absolute; top: 54px; left: 96px; width: 1728px; height: 190px; background: var(--panel); border: var(--tv-outline) solid var(--outline); border-radius: var(--tv-radius); box-shadow: var(--tv-shadow) var(--shadow); display: flex; align-items: center; gap: 48px; padding: 0 40px; }
+  /* «ГУРТ»: жёлтая плашка-стикер, чёрный текст, наклон −2° (герой экрана) */
+  .logo { flex: none; font-family: var(--font-display); font-weight: 900; font-size: 120px; line-height: 1; letter-spacing: -0.02em; color: #000000; background: #FFC900; border: var(--tv-outline) solid #000000; border-radius: var(--tv-radius); box-shadow: var(--tv-shadow) #000000; padding: 6px 32px; transform: rotate(-2deg); }
+  .tagline { font-family: var(--font-body); font-weight: 600; font-size: 42px; line-height: 1.2; color: var(--text); max-width: 1100px; }
+
+  /* контент */
+  .content { position: absolute; top: 280px; left: 96px; width: 1728px; height: 746px; display: flex; gap: 32px; }
+  .left { width: 840px; display: flex; flex-direction: column; gap: 32px; }
+
+  /* плашка основного смысла: яркая заливка (--card), чёрный контур, чёрный текст на тёмном */
+  .plate { background: var(--card); color: var(--card-text); border: var(--tv-outline) solid #000000; border-radius: var(--tv-radius); box-shadow: var(--tv-shadow) #000000; }
+
+  /* код комнаты + котёл + QR */
+  .room { height: 280px; display: flex; align-items: center; gap: 20px; padding: 24px; }
+  .room-label { font-family: var(--font-body); font-weight: 800; font-size: 36px; letter-spacing: 0.06em; color: var(--card-text); }
+  .room-code { font-family: var(--font-display); font-weight: 900; font-size: 104px; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--card-text); }
+  /* котёл: PNG на тёмном фоне ассета, стоит в тёмной плите с чёрным контуром */
+  .pot { flex: none; width: 190px; height: 190px; background: var(--img-plate); border: var(--tv-outline) solid #000000; border-radius: var(--tv-radius-min); overflow: hidden; }
+  .pot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .qr { width: 190px; height: 190px; flex: none; background: #FFFFFF; border: 6px solid #000000; border-radius: var(--tv-radius-min); padding: 10px; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(7, 1fr); gap: 3px; }
+  .qr i { background: #FFFFFF; }
+  .qr i:nth-child(1), .qr i:nth-child(2), .qr i:nth-child(3), .qr i:nth-child(5), .qr i:nth-child(6), .qr i:nth-child(7),
+  .qr i:nth-child(8), .qr i:nth-child(10), .qr i:nth-child(12), .qr i:nth-child(14),
+  .qr i:nth-child(15), .qr i:nth-child(16), .qr i:nth-child(17), .qr i:nth-child(19), .qr i:nth-child(20), .qr i:nth-child(21),
+  .qr i:nth-child(25),
+  .qr i:nth-child(29), .qr i:nth-child(30), .qr i:nth-child(32), .qr i:nth-child(34), .qr i:nth-child(35),
+  .qr i:nth-child(36), .qr i:nth-child(38), .qr i:nth-child(40), .qr i:nth-child(42),
+  .qr i:nth-child(43), .qr i:nth-child(44), .qr i:nth-child(45), .qr i:nth-child(47), .qr i:nth-child(48), .qr i:nth-child(49) { background: #000000; }
+
+  /* счётчик игроков: вторичная плашка (панель темы) */
+  .count { height: 96px; display: flex; align-items: center; gap: 16px; padding: 0 32px; background: var(--panel); color: var(--text); border: var(--tv-outline) solid var(--outline); border-radius: var(--tv-radius); box-shadow: var(--tv-shadow) var(--shadow); font-family: var(--font-body); font-weight: 600; font-size: 42px; }
+  .count b { font-family: var(--font-display); font-weight: 700; font-size: 42px; font-variant-numeric: tabular-nums; }
+
+  /* главная кнопка: единственный главный акцент — розовая #FF90E8, чёрный текст (библия §6) */
+  .start { margin-top: auto; height: 150px; background: #FF90E8; color: #000000; border: 6px solid #000000; border-radius: var(--tv-radius); box-shadow: var(--tv-shadow) #000000; font-family: var(--font-display); font-weight: 700; font-size: 52px; letter-spacing: -0.01em; cursor: pointer; }
+  .start:hover { transform: translate(-2px, -2px); box-shadow: var(--tv-hero-shadow) #000000; }
+  .start:active { transform: translate(10px, 10px); box-shadow: none; }
+  .start:focus-visible { outline: 4px dashed var(--focus); outline-offset: 6px; }
+
+  /* карточки игроков: яркая заливка, чёрный контур, чёрный текст на тёмном */
+  .players { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 24px; }
+  .card { background: var(--card); color: var(--card-text); border: var(--tv-outline) solid #000000; border-radius: var(--tv-radius); box-shadow: var(--tv-shadow) #000000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; }
+  .avatar { position: relative; width: 172px; height: 172px; }
+  /* PNG-аватары (игроки 1 и 3): тёмная плита под фон ассета, чёрный контур;
+     рамка отдельным слоем, чтобы бейдж номера не обрезался */
+  .avatar .frame { position: absolute; inset: 0; background: var(--img-plate); border: var(--tv-outline) solid #000000; border-radius: var(--tv-radius-min); overflow: hidden; }
+  .avatar .frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .fig { display: block; width: 160px; height: 160px; margin: 6px; }
+  .fig-ink { fill: currentColor; stroke: #000000; stroke-width: var(--fig-ink-tv); stroke-linejoin: round; }
+  .num { position: absolute; right: -10px; bottom: -10px; width: 56px; height: 56px; border-radius: 50%; background: #FFFFFF; border: 4px solid #000000; color: #000000; font-family: var(--font-display); font-weight: 900; font-size: 36px; line-height: 1; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+  .name { font-family: var(--font-body); font-weight: 800; font-size: 48px; line-height: 1.1; color: var(--card-text); }
+  /* статус — стикер-бейдж: жёлтый, наклон −3°, слово (не только цвет) */
+  .status { background: #FFC900; color: #000000; border: 4px solid #000000; border-radius: var(--tv-radius-min); box-shadow: var(--tv-shadow-small) #000000; padding: 4px 20px; font-family: var(--font-body); font-weight: 800; font-size: 36px; line-height: 1.1; transform: rotate(-3deg); }
+
+  .defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+</style>
+</head>
+<body>
+<!-- 8 форм игроков (palette.json.players): circle, square, drop, diamond, hexagon, oval, semicircle, star.
+     Фигура — один слой: заливка currentColor + чёрная обводка; контур читается против заливки. -->
+<svg class="defs" aria-hidden="true">
+  <defs>
+    <symbol id="shape-circle" viewBox="0 0 120 120">
+      <circle class="fig-ink" cx="60" cy="60" r="40"/>
+    </symbol>
+    <symbol id="shape-square" viewBox="0 0 120 120">
+      <rect class="fig-ink" x="26" y="26" width="68" height="68" rx="8"/>
+    </symbol>
+    <symbol id="shape-drop" viewBox="0 0 120 120">
+      <path class="fig-ink" d="M60 20 C60 20 94 60 94 80 A34 34 0 0 1 26 80 C26 60 60 20 60 20 Z"/>
+    </symbol>
+    <symbol id="shape-diamond" viewBox="0 0 120 120">
+      <polygon class="fig-ink" points="60,18 102,60 60,102 18,60"/>
+    </symbol>
+    <symbol id="shape-hexagon" viewBox="0 0 120 120">
+      <polygon class="fig-ink" points="60,18 96,39 96,81 60,102 24,81 24,39"/>
+    </symbol>
+    <symbol id="shape-oval" viewBox="0 0 120 120">
+      <ellipse class="fig-ink" cx="60" cy="60" rx="42" ry="30"/>
+    </symbol>
+    <symbol id="shape-semicircle" viewBox="0 0 120 120">
+      <path class="fig-ink" d="M20 86 A40 40 0 0 1 100 86 Z"/>
+    </symbol>
+    <symbol id="shape-star" viewBox="0 0 120 120">
+      <polygon class="fig-ink" points="60,18 71.8,45.8 101.8,48.4 79,68.2 85.9,97.6 60,82 34.1,97.6 41,68.2 18.2,48.4 48.2,45.8"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="stage">
+  <div class="sky"></div>
+  <img class="scene scene-sunset" src="../../../../assets/art/approved/style-test-v3b/bg-pool-sunset-grad-r2.png" alt="Дворик с бассейном на закате">
+  <img class="scene scene-dusk" src="../../../../assets/art/approved/style-test-v3b/bg-pool-dusk-grad.png" alt="Дворик с бассейном в сумерках">
+  <img class="scene scene-night" src="../../../../assets/art/approved/style-test-v3b/bg-pool-night-grad.png" alt="Дворик с бассейном ночью">
+
+  <header class="topbar">
+    <div class="logo">ГУРТ</div>
+    <div class="tagline">Заходи с телефона: открой камеру и наведи на код</div>
+  </header>
+
+  <main class="content">
+    <section class="left">
+      <div class="plate room">
+        <div>
+          <div class="room-label">КОМНАТА</div>
+          <div class="room-code">Б7К2</div>
+        </div>
+        <div class="pot">
+          <img src="../../../../assets/art/approved/style-test-v3b/pot-normal-plate-night.png" alt="Котёл с монетами на жёлтой плите">
+        </div>
+        <div class="qr" aria-label="QR-код (заглушка)">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+      </div>
+
+      <div class="count">Игроков: <b>6 из 8</b></div>
+
+      <button class="start">Начать игру</button>
+    </section>
+
+    <section class="players">
+      <div class="card">
+        <div class="avatar">
+          <div class="frame"><img src="../../../../assets/art/approved/style-test-v3b/avatar-pink-plate-night.png" alt="" aria-hidden="true"></div>
+          <span class="num">1</span>
+        </div>
+        <div class="name">Саша</div>
+        <div class="status">готов</div>
+      </div>
+      <div class="card">
+        <div class="avatar">
+          <svg class="fig" viewBox="0 0 120 120" style="color:#FFC900" aria-hidden="true"><use href="#shape-square"/></svg>
+          <span class="num">2</span>
+        </div>
+        <div class="name">Дима</div>
+        <div class="status">готов</div>
+      </div>
+      <div class="card">
+        <div class="avatar">
+          <div class="frame"><img src="../../../../assets/art/approved/style-test-v3b/avatar-teal-plate-night.png" alt="" aria-hidden="true"></div>
+          <span class="num">3</span>
+        </div>
+        <div class="name">Катя</div>
+        <div class="status">готов</div>
+      </div>
+      <div class="card">
+        <div class="avatar">
+          <svg class="fig" viewBox="0 0 120 120" style="color:#DC341E" aria-hidden="true"><use href="#shape-diamond"/></svg>
+          <span class="num">4</span>
+        </div>
+        <div class="name">Лёша</div>
+        <div class="status">готов</div>
+      </div>
+      <div class="card">
+        <div class="avatar">
+          <svg class="fig" viewBox="0 0 120 120" style="color:#F1F333" aria-hidden="true"><use href="#shape-hexagon"/></svg>
+          <span class="num">5</span>
+        </div>
+        <div class="name">Маша</div>
+        <div class="status">готов</div>
+      </div>
+      <div class="card">
+        <div class="avatar">
+          <svg class="fig" viewBox="0 0 120 120" style="color:#90A8ED" aria-hidden="true"><use href="#shape-oval"/></svg>
+          <span class="num">6</span>
+        </div>
+        <div class="name">Тёма</div>
+        <div class="status">готов</div>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

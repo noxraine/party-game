@@ -1,0 +1,70 @@
+{
+ "base_rgb": [
+  252,
+  206,
+  76
+ ],
+ "mask_px": 143728,
+ "variants": {
+  "pink": {
+   "hex": "#FF90E8",
+   "alpha_identical": true,
+   "pixels_outside_mask_identical": true,
+   "outline_and_eyes_identical": true
+  },
+  "yellow": {
+   "hex": "#FFC900",
+   "alpha_identical": true,
+   "pixels_outside_mask_identical": true,
+   "outline_and_eyes_identical": true
+  },
+  "teal": {
+   "hex": "#23A094",
+   "alpha_identical": true,
+   "pixels_outside_mask_identical": true,
+   "outline_and_eyes_identical": true
+  },
+  "tomato": {
+   "hex": "#DC341E",
+   "alpha_identical": true,
+   "pixels_outside_mask_identical": true,
+   "outline_and_eyes_identical": true
+  },
+  "lime": {
+   "hex": "#F1F333",
+   "alpha_identical": true,
+   "pixels_outside_mask_identical": true,
+   "outline_and_eyes_identical": true
+  },
+  "periwinkle": {
+   "hex": "#90A8ED",
+   "alpha_identical": true,
+   "pixels_outside_mask_identical": true,
+   "outline_and_eyes_identical": true
+  },
+  "orange": {
+   "hex": "#FF7A00",
+   "alpha_identical": true,
+   "pixels_outside_mask_identical": true,
+   "outline_and_eyes_identical": true
+  },
+  "violet": {
+   "hex": "#6C4CFF",
+   "alpha_identical": true,
+   "pixels_outside_mask_identical": true,
+   "outline_and_eyes_identical": true
+  },
+  "green": {
+   "hex": "#3DDC84",
+   "alpha_identical": true,
+   "pixels_outside_mask_identical": true,
+   "outline_and_eyes_identical": true
+  },
+  "snow": {
+   "hex": "#F4F4F0",
+   "alpha_identical": true,
+   "pixels_outside_mask_identical": true,
+   "outline_and_eyes_identical": true
+  }
+ }
+}

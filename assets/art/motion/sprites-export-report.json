@@ -1,0 +1,1299 @@
+{
+ "script": "assets/art/motion/tools/export_sprites.py",
+ "params": {
+  "crop": [
+   32,
+   32,
+   736,
+   736
+  ],
+  "cell": 256,
+  "cols": 6,
+  "rows": 3,
+  "quality": 82,
+  "fallback_quality": 76,
+  "alpha_quality": 90,
+  "method": 6,
+  "atlas_budget_bytes": 266240,
+  "atlas_total_budget_bytes": 2726297,
+  "phone_budget_bytes": 12288
+ },
+ "anchor": {
+  "x": 0.5,
+  "y": 0.9773
+ },
+ "frame_order": [
+  "idle-1",
+  "idle-2",
+  "walk-1",
+  "walk-2",
+  "walk-3",
+  "walk-4",
+  "joy",
+  "push",
+  "fall-1",
+  "fall-2",
+  "water-chest",
+  "climb-1",
+  "climb-2",
+  "glass-hold",
+  "sip",
+  "receive-surprised",
+  "receive-happy"
+ ],
+ "files": [
+  {
+   "path": "client-host/src/motion/sprites/cube-pink.webp",
+   "bytes": 214334,
+   "identical_to_previous": true,
+   "kind": "cube-atlas",
+   "w": 1536,
+   "h": 768,
+   "quality": 82,
+   "budget_bytes": 266240
+  },
+  {
+   "path": "client-host/src/motion/sprites/cube-yellow.webp",
+   "bytes": 225498,
+   "identical_to_previous": true,
+   "kind": "cube-atlas",
+   "w": 1536,
+   "h": 768,
+   "quality": 82,
+   "budget_bytes": 266240
+  },
+  {
+   "path": "client-host/src/motion/sprites/cube-teal.webp",
+   "bytes": 204958,
+   "identical_to_previous": true,
+   "kind": "cube-atlas",
+   "w": 1536,
+   "h": 768,
+   "quality": 82,
+   "budget_bytes": 266240
+  },
+  {
+   "path": "client-host/src/motion/sprites/cube-tomato.webp",
+   "bytes": 203746,
+   "identical_to_previous": true,
+   "kind": "cube-atlas",
+   "w": 1536,
+   "h": 768,
+   "quality": 82,
+   "budget_bytes": 266240
+  },
+  {
+   "path": "client-host/src/motion/sprites/cube-lime.webp",
+   "bytes": 222792,
+   "identical_to_previous": true,
+   "kind": "cube-atlas",
+   "w": 1536,
+   "h": 768,
+   "quality": 82,
+   "budget_bytes": 266240
+  },
+  {
+   "path": "client-host/src/motion/sprites/cube-periwinkle.webp",
+   "bytes": 207344,
+   "identical_to_previous": true,
+   "kind": "cube-atlas",
+   "w": 1536,
+   "h": 768,
+   "quality": 82,
+   "budget_bytes": 266240
+  },
+  {
+   "path": "client-host/src/motion/sprites/cube-orange.webp",
+   "bytes": 218234,
+   "identical_to_previous": true,
+   "kind": "cube-atlas",
+   "w": 1536,
+   "h": 768,
+   "quality": 82,
+   "budget_bytes": 266240
+  },
+  {
+   "path": "client-host/src/motion/sprites/cube-violet.webp",
+   "bytes": 195760,
+   "identical_to_previous": true,
+   "kind": "cube-atlas",
+   "w": 1536,
+   "h": 768,
+   "quality": 82,
+   "budget_bytes": 266240
+  },
+  {
+   "path": "client-host/src/motion/sprites/cube-green.webp",
+   "bytes": 213622,
+   "identical_to_previous": true,
+   "kind": "cube-atlas",
+   "w": 1536,
+   "h": 768,
+   "quality": 82,
+   "budget_bytes": 266240
+  },
+  {
+   "path": "client-host/src/motion/sprites/cube-snow.webp",
+   "bytes": 209210,
+   "identical_to_previous": true,
+   "kind": "cube-atlas",
+   "w": 1536,
+   "h": 768,
+   "quality": 82,
+   "budget_bytes": 266240
+  },
+  {
+   "path": "client-host/src/motion/sprites/fx-splash.webp",
+   "bytes": 33544,
+   "identical_to_previous": true,
+   "kind": "fx",
+   "w": 1024,
+   "h": 256,
+   "quality": 82
+  },
+  {
+   "path": "client-host/src/motion/sprites/fx-droplets.webp",
+   "bytes": 5042,
+   "identical_to_previous": true,
+   "kind": "fx",
+   "w": 256,
+   "h": 128,
+   "quality": 82
+  },
+  {
+   "path": "client-player/src/motion/sprites/cube-pink-idle.webp",
+   "bytes": 5176,
+   "identical_to_previous": true,
+   "kind": "phone-idle",
+   "w": 128,
+   "h": 128,
+   "quality": 82,
+   "budget_bytes": 12288
+  },
+  {
+   "path": "client-player/src/motion/sprites/cube-yellow-idle.webp",
+   "bytes": 5522,
+   "identical_to_previous": true,
+   "kind": "phone-idle",
+   "w": 128,
+   "h": 128,
+   "quality": 82,
+   "budget_bytes": 12288
+  },
+  {
+   "path": "client-player/src/motion/sprites/cube-teal-idle.webp",
+   "bytes": 4828,
+   "identical_to_previous": true,
+   "kind": "phone-idle",
+   "w": 128,
+   "h": 128,
+   "quality": 82,
+   "budget_bytes": 12288
+  },
+  {
+   "path": "client-player/src/motion/sprites/cube-tomato-idle.webp",
+   "bytes": 4876,
+   "identical_to_previous": true,
+   "kind": "phone-idle",
+   "w": 128,
+   "h": 128,
+   "quality": 82,
+   "budget_bytes": 12288
+  },
+  {
+   "path": "client-player/src/motion/sprites/cube-lime-idle.webp",
+   "bytes": 5476,
+   "identical_to_previous": true,
+   "kind": "phone-idle",
+   "w": 128,
+   "h": 128,
+   "quality": 82,
+   "budget_bytes": 12288
+  },
+  {
+   "path": "client-player/src/motion/sprites/cube-periwinkle-idle.webp",
+   "bytes": 5022,
+   "identical_to_previous": true,
+   "kind": "phone-idle",
+   "w": 128,
+   "h": 128,
+   "quality": 82,
+   "budget_bytes": 12288
+  },
+  {
+   "path": "client-player/src/motion/sprites/cube-orange-idle.webp",
+   "bytes": 5318,
+   "identical_to_previous": true,
+   "kind": "phone-idle",
+   "w": 128,
+   "h": 128,
+   "quality": 82,
+   "budget_bytes": 12288
+  },
+  {
+   "path": "client-player/src/motion/sprites/cube-violet-idle.webp",
+   "bytes": 4744,
+   "identical_to_previous": true,
+   "kind": "phone-idle",
+   "w": 128,
+   "h": 128,
+   "quality": 82,
+   "budget_bytes": 12288
+  },
+  {
+   "path": "client-player/src/motion/sprites/cube-green-idle.webp",
+   "bytes": 5166,
+   "identical_to_previous": true,
+   "kind": "phone-idle",
+   "w": 128,
+   "h": 128,
+   "quality": 82,
+   "budget_bytes": 12288
+  },
+  {
+   "path": "client-player/src/motion/sprites/cube-snow-idle.webp",
+   "bytes": 5106,
+   "identical_to_previous": true,
+   "kind": "phone-idle",
+   "w": 128,
+   "h": 128,
+   "quality": 82,
+   "budget_bytes": 12288
+  },
+  {
+   "path": "client-host/src/motion/sprites/manifest.json",
+   "bytes": 3837,
+   "identical_to_previous": true
+  },
+  {
+   "path": "assets/art/motion/sprites-manifest.json",
+   "bytes": 3837,
+   "identical_to_previous": true
+  }
+ ],
+ "atlas_total_bytes": 2115498,
+ "recolor_checks": {
+  "idle-1": {
+   "base_rgb": [
+    252,
+    206,
+    76
+   ],
+   "mask_px": 143728,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "idle-2": {
+   "base_rgb": [
+    252,
+    206,
+    76
+   ],
+   "mask_px": 138956,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "walk-1": {
+   "base_rgb": [
+    252,
+    205,
+    67
+   ],
+   "mask_px": 134225,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "walk-2": {
+   "base_rgb": [
+    250,
+    203,
+    63
+   ],
+   "mask_px": 119228,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "walk-3": {
+   "base_rgb": [
+    250,
+    203,
+    61
+   ],
+   "mask_px": 115767,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "walk-4": {
+   "base_rgb": [
+    252,
+    207,
+    68
+   ],
+   "mask_px": 134241,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "joy": {
+   "base_rgb": [
+    251,
+    205,
+    75
+   ],
+   "mask_px": 161221,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "push": {
+   "base_rgb": [
+    252,
+    208,
+    80
+   ],
+   "mask_px": 137365,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "fall-1": {
+   "base_rgb": [
+    252,
+    206,
+    70
+   ],
+   "mask_px": 139500,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "fall-2": {
+   "base_rgb": [
+    252,
+    204,
+    60
+   ],
+   "mask_px": 110006,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "water-chest": {
+   "base_rgb": [
+    254,
+    207,
+    71
+   ],
+   "mask_px": 117722,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "climb-1": {
+   "base_rgb": [
+    253,
+    205,
+    72
+   ],
+   "mask_px": 148888,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "climb-2": {
+   "base_rgb": [
+    252,
+    205,
+    74
+   ],
+   "mask_px": 141206,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "glass-hold": {
+   "base_rgb": [
+    252,
+    206,
+    72
+   ],
+   "mask_px": 135817,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "sip": {
+   "base_rgb": [
+    252,
+    205,
+    71
+   ],
+   "mask_px": 138456,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "receive-surprised": {
+   "base_rgb": [
+    252,
+    206,
+    72
+   ],
+   "mask_px": 146701,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  },
+  "receive-happy": {
+   "base_rgb": [
+    251,
+    206,
+    73
+   ],
+   "mask_px": 143585,
+   "variants": {
+    "pink": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "yellow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "teal": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "tomato": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "lime": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "periwinkle": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "orange": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "violet": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "green": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    },
+    "snow": {
+     "alpha_identical": true,
+     "pixels_outside_mask_identical": true,
+     "outline_and_eyes_identical": true
+    }
+   }
+  }
+ },
+ "errors": [],
+ "ok": true
+}

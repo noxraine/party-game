@@ -1,0 +1,106 @@
+{
+  "batch": "style-test-v3d-step2",
+  "_comment": "Стиль-тест t57u, шаг 2: живая механика движений и мимика квадратноголового семейства. Ref всех элементов — assets/art/approved/style-test-v3d/char-fam-square.png (появится после приёмки оркестратором результата шага 1 из style-test-v3d.json; до этого пакет не генерировать). Метод — правка референса Flux Kontext; NEGATIVE-хвост и обязательные фразы дословно из style-test-v3c. Кремовый фон #FFF1D6 на весь кадр, без плиты; сжатие-растяжение, гнущиеся руки и ноги, мимика меняет форму бровей/рта/глаз; вспомогательные знаки — только плоские чёрные штрихи и плоские звёздочки; rim нет. Хексы — намерение, финал через colorSnap. 10 элементов × count 1 = 10 картинок; вместе с шагом 1 (9) — 19, как в задаче. Генерацию и приёмку делает оркестратор.",
+  "items": [
+    {
+      "id": "expr-joy",
+      "kind": "avatar",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/approved/style-test-v3d/char-fam-square.png"],
+      "prompt": "Edit the reference image: keep exactly the same character: same rounded-square box-shaped head with flat top and flat sides, same headphones, same flat teal #23A094 body, thick jet-black outline and a hard black offset shadow down-right with ZERO blur. Keep the solid flat cream #FFF1D6 background filling the whole image edge to edge, no plate behind the figure. Frame a close-up of the head and shoulders, big and centered. Change the expression to pure joy: eyes closed into happy upward arcs, a wide open smiling mouth, eyebrows raised high. Expressive cartoon squash-and-stretch: the face deforms with the emotion, eyebrows, eyes and mouth change shape. Remove any cream or white outer border around the figure: thick black outline only, no rim. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P1. Мимика: радость. Ожидаем 1 принятый из 1. Проверка при приёмке: голова и плечи крупно, глаза-дуги, широкая открытая улыбка, брови подняты; форма бровей/рта/глаз реально изменилась относительно эталона; квадратная голова, наушники, бирюза, кремовый фон #FFF1D6, чёрный контур + жёсткая тень, rim нет. Хексы — намерение, финал через colorSnap."
+    },
+    {
+      "id": "expr-anger",
+      "kind": "avatar",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/approved/style-test-v3d/char-fam-square.png"],
+      "prompt": "Edit the reference image: keep exactly the same character: same rounded-square box-shaped head with flat top and flat sides, same headphones, same flat teal #23A094 body, thick jet-black outline and a hard black offset shadow down-right with ZERO blur. Keep the solid flat cream #FFF1D6 background filling the whole image edge to edge, no plate behind the figure. Frame a close-up of the head and shoulders, big and centered. Change the expression to anger: eyebrows slanted down in a sharp V over the eyes, eyes narrowed to slits, the mouth a clenched rectangle of gritted teeth drawn as a flat white rectangle with a black outline, the head slightly squashed downward. Expressive cartoon squash-and-stretch: the face deforms with the emotion, eyebrows, eyes and mouth change shape. Remove any cream or white outer border around the figure: thick black outline only, no rim. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P1. Мимика: злость. Ожидаем 1 принятый из 1. Проверка: брови V-образно вниз, глаза сужены, сжатые зубы плоским белым прямоугольником с чёрным контуром, голова чуть сплющена вниз (squash виден); квадратная голова/наушники/бирюза/кремовый фон сохранены, rim нет. Хексы — намерение, финал через colorSnap."
+    },
+    {
+      "id": "expr-sly",
+      "kind": "avatar",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/approved/style-test-v3d/char-fam-square.png"],
+      "prompt": "Edit the reference image: keep exactly the same character: same rounded-square box-shaped head with flat top and flat sides, same headphones, same flat teal #23A094 body, thick jet-black outline and a hard black offset shadow down-right with ZERO blur. Keep the solid flat cream #FFF1D6 background filling the whole image edge to edge, no plate behind the figure. Frame a close-up of the head and shoulders, big and centered. Change the expression to sly cunning: one eyebrow raised and the other low, half-lidded eyes glancing sideways, a crooked smirk, one bendy rubber-hose arm raised with a finger touching the chin. Expressive cartoon squash-and-stretch: the face deforms with the emotion, eyebrows, eyes and mouth change shape. Remove any cream or white outer border around the figure: thick black outline only, no rim. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P1. Мимика: хитрость. Ожидаем 1 принятый из 1. Проверка: одна бровь поднята, полуприкрытые глаза с боковым взглядом, кривая ухмылка, гнущаяся рука с пальцем у подбородка; асимметрия лица читается; квадратная голова/наушники/бирюза/кремовый фон сохранены, rim нет. Хексы — намерение, финал через colorSnap."
+    },
+    {
+      "id": "expr-shock",
+      "kind": "avatar",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/approved/style-test-v3d/char-fam-square.png"],
+      "prompt": "Edit the reference image: keep exactly the same character: same rounded-square box-shaped head with flat top and flat sides, same headphones, same flat teal #23A094 body, thick jet-black outline and a hard black offset shadow down-right with ZERO blur. Keep the solid flat cream #FFF1D6 background filling the whole image edge to edge, no plate behind the figure. Frame a close-up of the head and shoulders, big and centered. Change the expression to shock: huge round eyes with tiny dot pupils, a big round open O mouth, eyebrows very high, the head stretched upward tall. Expressive cartoon squash-and-stretch: the face deforms with the emotion, eyebrows, eyes and mouth change shape. Remove any cream or white outer border around the figure: thick black outline only, no rim. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P1. Мимика: шок. Ожидаем 1 принятый из 1. Проверка: огромные круглые глаза с точками-зрачками, рот большой «О», брови высоко, голова растянута вверх (stretch виден, силуэт всё ещё квадратный); наушники/бирюза/кремовый фон сохранены, rim нет. Хексы — намерение, финал через colorSnap."
+    },
+    {
+      "id": "expr-sad",
+      "kind": "avatar",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/approved/style-test-v3d/char-fam-square.png"],
+      "prompt": "Edit the reference image: keep exactly the same character: same rounded-square box-shaped head with flat top and flat sides, same headphones, same flat teal #23A094 body, thick jet-black outline and a hard black offset shadow down-right with ZERO blur. Keep the solid flat cream #FFF1D6 background filling the whole image edge to edge, no plate behind the figure. Frame a close-up of the head and shoulders, big and centered. Change the expression to sadness: eyebrows tilted up toward the center like a little roof, the mouth a downward arc, one flat periwinkle-blue #90A8ED teardrop with a black outline on the cheek, shoulders dropped, the head slightly squashed. Expressive cartoon squash-and-stretch: the face deforms with the emotion, eyebrows, eyes and mouth change shape. Remove any cream or white outer border around the figure: thick black outline only, no rim. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P1. Мимика: грусть. Ожидаем 1 принятый из 1. Проверка: брови домиком вверх к центру, рот дугой вниз, одна плоская синяя слеза (перивинкль #90A8ED из палитры) с чёрным контуром, плечи опущены, голова слегка сплющена; наушники/бирюза/кремовый фон сохранены, rim нет. Хексы — намерение, финал через colorSnap."
+    },
+    {
+      "id": "expr-triumph",
+      "kind": "avatar",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/approved/style-test-v3d/char-fam-square.png"],
+      "prompt": "Edit the reference image: keep exactly the same character: same rounded-square box-shaped head with flat top and flat sides, same headphones, same flat teal #23A094 body, thick jet-black outline and a hard black offset shadow down-right with ZERO blur. Keep the solid flat cream #FFF1D6 background filling the whole image edge to edge, no plate behind the figure. Frame a close-up of the head, shoulders and raised arms, big and centered. Change the expression to triumph: both bendy rubber-hose arms thrown up in a V, the mouth wide open in a victory shout, eyes closed into happy arcs, chin up, a few small flat yellow #FFC900 spark stars with black outlines around the head. Expressive cartoon squash-and-stretch: the face deforms with the emotion, eyebrows, eyes and mouth change shape. Remove any cream or white outer border around the figure: thick black outline only, no rim. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P1. Мимика: триумф. Ожидаем 1 принятый из 1. Проверка: руки вверх «V», рот широко открыт криком, глаза-дуги, подбородок вверх, плоские жёлтые искры-звёздочки #FFC900 с чёрным контуром (без свечения); наушники/бирюза/кремовый фон сохранены, rim нет. Хексы — намерение, финал через colorSnap."
+    },
+    {
+      "id": "pose-idle",
+      "kind": "avatar",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/approved/style-test-v3d/char-fam-square.png"],
+      "prompt": "Edit the reference image: keep exactly the same character: same rounded-square box-shaped head with flat top and flat sides, same headphones, same flat teal #23A094 body, same joyful face, thick jet-black outline and a hard black offset shadow down-right with ZERO blur. Keep the solid flat cream #FFF1D6 background filling the whole image edge to edge, no plate behind the figure. Change the pose to idle waiting: show the full body head to toe, the character leaning slightly to one side, one foot tapping the ground with small flat black motion dashes near it, eyes glancing sideways, one hand on the hip and the other arm out to the side. Lively cartoon squash-and-stretch with bendy rubber-hose arms and legs that bend and curve with the motion. Remove any cream or white outer border around the figure: thick black outline only, no rim. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P1. Поза: ожидание. Ожидаем 1 принятый из 1. Проверка: всё тело от головы до ног (ref по пояс — Kontext дорисовывает ноги), лёгкий наклон, одна нога постукивает (плоские чёрные штрихи у ноги), взгляд в сторону, рука на поясе / другая в сторону; гнущиеся конечности, кремовый фон, rim нет. Хексы — намерение, финал через colorSnap."
+    },
+    {
+      "id": "pose-tap",
+      "kind": "avatar",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/approved/style-test-v3d/char-fam-square.png"],
+      "prompt": "Edit the reference image: keep exactly the same character: same rounded-square box-shaped head with flat top and flat sides, same headphones, same flat teal #23A094 body, thick jet-black outline and a hard black offset shadow down-right with ZERO blur. Keep the solid flat cream #FFF1D6 background filling the whole image edge to edge, no plate behind the figure. Change the pose to tapping on a phone: show the full body head to toe, the character holding a small flat phone with a thick black outline in both hands and pressing it with both big thumbs, head tilted down toward the screen, the tip of the tongue sticking out at the corner of the mouth in concentration. Lively cartoon squash-and-stretch with bendy rubber-hose arms and legs that bend and curve with the motion. Remove any cream or white outer border around the figure: thick black outline only, no rim. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P1. Поза: нажимает на телефон (ключевая механика пульта). Ожидаем 1 принятый из 1. Проверка: всё тело, телефон в обеих руках с чёрным контуром (экран без текста и букв), большие пальцы нажимают, голова наклонена к экрану, кончик языка у рта; гнущиеся руки, кремовый фон, rim нет. Хексы — намерение, финал через colorSnap."
+    },
+    {
+      "id": "pose-jump",
+      "kind": "avatar",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/approved/style-test-v3d/char-fam-square.png"],
+      "prompt": "Edit the reference image: keep exactly the same character: same rounded-square box-shaped head with flat top and flat sides, same headphones, same flat teal #23A094 body, same joyful face, thick jet-black outline and a hard black offset shadow down-right with ZERO blur. Keep the solid flat cream #FFF1D6 background filling the whole image edge to edge, no plate behind the figure. Change the pose to a jump: show the full body head to toe in mid-air, the body stretched upward tall, both arms up, legs tucked up under the body, a flat black ellipse shadow on the ground under the feet, short flat black motion dashes below. Lively cartoon squash-and-stretch with bendy rubber-hose arms and legs that bend and curve with the motion. Remove any cream or white outer border around the figure: thick black outline only, no rim. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P1. Поза: прыжок. Ожидаем 1 принятый из 1. Проверка: всё тело в воздухе, тело растянуто вверх (stretch), руки вверх, ноги подтянуты, под ногами плоский чёрный эллипс-тень и короткие чёрные штрихи движения (без размытия); кремовый фон, rim нет. Хексы — намерение, финал через colorSnap."
+    },
+    {
+      "id": "pose-knocked",
+      "kind": "avatar",
+      "aspect_ratio": "1:1",
+      "count": 1,
+      "model_hint": "flux-kontext",
+      "refs": ["assets/art/approved/style-test-v3d/char-fam-square.png"],
+      "prompt": "Edit the reference image: keep exactly the same character: same rounded-square box-shaped head with flat top and flat sides, same headphones, same flat teal #23A094 body, thick jet-black outline and a hard black offset shadow down-right with ZERO blur. Keep the solid flat cream #FFF1D6 background filling the whole image edge to edge, no plate behind the figure. Change the pose to being knocked backward by a blast: show the full body head to toe, the whole body leaning back about 40 degrees, arms and legs flung out in different directions, the head stretched, the mouth a big O, eyes drawn as flat black spirals, small flat black stars and short flat black motion dashes around the figure. Lively cartoon squash-and-stretch with bendy rubber-hose arms and legs that bend and curve with the motion. Remove any cream or white outer border around the figure: thick black outline only, no rim. Flat solid colors only, no gradients, no soft shading, no airbrush, no 3D. No gradients, no soft or blurry shadows, no thin hairline outlines, no missing outlines, no cream or white outer border, no rim, no photorealism, no 3D bevel or extrusion, no watercolor, no airbrush, no glow, no text, no letters, no logos, no watermark, no Gumroad logo, no letter-G coin, no wooden or brown tavern palette.",
+      "notes": "P1. Поза: отброшен взрывом котла. Ожидаем 1 принятый из 1. Проверка: всё тело откинуто назад ~40°, руки и ноги разлетелись, голова растянута, рот «О», глаза — плоские чёрные спирали, вокруг плоские чёрные звёздочки и штрихи (сам котёл в кадр не просим); кремовый фон, rim нет. Хексы — намерение, финал через colorSnap."
+    }
+  ]
+}

@@ -48,6 +48,15 @@ function lab([r, g, b]) {
 }
 export const deltaE = (a, b) => { const [p, q] = [lab(a), lab(b)]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
 
+export function themeColors(pal) {
+  const out = [];
+  for (const t of Object.values(pal.themes ?? {})) {
+    for (const k of ['surface', 'panel', 'text', 'textMuted', 'outline', 'rim', 'shadow']) if (t[k]) out.push(t[k]);
+    out.push(...(t.bands ?? []), ...(t.sky?.stops ?? []).map((x) => x.color), ...Object.values(t.accents ?? {}));
+  }
+  return out;
+}
+
 export function checkContrast(pal) {
   const errors = [], warnings = [], info = [];
   for (const p of pal.textPairs) {
@@ -58,6 +67,48 @@ export function checkContrast(pal) {
   for (const p of pal.forbiddenTextPairs ?? []) {
     const r = contrastRatio(p.fg, p.bg);
     if (r >= 4.5) errors.push(`forbiddenTextPairs entry is actually readable (${r.toFixed(2)}): ${p.fg} on ${p.bg}; remove it from forbidden list`);
+  }
+  // Темы (время суток): palette.themes.{sunset,dusk,night,day}. Каждая тема со своими парами текста и UI-контрастами.
+  const themeIds = Object.keys(pal.themes ?? {});
+  for (const id of themeIds) {
+    const t = pal.themes[id];
+    const hexRe = /^#[0-9A-Fa-f]{6}$/;
+    for (const k of ['surface', 'panel', 'text', 'outline', 'shadow']) if (!hexRe.test(t[k] ?? '')) errors.push(`theme ${id}: ${k} must be #RRGGBB`);
+    if (t.rim != null && !hexRe.test(t.rim)) errors.push(`theme ${id}: rim must be #RRGGBB or null`);
+    // v3.1: градиент разрешён ТОЛЬКО для неба (sky.stops); всё остальное — плоские цвета. Чёрная обводка без кремового rim.
+    if (t.rim != null) errors.push(`theme ${id}: rim is rejected by the owner (black outline only); remove it`);
+    const hasSky = t.sky && Array.isArray(t.sky.stops);
+    if (hasSky) {
+      const st = t.sky.stops;
+      if (st.length < 3 || st.length > 8 || !st.every((x) => hexRe.test(x.color ?? '') && typeof x.at === 'number' && x.at >= 0 && x.at <= 100)) errors.push(`theme ${id}: sky.stops must be 3..8 {at:0..100,color:#RRGGBB}`);
+      else {
+        for (let i = 1; i < st.length; i++) if (st[i].at <= st[i - 1].at) errors.push(`theme ${id}: sky.stops must have strictly increasing "at"`);
+        if (st[0].at !== 0 || st[st.length - 1].at !== 100) errors.push(`theme ${id}: sky.stops must start at 0 and end at 100`);
+      }
+    }
+    if (!hasSky && (!Array.isArray(t.bands) || t.bands.length < 3 || t.bands.length > 6 || !t.bands.every((b) => hexRe.test(b)))) errors.push(`theme ${id}: need sky.stops (gradient, sky only) or bands (3..6 solid steps)`);
+    else if (!hasSky) for (let i = 1; i < t.bands.length; i++) if (t.bands[i].toUpperCase() === t.bands[i - 1].toUpperCase()) errors.push(`theme ${id}: adjacent bands ${i - 1}/${i} are identical`);
+    if (!Array.isArray(t.textPairs) || !t.textPairs.length) errors.push(`theme ${id}: textPairs required`);
+    for (const p of t.textPairs ?? []) {
+      const r = contrastRatio(p.fg, p.bg);
+      info.push(`[${id}] ${p.fg} on ${p.bg}: ${r.toFixed(1)}:1 (min ${p.min}${p.large ? ', large only' : ''}) — ${p.use}`);
+      if (r + 1e-9 < p.min) errors.push(`theme ${id}: contrast ${p.fg} on ${p.bg} = ${r.toFixed(2)} < ${p.min} (${p.use})`);
+      if (p.min < 4.5) errors.push(`theme ${id}: text pair min must be >= 4.5 (${p.fg} on ${p.bg})`);
+    }
+    for (const p of t.uiPairs ?? []) {
+      const r = contrastRatio(p.a, p.b);
+      info.push(`[${id}] ui ${p.a} vs ${p.b}: ${r.toFixed(1)}:1 (min ${p.min}) — ${p.use}`);
+      if (r + 1e-9 < p.min) errors.push(`theme ${id}: ui contrast ${p.a} vs ${p.b} = ${r.toFixed(2)} < ${p.min} (${p.use})`);
+    }
+    for (const need of ['outline-vs-fill', 'fill-vs-surface']) {
+      const hit = (t.uiPairs ?? []).filter((p) => (p.use ?? '').includes(need));
+      if (!hit.length) errors.push(`theme ${id}: uiPairs must include a "${need}" pair (black outline on bright fills; bright fills against the dark surface)`);
+      else if (hit.some((p) => p.min < 3)) errors.push(`theme ${id}: "${need}" pair min must be >= 3`);
+    }
+    for (const pl of pal.players) {
+      const r = contrastRatio(pl.hex, t.surface);
+      if (r < 3) warnings.push(`theme ${id}: player ${pl.name} ${pl.hex} vs surface ${t.surface} = ${r.toFixed(1)}:1 < 3 (needs rim/outline)`);
+    }
   }
   const shapes = pal.players.map((p) => p.shape);
   if (new Set(shapes).size !== shapes.length) errors.push('player shapes are not unique');
@@ -98,9 +149,17 @@ export function lintBrief(brief, file = 'brief') {
     if (!Number.isInteger(it.count) || it.count < 1 || it.count > 8) e(`${at}.count must be 1..8`);
     if (!MODELS.includes(it.model_hint)) e(`${at}.model_hint must be one of ${MODELS.join('|')}`);
     if (typeof it.prompt !== 'string' || it.prompt.length < 80) { e(`${at}.prompt too short`); continue; }
-    for (const [re, label] of REQUIRED_PHRASES) if (!re.test(it.prompt)) e(`${at}.prompt must contain ${label}`);
+    const sky = it.sky_gradient === true;
+    if (sky && !['background', 'scene'].includes(it.kind)) e(`${at}.sky_gradient is allowed only for kind background|scene`);
+    if (sky && !/no gradients?\s+(except|outside|apart from|other than)[^.]{0,24}sky/i.test(it.prompt)) e(`${at}.prompt must say "no gradients except the sky" when sky_gradient is true`);
+    for (const [re, label] of REQUIRED_PHRASES) if (!(sky && label === '"no gradients"') && !re.test(it.prompt)) e(`${at}.prompt must contain ${label}`);
     for (const re of BAD_WORDS) {
       for (const m of it.prompt.matchAll(re)) {
+        if (sky && /gradient/i.test(m[0])) {
+          const a = Math.max(it.prompt.lastIndexOf('.', m.index), it.prompt.lastIndexOf(';', m.index)) + 1;
+          const bs = [it.prompt.indexOf('.', m.index), it.prompt.indexOf(';', m.index)].filter((x) => x >= 0);
+          if (/sky/i.test(it.prompt.slice(a, bs.length ? Math.min(...bs) : undefined))) continue; // та же фраза упоминает небо
+        }
         if (!NEG.test(it.prompt.slice(Math.max(0, m.index - 45), m.index))) e(`${at}.prompt mentions "${m[0]}" without negation (style bible: no gradients/soft shadows/glow/3D)`);
       }
     }
@@ -135,12 +194,15 @@ export function lintSvg(svg, file, pal) {
   const errors = [];
   const e = (x) => errors.push(`${file}: ${x}`);
   if (Buffer.byteLength(svg) > pal.svg.maxFileKB * 1024) e(`larger than ${pal.svg.maxFileKB}KB`);
-  for (const t of pal.svg.forbiddenTags) if (new RegExp(`<${t}[\\s>/]`, 'i').test(svg)) e(`forbidden tag <${t}> (flat solid colors only)`);
+  for (const t of pal.svg.forbiddenTags) if (!/Gradient$/.test(t) && new RegExp(`<${t}[\\s>/]`, 'i').test(svg)) e(`forbidden tag <${t}> (flat solid colors only)`);
+  // градиенты — только для неба: id должен начинаться с "sky", заливки url(#...) только на такие id
+  for (const m of svg.matchAll(/<(?:linear|radial)Gradient\b([^>]*)>/gi)) { const id = /\bid="([^"]*)"/.exec(m[1])?.[1] ?? ''; if (!/^sky[\w-]*$/i.test(id)) e(`gradient "${id}" is not a sky gradient (gradients are allowed only with id starting "sky")`); }
+  for (const m of svg.matchAll(/url\(#([^)]+)\)/g)) if (!/^sky[\w-]*$/i.test(m[1])) e(`url(#${m[1]}) reference is not a sky gradient`);
   if (/\sstyle="[^"]*(blur|drop-shadow|gradient)/i.test(svg) || /\sfilter=/i.test(svg)) e('filter/blur/shadow style is forbidden');
   if (/\s(?:fill-|stroke-)?opacity="(?!1")/i.test(svg)) e('opacity < 1 is forbidden (solid colors only)');
-  const allowed = new Set([pal.paper, pal.surface, pal.ink, pal.ink2, ...Object.values(pal.semantic), ...pal.players.map((p) => p.hex), ...pal.svg.extraAllowedColors].map((c) => c.toUpperCase()));
+  const allowed = new Set([pal.paper, pal.surface, pal.ink, pal.ink2, ...Object.values(pal.semantic), ...pal.players.map((p) => p.hex), ...pal.svg.extraAllowedColors, ...themeColors(pal)].map((c) => c.toUpperCase()));
   const bad = new Set();
-  for (const m of svg.matchAll(/(?:fill|stroke)="(#[0-9a-fA-F]{3,6})"/g)) {
+  for (const m of svg.matchAll(/(?:fill|stroke|stop-color)="(#[0-9a-fA-F]{3,6})"/g)) {
     let c = m[1].toUpperCase();
     if (c.length === 4) c = '#' + [...c.slice(1)].map((x) => x + x).join('');
     if (!allowed.has(c)) bad.add(c);
@@ -148,6 +210,25 @@ export function lintSvg(svg, file, pal) {
   if (bad.size) e(`colors outside palette: ${[...bad].slice(0, 8).join(', ')}`);
   if (!/#000000|#000"|"black"/i.test(svg)) e('no ink-black (#000000) shapes: outline is mandatory');
   return errors;
+}
+
+// ---------- UI mockups (html/css) ----------
+// Градиент — только небо (селектор или переменная с "sky"); без blur/filter/размытых теней/opacity<1; rim отвергнут (t53u).
+export function lintUiCss(text, file) {
+  const errs = [];
+  const e = (m) => errs.push(`${file}: ${m}`);
+  let sel = '';
+  text.split('\n').forEach((line, i) => {
+    const at = `line ${i + 1}`;
+    if (/[{]/.test(line)) sel = line.split('{')[0];
+    if (/(linear|radial|conic)-gradient\s*\(/i.test(line) && !(/sky/i.test(sel) || /--sky/i.test(line) || /\.sky|sky-/i.test(line))) e(`${at}: gradient outside the sky (only .sky / --sky-gradient may use gradients)`);
+    if (/\bblur\s*\(|\bfilter\s*:|backdrop-filter/i.test(line)) e(`${at}: blur/filter is forbidden`);
+    const sh = /box-shadow\s*:\s*(?:inset\s+)?(-?[\d.]+)(?:px|rem)?\s+(-?[\d.]+)(?:px|rem)?\s+([\d.]+)(?:px|rem)\b/i.exec(line);
+    if (sh && parseFloat(sh[3]) !== 0) e(`${at}: box-shadow with blur radius ${sh[3]} is forbidden (hard offset only)`);
+    if (/\bopacity\s*:\s*(0?\.\d+|0)\s*[;}]/i.test(line)) e(`${at}: opacity < 1 is forbidden`);
+    if (/\brim\b/i.test(line) && !/отверг/i.test(line)) e(`${at}: "rim" is rejected by the owner (t53u): black outline only`);
+  });
+  return errs;
 }
 
 function walk(dir, ext, out = []) {
@@ -167,6 +248,7 @@ function runLint() {
   for (const f of walk(path.join(ROOT, 'docs/art/briefs'), '.json')) { n++; try { errors.push(...lintBrief(JSON.parse(fs.readFileSync(f, 'utf8')), rel(f))); } catch (x) { errors.push(`${rel(f)}: ${x.message}`); } }
   for (const f of walk(path.join(ROOT, 'assets/art/raw'), 'manifest.json')) { n++; try { errors.push(...lintManifest(JSON.parse(fs.readFileSync(f, 'utf8')), rel(f))); } catch (x) { errors.push(`${rel(f)}: ${x.message}`); } }
   for (const f of walk(path.join(ROOT, 'assets/art/svg'), '.svg')) { n++; errors.push(...lintSvg(fs.readFileSync(f, 'utf8'), rel(f), pal)); }
+  for (const ext of ['.html', '.css']) for (const f of walk(path.join(ROOT, 'docs/art/ui/mockups'), ext)) { n++; errors.push(...lintUiCss(fs.readFileSync(f, 'utf8'), rel(f))); }
   console.log(`art:lint scanned ${n} files`);
   return errors;
 }

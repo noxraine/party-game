@@ -310,19 +310,52 @@ assert(!serialFailResults[0].ok && serialFailResults[0].firstOut == null, 'seria
   bad2.textPairs.push({ fg: '#FFFFFF', bg: '#FFC900', min: 4.5, use: 'x' });
   assert(art.checkContrast(bad2).errors.length > 0, 'unreadable text pair is rejected');
 
+  // темы (время суток)
+  const themed = JSON.parse(JSON.stringify(pal));
+  themed.themes = { night: { surface: '#1B1A3A', panel: '#FFF3DA', text: '#FFF3DA', outline: '#000000', rim: null, shadow: '#000000',
+    sky: { stops: [{ at: 0, color: '#0F0E2A' }, { at: 60, color: '#201F55' }, { at: 100, color: '#6B3FA0' }] },
+    textPairs: [{ fg: '#FFF3DA', bg: '#1B1A3A', min: 7, use: 'text' }],
+    uiPairs: [{ a: '#000000', b: '#FFF3DA', min: 3, use: 'outline-vs-fill (card)' }, { a: '#FFF3DA', b: '#1B1A3A', min: 3, use: 'fill-vs-surface (card on night)' }] } };
+  eq(art.checkContrast(themed).errors, [], 'good night theme (gradient sky, black outline) passes');
+  const t2 = JSON.parse(JSON.stringify(themed)); t2.themes.night.sky.stops[1].at = 0;
+  assert(art.checkContrast(t2).errors.some((x) => x.includes('sky.stops')), 'sky stops must be increasing');
+  const t3 = JSON.parse(JSON.stringify(themed)); t3.themes.night.panel = '#2B2A5C'; t3.themes.night.uiPairs[1] = { a: '#2B2A5C', b: '#1B1A3A', min: 3, use: 'fill-vs-surface (card on night)' };
+  assert(art.checkContrast(t3).errors.some((x) => x.includes('ui contrast')), 'dark card on dark surface fails the 3:1 rule');
+  const t4 = JSON.parse(JSON.stringify(themed)); t4.themes.night.rim = '#FFF3DA';
+  assert(art.checkContrast(t4).errors.some((x) => x.includes('rim is rejected')), 'cream rim is rejected');
+  const t5 = JSON.parse(JSON.stringify(themed)); t5.themes.night.uiPairs = t5.themes.night.uiPairs.slice(0, 1);
+  assert(art.checkContrast(t5).errors.some((x) => x.includes('fill-vs-surface')), 'missing fill-vs-surface pair fails');
+
   // брифы
   const goodPrompt = 'Hard neo-brutalist flat vector illustration: thick black outline on everything, hard black shadow offset down-right with ZERO blur, solid colors, no gradients. A teal pot full of coins. No text, no logos.';
   const brief = (over = {}) => ({ batch: 'b-01', items: [{ id: 'pot-1', kind: 'pot', aspect_ratio: '1:1', count: 2, model_hint: 'recraft-v3', prompt: goodPrompt, ...over }] });
   eq(art.lintBrief(brief(), 't'), [], 'good brief passes lint');
   assert(art.lintBrief(brief({ prompt: goodPrompt + ' Add a soft glow.' }), 't').some((x) => x.includes('glow')), 'brief with un-negated "glow" fails');
+  const skyPrompt = goodPrompt.replace('no gradients', 'no gradients except the sky; the sky is a smooth gradient from purple to orange');
+  eq(art.lintBrief(brief({ prompt: skyPrompt, kind: 'background', sky_gradient: true }), 't'), [], 'sky gradient brief passes');
+  assert(art.lintBrief(brief({ prompt: skyPrompt, kind: 'background' }), 't').some((x) => x.includes('gradient')), 'sky gradient without the flag fails');
+  assert(art.lintBrief(brief({ prompt: skyPrompt, kind: 'avatar', sky_gradient: true }), 't').some((x) => x.includes('sky_gradient')), 'sky_gradient only for background/scene');
+  assert(art.lintBrief(brief({ prompt: goodPrompt.replace('no gradients', 'no gradients except the sky; the pot has a smooth gradient'), kind: 'background', sky_gradient: true }), 't').some((x) => x.includes('gradient')), 'non-sky gradient mention fails even with the flag');
   assert(art.lintBrief(brief({ model_hint: 'dalle' }), 't').some((x) => x.includes('model_hint')), 'brief with unknown model fails');
   assert(art.lintBrief(brief({ prompt: goodPrompt + ' In the Gumroad logo style.' }), 't').some((x) => x.includes('Gumroad')), 'brief requesting Gumroad logo fails');
   assert(art.lintBrief(brief({ refs: ['../secret.png'] }), 't').length > 0, 'brief refs outside assets/art fail');
+
+
+  // UI mockups: gradient only for the sky, no blur/rim/opacity
+  eq(art.lintUiCss('.sky{\n  background: linear-gradient(to bottom, #000, #fff);\n}\n.btn{ box-shadow: 4px 4px 0 0 #000; opacity:1; }', 'm.css'), [], 'sky gradient + hard shadow pass');
+  assert(art.lintUiCss('.card{\n background: linear-gradient(#000,#fff);\n}', 'm.css').length > 0, 'UI gradient outside sky fails');
+  assert(art.lintUiCss('.btn{ box-shadow: 4px 4px 8px #000; }', 'm.css').length > 0, 'blurred shadow fails');
+  assert(art.lintUiCss('.x{ opacity: .5; }', 'm.css').length > 0, 'opacity<1 fails');
+  assert(art.lintUiCss('.x{ border:3px solid var(--rim); }', 'm.css').length > 0, 'rim fails');
+  eq(art.lintUiCss('/* rim отвергнут */', 'm.css'), [], 'rim rejected note passes');
 
   // SVG
   const goodSvg = '<svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h10v10z" fill="#FFC900" stroke="#000000"/><path d="M1 1h2v2z" fill="#000000"/></svg>';
   eq(art.lintSvg(goodSvg, 'a.svg', pal), [], 'flat palette SVG passes');
   assert(art.lintSvg(goodSvg.replace('<path', '<linearGradient/><path'), 'a.svg', pal).length > 0, 'SVG gradient fails');
+  assert(art.lintSvg(goodSvg.replace('<path', '<linearGradient id="body"><stop stop-color="#FFC900"/></linearGradient><path'), 'a.svg', pal).length > 0, 'non-sky gradient fails');
+  eq(art.lintSvg(goodSvg.replace('<path', '<linearGradient id="sky-main"><stop stop-color="#FFC900"/><stop stop-color="#000000"/></linearGradient><path'), 'a.svg', pal), [], 'sky gradient (id sky-*) passes');
+  assert(art.lintSvg(goodSvg.replace('<path', '<linearGradient id="sky-main"/><path fill="url(#body)"/><path'), 'a.svg', pal).some((x) => x.includes('url(#body)')), 'fill url to non-sky gradient fails');
   assert(art.lintSvg(goodSvg.replace('#FFC900', '#123456'), 'a.svg', pal).length > 0, 'SVG color outside palette fails');
   assert(art.lintSvg(goodSvg.replace('fill="#FFC900"', 'fill="#FFC900" opacity="0.5"'), 'a.svg', pal).length > 0, 'SVG opacity < 1 fails');
 
