@@ -77,11 +77,11 @@
         "runs": 200,
         "leaderRuns": 53,
         "leaderWinRate": 0.7358490566037735,
-        "explodeRate": 0.07,
+        "explodeRate": 0.205,
         "winRateByRole": {
-          "leader": 0.963963963963964,
+          "leader": 0.8738738738738738,
           "tied": 0.47752808988764045,
-          "behind": 0.036036036036036036
+          "behind": 0.12612612612612611
         },
         "roleCounts": {
           "leader": 111,
@@ -610,12 +610,12 @@
       "match": {
         "runs": 200,
         "leaderRuns": 113,
-        "leaderWinRate": 0.2920353982300885,
-        "explodeRate": 0.685,
+        "leaderWinRate": 0.3274336283185841,
+        "explodeRate": 0.675,
         "winRateByRole": {
-          "leader": 0.2297872340425532,
+          "leader": 0.2404255319148936,
           "tied": 0.1,
-          "behind": 0.05763888888888889
+          "behind": 0.05416666666666667
         },
         "roleCounts": {
           "leader": 470,
