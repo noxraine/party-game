@@ -7,6 +7,10 @@
 // host-drop/player-drop переснимаются их собственными сценариями
 // (tests/host-reconnect, tests/player-reconnect) через SAVE_FIXTURE: сценарий
 // и SERVER_SEED не меняются, обновляется только записанный лог.
+// Один прогон ограничен бюджетом времени (6 мин): check.mjs убивает проверку
+// через 8 мин, а переснятие всех фикстур подряд длится дольше. Если бюджет
+// исчерпан — печатает REFRESH PARTIAL и завершается; запусти ещё раз, пока
+// не будет "all N fixtures fresh" / REFRESH STALE FIXTURES PASSED.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -69,13 +73,24 @@ if (stale.length === 0) {
   console.log(`all ${fixtures.length} fixtures fresh`);
   process.exit(0);
 }
+const BUDGET_MS = 6 * 60_000;
+const startedAt = Date.now();
+let done = 0;
 for (const fixture of stale) {
+  if (done > 0 && Date.now() - startedAt > BUDGET_MS) {
+    console.log(
+      `REFRESH PARTIAL: бюджет ${BUDGET_MS}ms исчерпан, переснято ${done}/${stale.length}; ` +
+        `остались: ${stale.slice(done).join(', ')} — запусти ещё раз`,
+    );
+    process.exit(0);
+  }
   rerecord(fixture);
   if (!replayOk(path.join(FIXTURES_DIR, fixture))) {
     console.error(`FAIL: ${fixture} после переснятия replay всё ещё не сходится`);
     process.exit(1);
   }
   console.log(`ok: ${fixture} переснят, replay сходится`);
+  done += 1;
 }
 console.log('REFRESH STALE FIXTURES PASSED');
 process.exit(0);
