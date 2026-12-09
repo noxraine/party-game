@@ -163,7 +163,7 @@ function act(r: Room, players: Conn[]): void {
       if (stage === 'declare') {
         // Сумма объявлений подбирается так, чтобы pot = floor((1+margin)·S)
         // был строго между MIN и L0: только так проверка различает margin
-        // 0.3 (N=2) / 0.4 (N=10) / 0.5 — клампы скрыли бы разницу.
+        // 0.3 (N=2) / 0.4 (N=9/10) / 0.5 — клампы скрыли бы разницу.
         const banks = r.players.filter((p) => p.connected).map((p) => p.insights);
         const gap = Math.max(...banks) - Math.min(...banks);
         const params = potParamsForN(n);
@@ -351,10 +351,13 @@ function potParamsChecks(): void {
   check(MIN_PLAYERS === 2 && MAX_PLAYERS === 10, 'MIN_PLAYERS=2, MAX_PLAYERS=10');
   const p2 = potParamsForN(2);
   check(p2.k === 110 && p2.margin === 0.3, `potParamsForN(2) = 110/0.3 (факт ${p2.k}/${p2.margin})`);
-  for (let n = 3; n <= 9; n++) {
+  for (let n = 3; n <= 8; n++) {
     const p = potParamsForN(n);
     check(p.k === 110 && p.margin === 0.5, `potParamsForN(${n}) = 110/0.5 (факт ${p.k}/${p.margin})`);
   }
+  // N=9: 110/0.4 — предварительно, t73u (было 110/0.5).
+  const p9 = potParamsForN(9);
+  check(p9.k === 110 && p9.margin === 0.4, `potParamsForN(9) = 110/0.4 (факт ${p9.k}/${p9.margin})`);
   const p10 = potParamsForN(10);
   check(p10.k === 120 && p10.margin === 0.4, `potParamsForN(10) = 120/0.4 (факт ${p10.k}/${p10.margin})`);
   check(

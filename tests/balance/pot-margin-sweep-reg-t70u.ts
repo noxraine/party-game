@@ -1,9 +1,9 @@
-// Короткий прогон временных эталонов t70u (n210): продакшн-таблица
-// potParamsForN против эталонов N=2/10 (pool9, n=1000, правило t39u).
+// Короткий прогон временных эталонов t70u/t73u (n2910): продакшн-таблица
+// potParamsForN против эталонов N=2/9/10 (pool9, n=1000, правило t39u).
 // Обёртка только выставляет env и импортирует раннер — сетку и правило
 // проверки не меняет. Артефакты — в /tmp, не в docs/balance.
 // Запуск: node orchestration/lib/check.mjs tests/balance/pot-margin-sweep-reg-t70u.ts
-process.env.SWEEP_NS = '2,10';
+process.env.SWEEP_NS = '2,9,10';
 process.env.SWEEP_KS = '110,120';
 process.env.SWEEP_MARGINS = '0.3,0.4,0.5';
 process.env.SWEEP_MINS = '100';
