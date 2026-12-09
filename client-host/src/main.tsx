@@ -1,11 +1,12 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App';
 import './index.css';
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);
 
-if (new URLSearchParams(window.location.search).get('dev') === 'sprites') {
+const devMode = new URLSearchParams(window.location.search).get('dev');
+
+if (devMode === 'sprites') {
   import('./motion/SpritePreview').then(({ default: SpritePreview }) => {
     root.render(
       <React.StrictMode>
@@ -13,10 +14,21 @@ if (new URLSearchParams(window.location.search).get('dev') === 'sprites') {
       </React.StrictMode>,
     );
   });
+} else if (devMode === 'lobby') {
+  import('./screens/LobbyDevPreview').then(({ default: LobbyDevPreview }) => {
+    root.render(
+      <React.StrictMode>
+        <LobbyDevPreview />
+      </React.StrictMode>,
+    );
+  });
 } else {
-  root.render(
-    <React.StrictMode>
-      <App />
-    </React.StrictMode>,
-  );
+  // Динамический импорт: dev-превью не создают socket.io-подключение.
+  import('./App').then(({ default: App }) => {
+    root.render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>,
+    );
+  });
 }

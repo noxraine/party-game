@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { QRCodeCanvas } from 'qrcode.react';
 import type { MatchDuration, Room } from '@party-game/shared';
 import {
+  MIN_PLAYERS,
   AUCTION_DURATION_MS,
   AUCTION_REVEAL_DURATION_MS,
   FOCAL_ANSWER_DURATION_MS,
@@ -12,12 +12,14 @@ import {
   TRAGEDY_REQUEST_DURATION_MS,
   potParamsForN,
 } from '@party-game/shared';
-import { socket, getPlayerUrl } from './lib/socket';
+import { socket } from './lib/socket';
 import { useRoomSync } from './lib/sync';
 import { saveHostSession } from './lib/hostSession';
 import { useServerOffset } from './lib/time';
 import { isMuted, setMuted, startTension, unlockAudio } from './lib/tension';
-import { PlayerCard } from './components/PlayerCard';
+import { installAudioUnlock, onPlayPressed } from './lib/audioUnlock';
+import { useSpatialNav } from './lib/spatialNav';
+import { CountdownOverlay, LobbyScreen, PlayScreen } from './screens/LobbyScreens';
 import { Garland } from './components/Garland';
 import { TimerRing } from './components/TimerRing';
 import { InsightsCorner } from './components/InsightsCorner';
@@ -30,7 +32,6 @@ import { WhoInRoomScreen } from './components/WhoInRoomScreen';
 import { PrisonersDilemmaScreen } from './components/PrisonersDilemmaScreen';
 import { FakeArtistScreen } from './components/FakeArtistGallery';
 import { ProfitSharingScreen } from './components/ProfitSharingScreen';
-import { ensureAudio } from './lib/sounds';
 
 export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
@@ -38,17 +39,10 @@ export default function App() {
   const [muted, setMutedState] = useState(isMuted);
   const [creating, setCreating] = useState(false);
   const [connected, setConnected] = useState(socket.connected);
-  const [duration, setDuration] = useState<MatchDuration | null>(null);
+  const [duration, setDuration] = useState<MatchDuration>(20);
   const offset = useServerOffset();
 
-  useEffect(() => {
-    const unlock = () => {
-      unlockAudio();
-      ensureAudio();
-    };
-    window.addEventListener('pointerdown', unlock);
-    return () => window.removeEventListener('pointerdown', unlock);
-  }, []);
+  useEffect(() => installAudioUnlock(), []);
 
   useEffect(() => {
     const onConnect = () => {
@@ -95,8 +89,9 @@ export default function App() {
   }, []);
 
   const createRoom = () => {
-    console.log('[dvorik] клик «Создать комнату», socket.connected =', socket.connected);
-    if (creating || !duration) return;
+    console.log('[dvorik] клик «Играть», socket.connected =', socket.connected);
+    if (creating) return;
+    onPlayPressed();
     setCreating(true);
     setError(null);
     if (!socket.connected) socket.connect();
@@ -104,7 +99,7 @@ export default function App() {
       setCreating(false);
       setError('Сервер не отвечает. Проверьте, что сервер запущен, а порт 3000 открыт (public).');
     }, 8_000);
-    socket.emit('room:create', { duration }, (res) => {
+    socket.emit('room:create', { duration, countdown: true }, (res) => {
       clearTimeout(timeout);
       setCreating(false);
       // hostToken — секрет возврата ведущего: не логируем и не показываем.
@@ -119,28 +114,28 @@ export default function App() {
     });
   };
 
-  const inMatch = room !== null && room.game.phase !== 'lobby';
   const inChaos =
     room !== null &&
     (room.game.phase === 'act3_tragedy' || room.game.phase === 'results');
 
-  return (
-    <main
-      className={`relative z-0 mx-auto flex min-h-screen max-w-6xl flex-col items-center justify-center gap-10 px-8 py-16 ${
-        inMatch ? 'sunset-bg' : ''
-      }`}
-    >
-      {inChaos && <ChaosBackground />}
-      <FoxHost
-        phase={room?.game.phase ?? null}
-        exploded={room?.game.tragedy?.exploded ?? null}
-      />
-      {inMatch && <Garland />}
-      {room &&
-        room.players.length > 0 &&
-        room.game.phase !== 'tragedy_position' && <InsightsCorner players={room.players} />}
+  const lobbyReady =
+    room !== null && room.players.filter((p) => p.connected).length >= MIN_PLAYERS;
+  useSpatialNav({
+    resetKey:
+      room === null
+        ? 'home'
+        : room.game.phase === 'lobby'
+          ? lobbyReady
+            ? 'lobby-ready'
+            : 'lobby-wait'
+          : 'match',
+  });
+
+  const controls = (
+    <>
       <button
-        className="card fixed bottom-6 right-6 z-20 px-4 py-2 text-2xl"
+        data-nav
+        className="card fixed bottom-[4vh] right-[4vw] z-40 flex h-[96px] w-[96px] items-center justify-center text-4xl"
         aria-label={muted ? 'Включить звук' : 'Выключить звук'}
         onClick={() => {
           unlockAudio();
@@ -151,21 +146,47 @@ export default function App() {
         {muted ? '🔇' : '🔊'}
       </button>
       {error && (
-        <p className="card border-sunset bg-sunset-dark/30 px-6 py-3 font-semibold">
+        <p className="card fixed left-1/2 top-[2vh] z-40 -translate-x-1/2 border-sunset bg-sunset-dark/30 px-6 py-3 font-semibold">
           {error}
         </p>
       )}
-      {!room ? (
-        <Home
-          onCreate={createRoom}
-          creating={creating}
-          connected={connected}
-          duration={duration}
-          onSelectDuration={setDuration}
-        />
-      ) : room.game.phase === 'lobby' ? (
-        <Lobby room={room} />
-      ) : room.game.phase === 'act1_focal' ? (
+    </>
+  );
+
+  if (room === null || room.game.phase === 'lobby') {
+    return (
+      <>
+        {controls}
+        {room === null ? (
+          <PlayScreen
+            duration={duration}
+            onSelectDuration={setDuration}
+            onPlay={createRoom}
+            creating={creating}
+            connected={connected}
+          />
+        ) : (
+          <LobbyScreen room={room} onStart={() => socket.emit('game:start', () => {})} />
+        )}
+        {room !== null && room.game.startsAt != null && (
+          <CountdownOverlay startsAt={room.game.startsAt} offset={offset} />
+        )}
+      </>
+    );
+  }
+
+  return (
+    <main className="sunset-bg relative z-0 mx-auto flex min-h-screen max-w-6xl flex-col items-center justify-center gap-10 px-8 py-16">
+      {inChaos && <ChaosBackground />}
+      <FoxHost
+        phase={room.game.phase}
+        exploded={room.game.tragedy?.exploded ?? null}
+      />
+      <Garland />
+      {room.players.length > 0 &&
+        room.game.phase !== 'tragedy_position' && <InsightsCorner players={room.players} />}
+      {controls}
+      {room.game.phase === 'act1_focal' ? (
         <FocalQuestion room={room} offset={offset} />
       ) : room.game.phase === 'reveal' ? (
         <FocalReveal room={room} offset={offset} />
@@ -208,166 +229,6 @@ export default function App() {
         <Intermission room={room} />
       )}
     </main>
-  );
-}
-
-function Home({
-  onCreate,
-  creating,
-  connected,
-  duration,
-  onSelectDuration,
-}: {
-  onCreate: () => void;
-  creating: boolean;
-  connected: boolean;
-  duration: MatchDuration | null;
-  onSelectDuration: (duration: MatchDuration) => void;
-}) {
-  const options: MatchDuration[] = [10, 20, 30];
-  return (
-    <div className="flex flex-col items-center gap-8 text-center">
-      <span className="text-8xl" aria-hidden>
-        🏡
-      </span>
-      <h1 className="font-display text-7xl font-black text-sunset drop-shadow-[4px_4px_0_#000]">
-        Дворик
-      </h1>
-      <p className="max-w-xl text-2xl font-semibold text-cream/80">
-        Уютная party game для большой компании. Экран — на ТВ, телефоны — в руки
-        игрокам.
-      </p>
-      <div>
-        <p className="mb-3 text-lg font-semibold uppercase tracking-widest text-cream/60">
-          Длительность матча
-        </p>
-        <div className="flex gap-4">
-          {options.map((option) => (
-            <button
-              key={option}
-              className={`btn px-8 py-4 text-2xl ${
-                duration === option
-                  ? 'bg-gradient-to-b from-sunset-light to-sunset text-wood-dark'
-                  : 'bg-wood-light text-cream/80'
-              }`}
-              onClick={() => onSelectDuration(option)}
-            >
-              {option} мин
-              {option === 20 && duration === null && (
-                <span className="ml-2 align-middle text-xs font-bold uppercase text-grass-light">
-                  по умолчанию
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
-      <button
-        className="btn-sunset px-12 py-5 text-3xl"
-        onClick={onCreate}
-        disabled={creating || duration === null}
-      >
-        {creating ? 'Создаём комнату…' : 'Создать комнату'}
-      </button>
-      {duration === null && (
-        <p className="text-lg font-semibold text-sunset-light">
-          Выбери длительность, чтобы создать комнату ☝️
-        </p>
-      )}
-      <p className={`text-lg font-semibold ${connected ? 'text-grass-light' : 'text-sunset-light'}`}>
-        {connected ? '🟢 Сервер подключён' : '🟡 Подключение к серверу…'}
-      </p>
-    </div>
-  );
-}
-
-function Lobby({ room }: { room: Room }) {
-  const connected = room.players.filter((p) => p.connected).length;
-  const [manual, setManual] = useState(false);
-  return (
-    <>
-      <h1 className="font-display text-4xl font-bold text-cream/90">
-        Заходите во дворик!
-      </h1>
-      <p className="font-display text-lg font-bold text-grass-light">
-        Матч {room.duration} мин · {room.duration === 10 ? 1 : room.duration === 20 ? 2 : 3}{' '}
-        раунд(а) + аукцион и финал
-      </p>
-      <div className="card flex flex-col items-center gap-8 bg-gradient-to-b from-wood-light to-wood px-12 py-8 lg:flex-row">
-        {manual ? (
-          <div className="flex flex-col items-center gap-3 text-center">
-            <p className="text-lg font-semibold uppercase tracking-widest text-cream/60">
-              Открой на телефоне
-            </p>
-            <p className="max-w-md break-all font-display text-2xl font-bold text-grass-light">
-              {getPlayerUrl()}
-            </p>
-            <p className="text-lg font-semibold text-cream/70">
-              и введи код комнаты 👇
-            </p>
-          </div>
-        ) : (
-          <div className="rounded-2xl border-3 border-black bg-white p-4 shadow-chunky">
-            <QRCodeCanvas
-              value={getPlayerUrl(room.code)}
-              size={200}
-              bgColor="#FFFFFF"
-              fgColor="#000000"
-              level="Q"
-              imageSettings={{
-                src: '/assets/logo.png',
-                height: 40,
-                width: 40,
-                excavate: true,
-              }}
-            />
-          </div>
-        )}
-        <div className="text-center">
-          <p className="mb-2 text-xl font-semibold uppercase tracking-widest text-cream/60">
-            Код комнаты
-          </p>
-          <p className="font-display text-8xl font-black tracking-[0.15em] text-sunset drop-shadow-[5px_5px_0_#000]">
-            {room.code}
-          </p>
-          <p className="mt-3 text-lg font-semibold text-grass-light">
-            Отсканируй QR или введи код на сайте
-          </p>
-          <button
-            className="btn-sunset mt-4 px-6 py-3 text-lg"
-            onClick={() => setManual(!manual)}
-          >
-            {manual ? 'Показать QR 📱' : 'Ввести код вручную ⌨️'}
-          </button>
-        </div>
-      </div>
-      <section className="w-full">
-        <h2 className="mb-4 text-center font-display text-2xl font-bold">
-          Игроки{' '}
-          <span className="text-grass-light">
-            {connected}/{room.players.length}
-          </span>
-        </h2>
-        {room.players.length === 0 ? (
-          <p className="text-center text-xl text-cream/60">
-            Пока пусто… ждём первого гостя 🌙
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
-            {room.players.map((p) => (
-              <PlayerCard key={p.id} player={p} />
-            ))}
-          </div>
-        )}
-      </section>
-      <button
-        className="btn-grass px-12 py-5 text-2xl"
-        disabled={connected === 0}
-        onClick={() => socket.emit('game:start', () => {})}
-      >
-        Начать Акт 1: Фокальные точки ▶
-      </button>
-    </>
   );
 }
 

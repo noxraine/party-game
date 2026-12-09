@@ -1,6 +1,62 @@
+@import url('https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;800&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Пара шрифтов ГУРТ: Unbounded (display) + Golos Text (текст). */
+.font-golos {
+  font-family: 'Golos Text', system-ui, sans-serif;
+}
+
+/* Фокус пульта ТВ: жёлтое кольцо 6 px поверх чёрного разделителя —
+   контраст на любом фоне, включая жёлтые плашки. */
+[data-nav]:focus,
+[data-nav]:focus-visible {
+  outline: 6px solid #ffc900;
+  outline-offset: 4px;
+  box-shadow:
+    0 0 0 4px #000,
+    8px 8px 0 0 #000;
+}
+
+@keyframes countdown-pop {
+  0% {
+    transform: scale(0.3);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.countdown-pop {
+  animation: countdown-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes slot-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  65% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.slot-pop {
+  animation: slot-pop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .countdown-pop,
+  .slot-pop {
+    animation: none;
+  }
+}
 
 body {
   @apply bg-wood text-cream font-body antialiased;
