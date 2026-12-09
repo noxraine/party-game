@@ -8,6 +8,7 @@ import {
   POT_LIMIT_SQRT_COEFF,
   TRAGEDY_POT_MARGIN,
   TRAGEDY_POT_MIN,
+  potParamsForN,
   type ArtifactId,
 } from '@party-game/shared';
 import {
@@ -46,10 +47,12 @@ function check(cond: boolean, label: string): void {
   }
 }
 
+// k и margin — из таблицы potParamsForN(N) (t70u): N=3..9 совпадают с
+// константами t58u, N=2/10 отличаются.
 function limitOf(insights: readonly number[]): number {
   if (insights.length === 0) return 0;
   const gap = Math.max(...insights) - Math.min(...insights);
-  return POT_LIMIT_SQRT_COEFF * Math.sqrt(insights.length) + gap * POT_LIMIT_GAP_FACTOR;
+  return potParamsForN(insights.length).k * Math.sqrt(insights.length) + gap * POT_LIMIT_GAP_FACTOR;
 }
 
 function potOf(
@@ -57,7 +60,7 @@ function potOf(
   effectiveSum: number,
   params?: { margin: number; min: number },
 ): number {
-  const { margin, min } = params ?? { margin: TRAGEDY_POT_MARGIN, min: TRAGEDY_POT_MIN };
+  const { margin, min } = params ?? { margin: potParamsForN(insights.length).margin, min: TRAGEDY_POT_MIN };
   return Math.min(limitOf(insights), Math.max(min, Math.floor((1 + margin) * effectiveSum)));
 }
 

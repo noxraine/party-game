@@ -10,11 +10,10 @@
 // Запуск: node orchestration/lib/check.mjs tests/tragedy-pot/pot-flow.ts
 import {
   POT_LIMIT_GAP_FACTOR,
-  POT_LIMIT_SQRT_COEFF,
   SyncTracker,
   TRAGEDY_DECLARE_DURATION_MS,
-  TRAGEDY_POT_MARGIN,
   TRAGEDY_POT_MIN,
+  potParamsForN,
   TRAGEDY_POT_REVEAL_DURATION_MS,
   TRAGEDY_REQUEST_DURATION_MS,
   type Room,
@@ -85,15 +84,17 @@ function waitStage(viewers: Viewer[], stage: string, timeoutMs: number, label: s
   );
 }
 
+// k и margin — из таблицы potParamsForN(N) (t70u); для N=4 этого теста
+// совпадают с константами t58u.
 function limitOf(insights: readonly number[]): number {
   const gap = Math.max(...insights) - Math.min(...insights);
-  return POT_LIMIT_SQRT_COEFF * Math.sqrt(insights.length) + gap * POT_LIMIT_GAP_FACTOR;
+  return potParamsForN(insights.length).k * Math.sqrt(insights.length) + gap * POT_LIMIT_GAP_FACTOR;
 }
 
 function potOf(insights: readonly number[], effectiveSum: number): number {
   return Math.min(
     limitOf(insights),
-    Math.max(TRAGEDY_POT_MIN, Math.floor((1 + TRAGEDY_POT_MARGIN) * effectiveSum)),
+    Math.max(TRAGEDY_POT_MIN, Math.floor((1 + potParamsForN(insights.length).margin) * effectiveSum)),
   );
 }
 

@@ -7,10 +7,9 @@
 // Запуск: node orchestration/lib/check.mjs tests/tragedy-pot/disconnect-rule.ts
 import {
   POT_LIMIT_GAP_FACTOR,
-  POT_LIMIT_SQRT_COEFF,
   RACCOON_SHARE_PERCENT,
-  TRAGEDY_POT_MARGIN,
   TRAGEDY_POT_MIN,
+  potParamsForN,
   type ArtifactId,
 } from '@party-game/shared';
 import {
@@ -44,16 +43,18 @@ function check(cond: boolean, label: string): void {
   }
 }
 
+// k и margin — из таблицы potParamsForN(N) (t70u); для N=4/5 этих кейсов
+// совпадают с константами t58u.
 function limitOf(insights: readonly number[]): number {
   if (insights.length === 0) return 0;
   const gap = Math.max(...insights) - Math.min(...insights);
-  return POT_LIMIT_SQRT_COEFF * Math.sqrt(insights.length) + gap * POT_LIMIT_GAP_FACTOR;
+  return potParamsForN(insights.length).k * Math.sqrt(insights.length) + gap * POT_LIMIT_GAP_FACTOR;
 }
 
 function potOf(insights: readonly number[], effectiveSum: number): number {
   return Math.min(
     limitOf(insights),
-    Math.max(TRAGEDY_POT_MIN, Math.floor((1 + TRAGEDY_POT_MARGIN) * effectiveSum)),
+    Math.max(TRAGEDY_POT_MIN, Math.floor((1 + potParamsForN(insights.length).margin) * effectiveSum)),
   );
 }
 
