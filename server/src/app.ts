@@ -265,6 +265,8 @@ io.on('connection', (socket) => {
     handleCommand(ack, () => dispatch(conn, 'tragedy:request', payload, transport)));
   socket.on('tragedy:peek', (payload, ack) =>
     handleCommand(ack, () => dispatch(conn, 'tragedy:peek', payload, transport)));
+  socket.on('social:act', (payload, ack) =>
+    handleCommand(ack, () => dispatch(conn, 'social:act', payload, transport)));
 
   socket.on('time:sync', (_clientTime, ack) => ack(Date.now()));
 

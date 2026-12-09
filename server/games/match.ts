@@ -7,6 +7,7 @@ import * as who from './who-in-room';
 import * as pd from './prisoners-dilemma';
 import * as fake from './fake-artist';
 import * as profit from './profit-sharing';
+import * as social from './social';
 import { startAuction } from './auction';
 
 const plans = new Map<string, { rounds: MiniGameId[]; index: number }>();
@@ -28,6 +29,7 @@ export function startMatch(code: string): Room | undefined {
   if (connectedCount < MIN_PLAYERS) return;
   const rounds = selectRounds(code, room.duration, [], connectedCount);
   plans.set(code, { rounds, index: 0 });
+  social.cleanupRoom(code);
   const before = room.game.phase;
   startGame(code, rounds[0]);
   const started = getRoom(code);
@@ -43,25 +45,34 @@ export function hasPlan(code: string): boolean {
 }
 
 export function advance(code: string): void {
+  if (social.startInterstitial(code, proceed)) return;
+  proceed(code);
+}
+
+function proceed(code: string): void {
   const plan = plans.get(code);
-  if (!plan) {
-    startAuction(code);
-    return;
-  }
-  for (;;) {
-    plan.index += 1;
-    if (plan.index >= plan.rounds.length) {
-      startAuction(code);
-      return;
+  if (plan) {
+    for (;;) {
+      plan.index += 1;
+      if (plan.index >= plan.rounds.length) break;
+      const before = getRoom(code)?.game.phase;
+      startGame(code, plan.rounds[plan.index]);
+      if (getRoom(code)?.game.phase !== before) {
+        social.beginWindow(code);
+        return;
+      }
     }
-    const before = getRoom(code)?.game.phase;
-    startGame(code, plan.rounds[plan.index]);
-    if (getRoom(code)?.game.phase !== before) return;
   }
+  // Дальше аукцион: остаток очереди доигрывается интерстишлами подряд,
+  // перед следующей мини-игрой он переносится на её интерстишл.
+  if (social.startInterstitial(code, proceed)) return;
+  social.clearScenes(code);
+  startAuction(code);
 }
 
 export function cleanupRoom(code: string): void {
   plans.delete(code);
+  social.cleanupRoom(code);
 }
 
 focal.setAfterReveal(advance);

@@ -92,6 +92,7 @@ export function startRound(code: string): Room | undefined {
       'who_reveal',
       'pd_reveal',
       'profit_results',
+      'social_interstitial',
     ].includes(room.game.phase)
   ) {
     return;

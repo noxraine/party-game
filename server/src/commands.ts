@@ -28,6 +28,7 @@ import * as profit from '../games/profit-sharing';
 import * as auction from '../games/auction';
 import * as tragedy from '../games/tragedy-of-commons';
 import * as match from '../games/match';
+import * as social from '../games/social';
 
 export interface Conn {
   id: string;
@@ -243,6 +244,12 @@ function isValidPayload(event: CommandEvent, payload: unknown): boolean {
     case 'who:vote':
     case 'tragedy:peek':
       return isPlainObject(payload) && typeof payload.targetId === 'string';
+    case 'social:act':
+      return (
+        isPlainObject(payload) &&
+        typeof payload.kind === 'string' &&
+        typeof payload.targetId === 'string'
+      );
     case 'pd:choose':
       return isPlainObject(payload) && typeof payload.choice === 'string';
     case 'fakeartist:draw':
@@ -538,6 +545,13 @@ function dispatchValidated(
         return { ok: false, error: 'Сначала войдите в комнату' };
       }
       return who.submitVote(roomCode, playerId, targetId);
+    }
+    case 'social:act': {
+      const { roomCode, playerId } = conn;
+      if (!roomCode || !playerId) {
+        return { ok: false, error: 'Сначала войдите в комнату' };
+      }
+      return social.submitAct(roomCode, playerId, payload);
     }
     case 'pd:choose': {
       const { choice } = payload ?? {};

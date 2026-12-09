@@ -1,5 +1,12 @@
 import type { StateMeta } from './sync';
-import type { MatchDuration, PdChoice, PlayerColor, ProfitShare, Room } from './types';
+import type {
+  MatchDuration,
+  PdChoice,
+  PlayerColor,
+  ProfitShare,
+  Room,
+  SocialActionKind,
+} from './types';
 
 export interface Ack {
   ok: boolean;
@@ -80,6 +87,11 @@ export interface ProfitVotePayload {
   accept: boolean;
 }
 
+export interface SocialActPayload {
+  kind: SocialActionKind;
+  targetId: string;
+}
+
 export interface ClientToServerEvents {
   'room:create': (payload: CreatePayload, ack: (res: Ack) => void) => void;
   'room:join': (payload: JoinPayload, ack: (res: Ack) => void) => void;
@@ -98,6 +110,7 @@ export interface ClientToServerEvents {
   'fakeartist:vote': (payload: FakeArtistVotePayload, ack: (res: Ack) => void) => void;
   'profit:propose': (payload: ProfitProposalPayload, ack: (res: Ack) => void) => void;
   'profit:vote': (payload: ProfitVotePayload, ack: (res: Ack) => void) => void;
+  'social:act': (payload: SocialActPayload, ack: (res: Ack) => void) => void;
   'auction:bid': (payload: BidPayload, ack: (res: Ack) => void) => void;
   'tragedy:declare': (payload: SharePayload, ack: (res: Ack) => void) => void;
   'tragedy:request': (payload: SharePayload, ack: (res: Ack) => void) => void;
